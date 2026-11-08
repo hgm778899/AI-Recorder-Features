@@ -1,0 +1,151 @@
+name: RecordingApp
+options:
+  bundleIdPrefix: com.nick
+  developmentLanguage: zh-Hans
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+    watchOS: "10.0"
+targets:
+  RecordingApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/RecordingApp
+        excludes:
+          - Assets.xcassets
+    resources:
+      - path: Sources/RecordingApp/Assets.xcassets
+      - path: Sources/RecordingApp/Resources
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp
+        PRODUCT_NAME: RecordingApp
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "20"
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIREMENT: "-"
+        INFOPLIST_FILE: Sources/RecordingApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        LD_RUNPATH_SEARCH_PATHS:
+          - "@executable_path/../Frameworks"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SWIFT_VERSION: "5.0"
+        ENABLE_PREVIEWS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        STRING_CATALOG_GENERATE_SYMBOLS: NO
+
+  RecordingAppiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/RecordingApp
+        excludes:
+          - main.swift
+          - AppDelegate.swift
+          - Info.plist
+          - Assets.xcassets
+      - path: Sources/RecordingAppiOS
+        excludes:
+          - Info.plist
+      - path: Sources/RecordingApp/Assets.xcassets
+    dependencies:
+      - target: RecordingShared
+      - target: RecordingWidget
+        embed: true
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios
+        PRODUCT_NAME: RecordingApp
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "20"
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_REQUIREMENT: ""
+        INFOPLIST_FILE: Sources/RecordingAppiOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        ENABLE_PREVIEWS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        STRING_CATALOG_GENERATE_SYMBOLS: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "@executable_path/Frameworks"
+
+  RecordingShared:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/RecordingShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.shared
+        PRODUCT_NAME: RecordingShared
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "20"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: NO
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  RecordingWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/RecordingWidget
+    dependencies:
+      - target: RecordingShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.widget
+        PRODUCT_NAME: RecordingWidget
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "20"
+        INFOPLIST_FILE: Sources/RecordingWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: NO
+        SKIP_INSTALL: YES
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+
+  RecordingWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Sources/RecordingWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.watchkitapp
+        PRODUCT_NAME: RecordingWatch
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "20"
+        INFOPLIST_FILE: Sources/RecordingWatch/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: NO
+        SKIP_INSTALL: YES
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos

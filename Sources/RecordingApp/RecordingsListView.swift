@@ -1,0 +1,1312 @@
+import SwiftUI
+import AVFoundation
+import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
+
+/// 列表排序方式
+private enum SortOrder: String, CaseIterable, Identifiable {
+    case date = "按时间"
+    case duration = "按时长"
+    case size = "按大小"
+    var id: String { rawValue }
+}
+
+/// 录音列表
+struct RecordingsListView: View {
+    @EnvironmentObject var store: RecordingStore
+    @StateObject private var transcriber = SpeechTranscriber()
+
+    @State private var selected: RecordingStore.Recording?
+    @State private var pendingDelete: RecordingStore.Recording?
+    @State private var renaming: RecordingStore.Recording?
+    @State private var renameText = ""
+    @State private var query = ""
+    @State private var showingTrash = false
+    @State private var importing = false
+
+    // 多选与批量
+    @State private var selectMode = false
+    @State private var selection = Set<UUID>()
+    @State private var batchBusy: String?
+
+    // 拖拽
+    @State private var isDropTarget = false
+    @State private var toast: String?
+    @State private var sortOrder: SortOrder = .date
+    @State private var filterTag: String? = nil
+    @State private var semanticMode = false
+    @State private var semanticScores: [UUID: Double] = [:]
+    @State private var semanticBusy = false
+    @State private var tagTarget: RecordingStore.Recording?
+    @State private var showSettings = false
+    @State private var showMap = false
+    @State private var showKnowledge = false
+    @StateObject private var pipeline = BatchPipeline()
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.06, green: 0.05, blue: 0.11)
+
+            VStack(spacing: 0) {
+                header
+                if !showingTrash && !store.recordings.isEmpty { tagFilterBar }
+                if selectMode && !showingTrash { batchBar }
+                content
+            }
+
+            if isDropTarget {
+                dropOverlay
+            }
+            if let toast {
+                VStack {
+                    Spacer()
+                    Text(toast)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.black.opacity(0.75), in: Capsule())
+                        .padding(.bottom, 20)
+                        .transition(.opacity)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTarget) { providers in
+            handleDrop(providers)
+            return true
+        }
+        .sheet(item: $selected) { rec in
+            PlayerView(recording: rec).environmentObject(store)
+                #if os(iOS)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                #endif
+        }
+        .fileImporter(isPresented: $importing,
+                      allowedContentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie],
+                      allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                Task {
+                    let n = await store.importMedia(urls: urls)
+                    showToast(n > 0 ? String(localized: "已导入 \(n) 个音视频") : String(localized: "没有可导入的音视频"))
+                }
+            case .failure(let error):
+                showToast(error.localizedDescription)
+            }
+        }
+        .alert("删除这条录音？", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        )) {
+            Button("移到回收站", role: .destructive) {
+                if let rec = pendingDelete { store.delete(rec) }
+                pendingDelete = nil
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("\(pendingDelete?.title ?? "") 会先放进回收站，可以再恢复。")
+        }
+        .alert("重命名", isPresented: Binding(
+            get: { renaming != nil },
+            set: { if !$0 { renaming = nil } }
+        )) {
+            TextField("名称", text: $renameText)
+            Button("保存") {
+                if let rec = renaming { store.rename(rec, to: renameText) }
+                renaming = nil
+            }
+            Button("取消", role: .cancel) { renaming = nil }
+        }
+        .sheet(item: $tagTarget) { rec in
+            TagEditorView(recording: rec).environmentObject(store)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+                .environmentObject(store)
+                .environmentObject(AppServices.recorder)
+        }
+        .sheet(isPresented: $showMap) {
+            RecordingsMapView().environmentObject(store)
+        }
+        .sheet(isPresented: $showKnowledge) {
+            KnowledgeQAView().environmentObject(store)
+        }
+        .onChange(of: pipeline.progress) { _, p in
+            batchBusy = p.isEmpty ? nil : p
+        }
+        .onChange(of: query) { _, _ in recomputeSemantic() }
+        .onChange(of: semanticMode) { _, _ in recomputeSemantic() }
+        .onChange(of: store.cloud.statusText) { _, newVal in
+            if !newVal.isEmpty { showToast(newVal) }
+        }
+    }
+
+    // MARK: - 头部
+    private var header: some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(showingTrash ? "回收站" : "录音列表")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text(subtitleText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+                Spacer()
+
+                if !showingTrash && !store.recordings.isEmpty {
+                    iconButton(selectMode ? "checkmark.circle.fill" : "checklist",
+                               help: selectMode ? "退出多选" : "多选",
+                               highlighted: selectMode) {
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            selectMode.toggle()
+                            selection.removeAll()
+                        }
+                    }
+                }
+                iconButton("arrow.down.doc", help: "导入外部音频") { importing = true }
+                cloudMenu
+                moreMenu
+                if !showingTrash && !store.recordings.isEmpty {
+                    sortMenu
+                }
+                #if os(macOS)
+                iconButton("folder", help: "在访达中打开录音文件夹") {
+                    NSWorkspace.shared.open(store.storageFolder)
+                }
+                #endif
+                iconButton("gearshape", help: "设置") { showSettings = true }
+                iconButton(showingTrash ? "tray.full" : "trash",
+                           help: showingTrash ? "返回列表" : "回收站",
+                           highlighted: showingTrash) {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        showingTrash.toggle()
+                        selectMode = false
+                        selection.removeAll()
+                    }
+                }
+            }
+
+            if !showingTrash && !store.recordings.isEmpty && !selectMode {
+                searchField
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+    }
+
+    private var subtitleText: String {
+        if showingTrash {
+            return store.trash.isEmpty ? String(localized: "回收站是空的") : String(localized: "\(store.trash.count) 条 · 可恢复或清空")
+        }
+        if store.recordings.isEmpty { return String(localized: "暂无录音 · 可直接把音频文件拖进来") }
+        let size = ByteCountFormatter.string(
+            fromByteCount: store.recordings.reduce(Int64(0)) { $0 + $1.byteSize },
+            countStyle: .file
+        )
+        let totalDur = store.recordings.reduce(0) { $0 + $1.duration }
+        return String(localized: "共 \(store.recordings.count) 条 · \(formatDuration(totalDur)) · \(size) · 仅存本机")
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.4))
+            TextField("搜索标题或转写内容", text: $query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(.white)
+            if semanticBusy {
+                ProgressView().controlSize(.mini)
+            }
+            Button {
+                semanticMode.toggle()
+            } label: {
+                Image(systemName: semanticMode ? "sparkles" : "text.magnifyingglass")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(semanticMode ? Color.pink : Color.white.opacity(0.35))
+            }
+            .buttonStyle(.plain)
+            .help(semanticMode ? "语义检索（自然语言，匹配含义）" : "切换到语义检索")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.35))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .glassCapsule()
+    }
+
+    private func iconButton(_ icon: String, help: String,
+                            highlighted: Bool = false,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.75))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.ultraThinMaterial))
+                .overlay(
+                    Circle().fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
+                    )
+                )
+                .overlay(
+                    Circle().strokeBorder(
+                        highlighted ? Color.pink.opacity(0.6) : Color.white.opacity(0.22),
+                        lineWidth: 1
+                    )
+                )
+                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            ForEach(SortOrder.allCases) { order in
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { sortOrder = order }
+                } label: {
+                    if sortOrder == order {
+                        Label(order.rawValue, systemImage: "checkmark")
+                    } else {
+                        Text(order.rawValue)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.ultraThinMaterial))
+                .overlay(
+                    Circle().fill(
+                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                )
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("排序方式")
+    }
+
+    private var cloudMenu: some View {
+        Menu {
+            Button {} label: {
+                Label("存储位置：\(locationLabel)", systemImage: "folder")
+            }
+            .disabled(true)
+
+            if store.isInICloudDrive {
+                Button {
+                    relocateToDefault()
+                } label: {
+                    Label("迁回本机默认位置", systemImage: "internaldrive")
+                }
+            } else {
+                Button {
+                    relocateToICloudDrive()
+                } label: {
+                    Label("迁移到 iCloud Drive（免费同步）", systemImage: "icloud")
+                }
+            }
+
+            Button {
+                chooseCustomFolder()
+            } label: {
+                Label("选择其他文件夹…", systemImage: "folder.badge.gearshape")
+            }
+        } label: {
+            Image(systemName: store.isInICloudDrive ? "icloud.fill" : "icloud")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(store.isInICloudDrive ? Color.cyan : Color.white.opacity(0.75))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.ultraThinMaterial))
+                .overlay(
+                    Circle().fill(
+                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                )
+                .overlay(Circle().strokeBorder(store.isInICloudDrive ? Color.cyan.opacity(0.5) : Color.white.opacity(0.22), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("存储位置与 iCloud Drive 同步")
+    }
+
+    private var locationLabel: String {
+        store.isInICloudDrive ? "iCloud Drive" : "本机"
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button {
+                autoTagTopics()
+            } label: {
+                Label("自动分主题", systemImage: "square.grid.2x2")
+            }
+            Button {
+                showMap = true
+            } label: {
+                Label("地图回顾", systemImage: "map")
+            }
+            Button {
+                showKnowledge = true
+            } label: {
+                Label("问所有录音", systemImage: "books.vertical.fill")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.ultraThinMaterial))
+                .overlay(
+                    Circle().fill(
+                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                )
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("更多")
+    }
+
+    private func relocateToICloudDrive() {
+        guard let url = RecordingStore.iCloudDriveRoot() else {
+            showToast(String(localized: "未检测到 iCloud Drive，请先登录 iCloud 并开启 iCloud 云盘"))
+            return
+        }
+        showToast(store.relocate(to: url) ? String(localized: "已迁移到 iCloud Drive，录音将自动同步") : String(localized: "迁移失败"))
+    }
+
+    private func relocateToDefault() {
+        showToast(store.relocate(to: RecordingStore.defaultRoot()) ? String(localized: "已迁回本机默认位置") : String(localized: "迁移失败"))
+    }
+
+    private func chooseCustomFolder() {
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "选择录音库位置"
+        if panel.runModal() == .OK, let url = panel.url {
+            showToast(store.relocate(to: url) ? String(localized: "已迁移录音库") : String(localized: "迁移失败"))
+        }
+        #endif
+    }
+
+    private var tagFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                filterChip("全部", tag: nil)
+                ForEach(store.allTags, id: \.self) { tag in
+                    filterChip(tag, tag: tag)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func filterChip(_ title: String, tag: String?) -> some View {
+        let selected = filterTag == tag
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { filterTag = tag }
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(selected ? .white : .white.opacity(0.6))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(selected ? Color.pink.opacity(0.85) : Color.white.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func recomputeSemantic() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard semanticMode, !q.isEmpty, SemanticSearch.isAvailable else {
+            semanticScores = [:]
+            semanticBusy = false
+            return
+        }
+        let candidates = store.recordings.filter {
+            !($0.transcript?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        }
+        guard !candidates.isEmpty else {
+            semanticScores = [:]
+            semanticBusy = false
+            return
+        }
+        let ids = candidates.map(\.id)
+        let texts = candidates.map { $0.transcript ?? "" }
+        semanticBusy = true
+        Task.detached(priority: .userInitiated) {
+            let ranked = SemanticSearch.rank(query: q, candidates: texts)
+            var dict: [UUID: Double] = [:]
+            for (index, score) in ranked where index < ids.count {
+                dict[ids[index]] = score
+            }
+            let scores = dict
+            await MainActor.run {
+                self.semanticScores = scores
+                self.semanticBusy = false
+            }
+        }
+    }
+
+    // MARK: - 批量条
+    private var batchBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                if selection.count == store.recordings.count {
+                    selection.removeAll()
+                } else {
+                    selection = Set(store.recordings.map(\.id))
+                }
+            } label: {
+                Text(selection.count == store.recordings.count ? "取消全选" : "全选")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            if let batchBusy {
+                Text(batchBusy)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+
+            batchButton("转写", icon: "text.quote", disabled: selection.isEmpty) {
+                batchTranscribe()
+            }
+            batchButton("命名", icon: "wand.and.stars", disabled: selection.isEmpty) {
+                batchAutoName()
+            }
+            batchButton("合并", icon: "arrow.triangle.merge", disabled: selection.count < 2) {
+                batchMerge()
+            }
+            batchButton("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
+                batchExport()
+            }
+            batchButton("流水线", icon: "gearshape.2", disabled: selection.isEmpty) {
+                runPipeline()
+            }
+            batchButton("删除", icon: "trash", disabled: selection.isEmpty, danger: true) {
+                batchDelete()
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
+    }
+
+    private func batchButton(_ title: String, icon: String,
+                             disabled: Bool, danger: Bool = false,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 9, weight: .semibold))
+                Text(title).font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(danger ? Color.red.opacity(0.9) : .white.opacity(0.85))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(.ultraThinMaterial))
+            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.04)],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+    }
+
+    // MARK: - 内容
+    @ViewBuilder
+    private var content: some View {
+        if showingTrash {
+            trashContent
+        } else if store.recordings.isEmpty {
+            emptyState
+        } else {
+            listContent
+        }
+    }
+
+    private var listContent: some View {
+        let groups = groupedRecordings
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(groups, id: \.0) { group in
+                    Text(group.0)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.35))
+                        .padding(.leading, 4)
+                        .padding(.top, 6)
+
+                    ForEach(group.1) { rec in
+                        #if os(iOS)
+                        if selectMode {
+                            recordingRow(rec)
+                        } else {
+                            SwipeRow(pinTitle: rec.pinned ? "取消置顶" : "置顶",
+                                     pinColor: Color.orange.opacity(0.9),
+                                     onPin: { store.togglePin(rec) },
+                                     onDelete: { pendingDelete = rec }) {
+                                recordingRow(rec)
+                            }
+                        }
+                        #else
+                        recordingRow(rec)
+                        #endif
+                    }
+                }
+                if groups.isEmpty {
+                    Text("没有匹配的录音")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.top, 30)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 20)
+        }
+    }
+
+    @ViewBuilder
+    private func recordingRow(_ rec: RecordingStore.Recording) -> some View {
+        RecordingRow(
+            recording: rec,
+            waveform: store.thumbnails[rec.id],
+            selectMode: selectMode,
+            isSelected: selection.contains(rec.id)
+        ) {
+            if selectMode {
+                if selection.contains(rec.id) { selection.remove(rec.id) }
+                else { selection.insert(rec.id) }
+            } else {
+                selected = rec
+            }
+        } onDelete: {
+            pendingDelete = rec
+        } onRename: {
+            renaming = rec
+            renameText = rec.title
+        } onTogglePin: {
+            store.togglePin(rec)
+        } onExportAudio: {
+            exportAudio(rec)
+        } onExportSubtitle: {
+            exportSubtitle(rec)
+        } onAddTag: {
+            tagTarget = rec
+        }
+    }
+
+    private var sortedItems: [RecordingStore.Recording] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var items: [RecordingStore.Recording]
+        if semanticMode && !q.isEmpty {
+            let candidates = store.recordings.filter {
+                !($0.transcript?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            }
+            items = candidates.sorted {
+                (semanticScores[$0.id] ?? -1) > (semanticScores[$1.id] ?? -1)
+            }
+        } else {
+            items = store.filtered(query)
+        }
+
+        if let tag = filterTag {
+            items = items.filter { $0.tags.contains(tag) }
+        }
+
+        if semanticMode && !q.isEmpty { return items }
+
+        switch sortOrder {
+        case .date: return items.sorted { $0.createdAt > $1.createdAt }
+        case .duration: return items.sorted { $0.duration > $1.duration }
+        case .size: return items.sorted { $0.byteSize > $1.byteSize }
+        }
+    }
+
+    private var groupedRecordings: [(String, [RecordingStore.Recording])] {
+        let items = sortedItems
+        guard !items.isEmpty else { return [] }
+
+        var groups: [(String, [RecordingStore.Recording])] = []
+        let pinned = items.filter { $0.pinned }
+        if !pinned.isEmpty { groups.append(("置顶", pinned)) }
+
+        let rest = items.filter { !$0.pinned }
+        var buckets: [(String, [RecordingStore.Recording])] = []
+        for item in rest {
+            let key = dayLabel(item.createdAt)
+            if let idx = buckets.firstIndex(where: { $0.0 == key }) {
+                buckets[idx].1.append(item)
+            } else {
+                buckets.append((key, [item]))
+            }
+        }
+        return groups + buckets
+    }
+
+    private func dayLabel(_ date: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "今天" }
+        if cal.isDateInYesterday(date) { return "昨天" }
+        if let week = cal.date(byAdding: .day, value: -7, to: Date()), date > week {
+            return "最近 7 天"
+        }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日"
+        return f.string(from: date)
+    }
+
+    private var trashContent: some View {
+        VStack(spacing: 0) {
+            if store.trash.isEmpty {
+                VStack(spacing: 12) {
+                    Spacer()
+                    Image(systemName: "trash")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.white.opacity(0.14))
+                    Text("回收站是空的")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack {
+                    Spacer()
+                    Button { store.emptyTrash() } label: {
+                        Label("清空回收站", systemImage: "trash.slash")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.red.opacity(0.85))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.red.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        ForEach(store.trash) { rec in
+                            TrashRow(recording: rec, waveform: store.thumbnails[rec.id]) {
+                                store.restore(rec)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 20)
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            #if os(iOS)
+            PulsingIcon(systemName: "waveform.and.mic", size: 56)
+            #else
+            Image(systemName: "waveform.and.mic")
+                .font(.system(size: 52))
+                .foregroundStyle(.white.opacity(0.16))
+            #endif
+            Text("还没有录音")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+            Text("点麦克风开始，或把音频文件拖到这里")
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.4))
+            Button { importing = true } label: {
+                Label("导入音频", systemImage: "arrow.down.doc")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var dropOverlay: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Color.pink.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            .background(Color.pink.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(
+                VStack(spacing: 8) {
+                    Image(systemName: "arrow.down.doc.fill")
+                        .font(.system(size: 26))
+                    Text("松开导入")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+            )
+            .padding(14)
+            .allowsHitTesting(false)
+    }
+
+    // MARK: - 拖拽导入
+    private func handleDrop(_ providers: [NSItemProvider]) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+
+        for provider in providers {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    lock.lock(); urls.append(url); lock.unlock()
+                }
+                group.leave()
+            }
+        }
+
+        group.notify(queue: .main) {
+            Task {
+                let n = await store.importMedia(urls: urls)
+                showToast(n > 0 ? String(localized: "已导入 \(n) 个音视频") : String(localized: "没有可导入的音视频"))
+            }
+        }
+    }
+
+    // MARK: - 批量动作
+    private func batchTranscribe() {
+        let targets = store.recordings.filter { selection.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        let nonApple = ASRRouter.useNonApple
+        if nonApple && ASRRouter.isProbablyOffline {
+            showToast(String(localized: "当前无网络，请切到 Apple 本地引擎"))
+            return
+        }
+        Task {
+            var done = 0
+            for rec in targets {
+                batchBusy = String(localized: "转写中 \(done + 1)/\(targets.count)")
+                if nonApple {
+                    if let text = try? await ASRRouter.transcribe(url: rec.url), !text.isEmpty {
+                        store.setTranscript(text, segments: [TranscriptSegment(time: 0, text: text)], for: rec)
+                        done += 1
+                    }
+                } else if let output = try? await transcriber.transcribe(url: rec.url) {
+                    store.setTranscript(output.text, segments: output.segments, for: rec)
+                    done += 1
+                }
+            }
+            batchBusy = nil
+            showToast(String(localized: "已转写 \(done) 条"))
+        }
+    }
+
+    private func batchExport() {
+        #if os(macOS)
+        guard let dir = ExportHelper.askFolder() else { return }
+        let targets = store.recordings.filter { selection.contains($0.id) }
+        var count = 0
+        for rec in targets {
+            let audioDest = uniqueURL(dir.appendingPathComponent(rec.url.lastPathComponent))
+            if (try? ExportHelper.exportAudio(recording: rec, to: audioDest)) != nil { count += 1 }
+            if !rec.segments.isEmpty {
+                let srtDest = uniqueURL(dir.appendingPathComponent(rec.baseName).appendingPathExtension("srt"))
+                _ = try? ExportHelper.exportSubtitle(recording: rec, to: srtDest)
+            }
+        }
+        showToast(String(localized: "已导出 \(count) 个文件到所选文件夹"))
+        #endif
+    }
+
+    private func batchDelete() {
+        let targets = store.recordings.filter { selection.contains($0.id) }
+        for rec in targets { store.delete(rec) }
+        selection.removeAll()
+        selectMode = false
+        showToast(String(localized: "已移到回收站"))
+    }
+
+    private func batchMerge() {
+        let targets = store.recordings
+            .filter { selection.contains($0.id) }
+            .sorted { $0.createdAt < $1.createdAt }
+        guard targets.count >= 2 else {
+            showToast(String(localized: "至少选择两条录音才能合并"))
+            return
+        }
+        batchBusy = String(localized: "合并中…")
+        Task {
+            defer { batchBusy = nil }
+            do {
+                let merged = try await AudioEditor.merge(urls: targets.map(\.url))
+                let title = "合并 \(targets.count) 段 · \(mergeTimestamp())"
+                if store.merge(targets, mergedURL: merged, title: title) != nil {
+                    selection.removeAll()
+                    selectMode = false
+                    showToast(String(localized: "已合并为一条录音"))
+                } else {
+                    showToast(String(localized: "合并失败"))
+                }
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    private func mergeTimestamp() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日 HH:mm"
+        return f.string(from: Date())
+    }
+
+    private func batchAutoName() {
+        let targets = store.recordings.filter { selection.contains($0.id) }
+        var n = 0
+        for rec in targets where !(rec.transcript?.isEmpty ?? true) {
+            store.applyAutoTitle(rec)
+            n += 1
+        }
+        selection.removeAll()
+        selectMode = false
+        showToast(String(localized: "已自动命名 \(n) 条"))
+    }
+
+    private func autoTagTopics() {
+        let items = store.recordings.filter {
+            !($0.transcript?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        }
+        guard !items.isEmpty else {
+            showToast(String(localized: "需要先转写一些录音"))
+            return
+        }
+        let tuples = items.map { ($0.id, $0.transcript ?? "") }
+        Task.detached(priority: .userInitiated) {
+            let clusters = TopicClusterer.cluster(tuples)
+            await MainActor.run {
+                guard !clusters.isEmpty else {
+                    self.showToast(String(localized: "主题聚类失败（需要更多转写内容）"))
+                    return
+                }
+                for (label, ids) in clusters {
+                    for id in ids {
+                        if let rec = self.store.recordings.first(where: { $0.id == id }) {
+                            self.store.addTag(label, for: rec)
+                        }
+                    }
+                }
+                self.showToast(String(localized: "已按主题打了 \(clusters.count) 个标签"))
+            }
+        }
+    }
+
+    private func runPipeline() {
+        let targets = store.recordings.filter { selection.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        var dir: URL?
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "导出 Markdown 到"
+        if panel.runModal() == .OK { dir = panel.url }
+        #endif
+        selection.removeAll()
+        selectMode = false
+        Task {
+            await pipeline.run(targets, store: store, exportDir: dir)
+            showToast(pipeline.progress)
+        }
+    }
+
+    private func uniqueURL(_ url: URL) -> URL {
+        var candidate = url
+        let base = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension
+        var i = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = url.deletingLastPathComponent()
+                .appendingPathComponent("\(base)-\(i)")
+                .appendingPathExtension(ext)
+            i += 1
+        }
+        return candidate
+    }
+
+    // MARK: - 单条导出
+    private func exportAudio(_ rec: RecordingStore.Recording) {
+        #if os(macOS)
+        guard let dest = ExportHelper.askAudioDestination(defaultName: rec.baseName,
+                                                          ext: rec.url.pathExtension) else { return }
+        do {
+            try ExportHelper.exportAudio(recording: rec, to: dest)
+            showToast(String(localized: "已导出音频"))
+            ExportHelper.reveal(dest)
+        } catch {
+            showToast(error.localizedDescription)
+        }
+        #endif
+    }
+
+    private func exportSubtitle(_ rec: RecordingStore.Recording) {
+        #if os(macOS)
+        guard let t = rec.transcript, !t.isEmpty else {
+            showToast(String(localized: "这条录音还没有转写内容"))
+            return
+        }
+        let ext = rec.segments.isEmpty ? "txt" : "srt"
+        guard let dest = ExportHelper.askSubtitleDestination(defaultName: rec.baseName, ext: ext) else { return }
+        do {
+            try ExportHelper.exportSubtitle(recording: rec, to: dest)
+            showToast(String(localized: "已导出字幕"))
+            ExportHelper.reveal(dest)
+        } catch {
+            showToast(error.localizedDescription)
+        }
+        #endif
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.easeOut(duration: 0.15)) { toast = text }
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            withAnimation(.easeIn(duration: 0.3)) {
+                if toast == text { toast = nil }
+            }
+        }
+    }
+}
+
+// MARK: - 普通行
+
+private struct RecordingRow: View {
+    let recording: RecordingStore.Recording
+    let waveform: [Float]?
+    let selectMode: Bool
+    let isSelected: Bool
+    var onTap: () -> Void
+    var onDelete: () -> Void
+    var onRename: () -> Void
+    var onTogglePin: () -> Void
+    var onExportAudio: () -> Void
+    var onExportSubtitle: () -> Void
+    var onAddTag: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if selectMode {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15))
+                    .foregroundStyle(isSelected ? Color.pink : .white.opacity(0.3))
+            }
+
+            MiniWaveform(bars: waveform ?? Self.placeholder)
+                .frame(width: 48, height: 32)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    if recording.pinned {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(.orange.opacity(0.9))
+                    }
+                    Text(recording.title)
+                        .font(.scaled(13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    if let mood = recording.mood {
+                        Text(mood)
+                            .font(.system(size: 10))
+                    }
+                    if recording.transcript?.isEmpty == false {
+                        Image(systemName: "text.quote")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.cyan.opacity(0.8))
+                    }
+                    if !recording.markers.isEmpty {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(.pink.opacity(0.8))
+                    }
+                }
+                HStack(spacing: 5) {
+                    Text(formatDuration(recording.duration))
+                    Text("·")
+                    Text(recording.sizeText)
+                    Text("·")
+                    Text(recording.url.pathExtension.uppercased())
+                }
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.42))
+            }
+
+            Spacer(minLength: 6)
+
+            if !selectMode {
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.32))
+
+                Button(action: onDelete) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.5))
+                        .padding(6)
+                        .background(Color.white.opacity(0.06), in: Circle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .glass(radius: 16)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(
+                    isSelected ? Color.pink.opacity(0.7)
+                               : (hovering ? Color.white.opacity(0.35) : Color.clear),
+                    lineWidth: 1.5
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .highPriorityGesture(TapGesture().onEnded { _ in onTap() })
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .contextMenu {
+            Button("播放") { onTap() }
+            Button(recording.pinned ? "取消置顶" : "置顶") { onTogglePin() }
+            Button("重命名…") { onRename() }
+            Button("标签…") { onAddTag() }
+            Divider()
+            Button("导出音频…") { onExportAudio() }
+            Button("导出字幕…") { onExportSubtitle() }
+            #if os(macOS)
+            Button("在访达中显示") {
+                NSWorkspace.shared.activateFileViewerSelecting([recording.url])
+            }
+            #endif
+            Divider()
+            Button("移到回收站", role: .destructive) { onDelete() }
+        }
+    }
+
+    private static let placeholder: [Float] = [Float](repeating: 0.16, count: 32)
+}
+
+// MARK: - 回收站行
+
+private struct TrashRow: View {
+    let recording: RecordingStore.Recording
+    let waveform: [Float]?
+    var onRestore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            MiniWaveform(bars: waveform ?? [])
+                .frame(width: 44, height: 28)
+                .opacity(0.45)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(recording.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
+                Text("\(formatDuration(recording.duration)) · \(recording.sizeText)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.35))
+            }
+
+            Spacer()
+
+            Button(action: onRestore) {
+                Label("恢复", systemImage: "arrow.uturn.backward")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glass(radius: 14, highlight: 0.5, shadowOpacity: 0.15)
+    }
+}
+
+// MARK: - 小波形
+
+private struct MiniWaveform: View {
+    let bars: [Float]
+
+    var body: some View {
+        Canvas { context, size in
+            guard !bars.isEmpty else { return }
+            let count = bars.count
+            let slot = size.width / CGFloat(count)
+            let width = max(1.5, slot * 0.6)
+
+            for (i, v) in bars.enumerated() {
+                let h = max(2.0, CGFloat(min(1, max(0, v))) * size.height)
+                let x = CGFloat(i) * slot + (slot - width) / 2
+                let rect = CGRect(x: x, y: (size.height - h) / 2, width: width, height: h)
+                context.fill(
+                    RoundedRectangle(cornerRadius: width / 2).path(in: rect),
+                    with: .color(waveColor(t: Double(min(1, v))).opacity(0.9))
+                )
+            }
+        }
+    }
+}
+
+// MARK: - 标签编辑弹窗
+
+struct TagEditorView: View {
+    let recording: RecordingStore.Recording
+    @EnvironmentObject var store: RecordingStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var newTag = ""
+
+    private var currentTags: [String] {
+        store.recordings.first(where: { $0.id == recording.id })?.tags ?? recording.tags
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("标签 · \(recording.title)")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 6) {
+                TextField("新标签", text: $newTag)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .onSubmit { addCurrent() }
+                Button { addCurrent() } label: {
+                    Text("添加")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.pink.opacity(0.8), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !currentTags.isEmpty {
+                FlowRow(spacing: 6) {
+                    ForEach(currentTags, id: \.self) { tag in
+                        HStack(spacing: 4) {
+                            Text(tag).font(.system(size: 11, weight: .semibold))
+                            Button {
+                                store.removeTag(tag, for: recording)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 8, weight: .bold))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(Color.pink.opacity(0.3)))
+                    }
+                }
+            }
+
+            let suggestions = store.allTags.filter { !currentTags.contains($0) }
+            if !suggestions.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("已有标签")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                    FlowRow(spacing: 6) {
+                        ForEach(suggestions, id: \.self) { tag in
+                            Button {
+                                store.addTag(tag, for: recording)
+                            } label: {
+                                Text(tag)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.7))
+                                    .padding(.horizontal, 9).padding(.vertical, 5)
+                                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            Spacer()
+        }
+        .padding(20)
+        .frame(width: 380, height: 340)
+        .background(Color(red: 0.07, green: 0.05, blue: 0.12))
+    }
+
+    private func addCurrent() {
+        let t = newTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        store.addTag(t, for: recording)
+        newTag = ""
+    }
+}

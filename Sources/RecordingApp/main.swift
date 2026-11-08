@@ -1,0 +1,294 @@
+import AppKit
+import SwiftUI
+import Foundation
+import AVFoundation
+
+// MARK: - 开发用：离屏渲染界面预览
+// 用法: RecordingApp --render-preview [输出路径] [root|recorder|list]
+@MainActor
+func renderPreviewIfRequested() -> Bool {
+    guard CommandLine.arguments.contains("--render-preview") else { return false }
+
+    let outPath: String
+    if let i = CommandLine.arguments.firstIndex(of: "--render-preview"),
+       i + 1 < CommandLine.arguments.count,
+       !CommandLine.arguments[i + 1].hasPrefix("--") {
+        outPath = CommandLine.arguments[i + 1]
+    } else {
+        outPath = "/tmp/ui_preview.png"
+    }
+
+    let variant: String
+    if let i = CommandLine.arguments.firstIndex(of: "--render-preview"),
+       i + 2 < CommandLine.arguments.count,
+       !CommandLine.arguments[i + 2].hasPrefix("--") {
+        variant = CommandLine.arguments[i + 2]
+    } else {
+        variant = "root"
+    }
+
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+
+    let recorder = AudioRecorder()
+    let store = RecordingStore()
+    let systemAudio = SystemAudioRecorder()
+
+    let base: AnyView
+    switch variant {
+    case "recorder":
+        base = AnyView(RecorderView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+    case "list":
+        base = AnyView(RecordingsListView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+    default:
+        base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+    }
+
+    let content = base
+        .preferredColorScheme(.dark)
+        .tint(.pink)
+        .frame(width: 620, height: 786)
+
+    let renderer = ImageRenderer(content: content)
+    renderer.scale = 2.0
+
+    if let image = renderer.nsImage,
+       let tiff = image.tiffRepresentation,
+       let rep = NSBitmapImageRep(data: tiff),
+       let png = rep.representation(using: .png, properties: [:]) {
+        try? png.write(to: URL(fileURLWithPath: outPath))
+        print("PREVIEW_OK \(outPath) \(png.count) bytes")
+    } else {
+        print("PREVIEW_RENDER_FAIL")
+    }
+    return true
+}
+
+// MARK: - 开发用：真实窗口快照（会短暂显示窗口）
+@MainActor
+final class SnapshotDelegate: NSObject, NSApplicationDelegate {
+    var window: NSWindow!
+    let outPath: String
+    let variant: String
+
+    init(outPath: String, variant: String) {
+        self.outPath = outPath
+        self.variant = variant
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        let recorder = AudioRecorder()
+        let store = RecordingStore()
+        let systemAudio = SystemAudioRecorder()
+
+        let base: AnyView
+        switch variant {
+        case "list":
+            base = AnyView(RecordingsListView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+        case "player":
+            if let first = store.recordings.first {
+                base = AnyView(PlayerView(recording: first).environmentObject(store).environmentObject(systemAudio))
+            } else {
+                base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+            }
+        default:
+            base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+        }
+
+        let content = base
+            .preferredColorScheme(.dark)
+            .tint(.pink)
+
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 620, height: 786),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "AI录音"
+        window.isRestorable = false
+        window.contentView = NSHostingView(rootView: content)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+
+        // 等 SwiftUI 完成布局与首帧绘制
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            self.snapshot()
+            exit(0)
+        }
+    }
+
+    private func snapshot() {
+        window.displayIfNeeded()
+        guard let view = window.contentView else { print("SNAPSHOT_NO_VIEW"); return }
+        let bounds = view.bounds
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else {
+            print("SNAPSHOT_NO_REP"); return
+        }
+        view.cacheDisplay(in: bounds, to: rep)
+        if let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: outPath))
+            print("SNAPSHOT_OK \(outPath) \(png.count) bytes")
+        } else {
+            print("SNAPSHOT_PNG_FAIL")
+        }
+    }
+}
+
+// MARK: - 开发用：录音自检
+// 用法: RecordingApp --test-recording
+@MainActor
+func runRecordingSelfTest() -> Bool {
+    guard CommandLine.arguments.contains("--test-recording") else { return false }
+
+    let status = AVCaptureDevice.authorizationStatus(for: .audio)
+    print("AUTH_STATUS=\(status.rawValue)")   // 0 未决定 / 1 受限 / 2 拒绝 / 3 已授权
+
+    let devices = AudioRecorder.discoverDevices()
+    print("DEVICE_COUNT=\(devices.count)")
+    for d in devices { print("  - \(d.localizedName)") }
+
+    guard status == .authorized else {
+        print("SKIP=需要先在界面上允许麦克风权限")
+        return true
+    }
+    guard let device = devices.first(where: {
+        $0.localizedName.contains("麦克风") || $0.localizedName.lowercased().contains("microphone")
+    }) ?? devices.first else {
+        print("NO_DEVICE")
+        return true
+    }
+
+    print("USING=\(device.localizedName)")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("selftest.caf")
+    try? FileManager.default.removeItem(at: url)
+
+    let recorder = AudioRecorder()
+    var done = false
+
+    Task {
+        do {
+            try await recorder.start(device: device, to: url)
+            print("STARTED")
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            let saved = await recorder.stop()
+            print("STOPPED=\(saved?.path ?? "nil")")
+            if let saved {
+                let attrs = try? FileManager.default.attributesOfItem(atPath: saved.path)
+                print("SIZE=\(attrs?[.size] as? UInt64 ?? 0)")
+                if let f = try? AVAudioFile(forReading: saved) {
+                    let pf = f.processingFormat
+                    print("SR=\(pf.sampleRate) CH=\(pf.channelCount) DUR=\(Double(f.length) / pf.sampleRate)")
+                }
+            }
+        } catch {
+            print("ERROR=\(error.localizedDescription)")
+        }
+        done = true
+        exit(0)
+    }
+
+    while !done {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return true
+}
+
+// MARK: - 开发用：音频编辑自检
+@MainActor
+func runEditSelfTest() -> Bool {
+    guard CommandLine.arguments.contains("--test-edit") else { return false }
+
+    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    let dir = base.appendingPathComponent("RecordingApp/Recordings")
+    let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+    guard let src = files.first(where: { $0.pathExtension.lowercased() == "m4a" }) else {
+        print("NO_FILE")
+        return true
+    }
+    print("SOURCE=\(src.lastPathComponent)")
+
+    var done = false
+    Task {
+        // 1) 静音检测
+        let range = AudioEditor.detectVoiceRange(url: src)
+        print("VOICE_RANGE=\(range.map { "(\($0.0), \($0.1))" } ?? "nil")")
+
+        // 2) 裁剪 0~3 秒
+        do {
+            let trimmed = try await AudioEditor.trim(url: src, from: 0, to: 3)
+            let size = (try? FileManager.default.attributesOfItem(atPath: trimmed.path)[.size] as? NSNumber)?.int64Value ?? 0
+            print("TRIM_OK=\(trimmed.path) size=\(size)")
+            let f = try? AVAudioFile(forReading: trimmed)
+            if let f {
+                print("TRIM_DUR=\(Double(f.length) / f.processingFormat.sampleRate)")
+            }
+        } catch {
+            print("TRIM_ERROR=\(error.localizedDescription)")
+        }
+
+        // 3) 长静音跳剪
+        do {
+            let cut = try await AudioEditor.removeLongSilences(url: src, minSilence: 0.5)
+            let f = try? AVAudioFile(forReading: cut.url)
+            let dur = f.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
+            print("JUMPCUT_OK removed=\(String(format: "%.2f", cut.removed))s newDur=\(String(format: "%.2f", dur))s")
+        } catch {
+            print("JUMPCUT_INFO=\(error.localizedDescription)")
+        }
+
+        // 4) 标准化 + 降噪
+        do {
+            let normalized = try await AudioEditor.normalizeAndDenoise(url: src)
+            let size = (try? FileManager.default.attributesOfItem(atPath: normalized.path)[.size] as? NSNumber)?.int64Value ?? 0
+            print("NORM_OK=\(normalized.path) size=\(size)")
+        } catch {
+            print("NORM_ERROR=\(error.localizedDescription)")
+        }
+
+        done = true
+        exit(0)
+    }
+
+    while !done {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return true
+}
+
+if MainActor.assumeIsolated({ renderPreviewIfRequested() }) {
+    exit(0)
+}
+
+if MainActor.assumeIsolated({ runRecordingSelfTest() }) {
+    exit(0)
+}
+
+if MainActor.assumeIsolated({ runEditSelfTest() }) {
+    exit(0)
+}
+
+var snapshotDelegate: SnapshotDelegate?
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+
+    if let i = CommandLine.arguments.firstIndex(of: "--snapshot-window") {
+        let out = (i + 1 < CommandLine.arguments.count && !CommandLine.arguments[i + 1].hasPrefix("--"))
+            ? CommandLine.arguments[i + 1] : "/tmp/ui_window.png"
+        let variant = (i + 2 < CommandLine.arguments.count && !CommandLine.arguments[i + 2].hasPrefix("--"))
+            ? CommandLine.arguments[i + 2] : "root"
+        let d = SnapshotDelegate(outPath: out, variant: variant)
+        snapshotDelegate = d
+        app.delegate = d
+        app.run()
+        exit(0)
+    }
+
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.run()
+}

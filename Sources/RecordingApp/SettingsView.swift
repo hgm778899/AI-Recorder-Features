@@ -1,0 +1,616 @@
+import SwiftUI
+
+/// 2.0 设置面板（分类子页：通用 / 转写与AI / 同步与集成）
+struct SettingsView: View {
+    @EnvironmentObject var store: RecordingStore
+    @EnvironmentObject var recorder: AudioRecorder
+    @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var privacy = PrivacyLock.shared
+    @ObservedObject private var webdav = WebDAVSync.shared
+    @ObservedObject private var llm = LLMSettings.shared
+    @ObservedObject private var integrations = Integrations.shared
+    @ObservedObject private var customTemplates = CustomTemplates.shared
+    @ObservedObject private var xf = XFYunASR.shared
+    @ObservedObject private var customASR = CustomASR.shared
+    @ObservedObject private var localASR = LocalASR.shared
+    @State private var tplName = ""
+    @State private var tplInstruction = ""
+    @State private var webdavPassword = ""
+    @State private var llmTestStatus = ""
+    @State private var digestEnabled = false
+    @State private var category = 0
+    @Environment(\.dismiss) private var dismiss
+
+    @AppStorage("settings.themeAccent") private var themeAccent = "pink"
+    @AppStorage("settings.autoTranscribe") private var autoTranscribe = false
+    @AppStorage("settings.showWaveform") private var showWaveform = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 标题栏
+            HStack {
+                Text("设置")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                .buttonStyle(.plain)
+                .a11y("关闭设置")
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            categoryPicker
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+
+            ScrollView {
+                VStack(spacing: 14) {
+                    switch category {
+                    case 0: generalSections
+                    case 1: aiSections
+                    default: syncSections
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        #if os(macOS)
+        .frame(width: 420, height: 560)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        #endif
+        .background(Color(red: 0.06, green: 0.05, blue: 0.12))
+    }
+
+    // MARK: - 分类切换
+    private var categoryPicker: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(["通用", "转写与AI", "同步与集成"].enumerated()), id: \.offset) { idx, name in
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { category = idx }
+                } label: {
+                    Text(name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(category == idx ? .white : .white.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background {
+                            if category == idx { Capsule().fill(Color.pink.opacity(0.4)) }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(name)设置")
+                .accessibilityAddTraits(category == idx ? [.isSelected, .isButton] : [.isButton])
+            }
+        }
+        .padding(5)
+        .background(Capsule().fill(.ultraThinMaterial))
+    }
+
+    // MARK: - 通用
+    @ViewBuilder private var generalSections: some View {
+        // 外观
+        settingsSection("外观", icon: "paintpalette") {
+            HStack(spacing: 12) {
+                ForEach(Theme.presets, id: \.name) { preset in
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            theme.accentName = preset.name
+                        }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Circle()
+                                .fill(LinearGradient(
+                                    colors: [Theme.color(for: preset.name), Theme.secondary(for: preset.name)],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 30, height: 30)
+                                .overlay(
+                                    Circle().strokeBorder(.white, lineWidth: theme.accentName == preset.name ? 2.5 : 0)
+                                )
+                                .shadow(color: Theme.color(for: preset.name).opacity(0.5),
+                                        radius: theme.accentName == preset.name ? 8 : 0)
+                            Text(preset.label)
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.white.opacity(theme.accentName == preset.name ? 0.9 : 0.4))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(preset.label)主题")
+                    .accessibilityAddTraits(theme.accentName == preset.name ? [.isSelected, .isButton] : [.isButton])
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+
+        // 录音
+        settingsSection("录音", icon: "mic.fill") {
+            settingsRow("录音时显示波形", icon: "waveform") {
+                Toggle("", isOn: $showWaveform)
+                    .labelsHidden()
+                    .tint(.pink)
+                    .accessibilityLabel("录音时显示波形")
+            }
+            settingsRow("录完自动转写", icon: "text.quote") {
+                Toggle("", isOn: $autoTranscribe)
+                    .labelsHidden()
+                    .tint(.pink)
+                    .accessibilityLabel("录完自动转写")
+            }
+        }
+
+        // 存储
+        settingsSection("存储", icon: "internaldrive") {
+            settingsRow("录音库位置", icon: "folder") {
+                Text(store.isInICloudDrive ? "iCloud Drive" : "本机")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            #if os(macOS)
+            Button {
+                NSWorkspace.shared.open(store.storageFolder)
+            } label: {
+                HStack {
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.system(size: 11))
+                    Text("在访达中打开录音文件夹")
+                        .font(.system(size: 12, weight: .medium))
+                    Spacer()
+                }
+                .foregroundStyle(.cyan.opacity(0.8))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
+            .buttonStyle(.plain)
+            #endif
+        }
+
+        // 隐私
+        settingsSection("隐私", icon: "lock.shield") {
+            settingsRow("启用隐私锁", icon: "faceid") {
+                Toggle("", isOn: $privacy.enabled)
+                    .labelsHidden()
+                    .tint(.pink)
+                    .accessibilityLabel("启用隐私锁")
+            }
+            Text("开启后每次打开 App 需 \(privacy.biometryName) 解锁。")
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+        }
+
+        // 关于
+        settingsSection("关于", icon: "info.circle") {
+            settingsRow("版本", icon: "tag") {
+                Text("2.0 (20)")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            settingsRow("数据", icon: "lock.shield") {
+                Text("仅存本机 · 不上传")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.green.opacity(0.7))
+            }
+        }
+    }
+
+    // MARK: - 转写与 AI
+    @ViewBuilder private var aiSections: some View {
+        // 转写
+        settingsSection("转写", icon: "character.bubble") {
+            settingsRow("语言/方言", icon: "globe") {
+                Picker("", selection: Binding(get: { TranscriptionPrefs.locale }, set: { TranscriptionPrefs.locale = $0 })) {
+                    ForEach(TranscriptionPrefs.locales, id: \.id) { l in
+                        Text(l.name).tag(l.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .tint(.white.opacity(0.7))
+                .accessibilityLabel("语言与方言")
+            }
+            settingsRow("专业领域", icon: "briefcase") {
+                Picker("", selection: Binding(get: { TranscriptionPrefs.domain }, set: { TranscriptionPrefs.domain = $0 })) {
+                    ForEach(DomainLexicon.domains, id: \.id) { d in
+                        Text(d.name).tag(d.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .tint(.white.opacity(0.7))
+                .accessibilityLabel("专业领域")
+            }
+            settingsRow("转写引擎", icon: "cpu") {
+                Picker("", selection: Binding(get: { TranscriptionPrefs.engine }, set: { TranscriptionPrefs.engine = $0 })) {
+                    Text("Apple 本地").tag("apple")
+                    Text("讯飞方言").tag("xfyun")
+                    Text("自建服务器").tag("custom")
+                    Text("端侧离线").tag("local")
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .tint(.white.opacity(0.7))
+                .accessibilityLabel("转写引擎")
+            }
+            if TranscriptionPrefs.engine == "xfyun" {
+                VStack(spacing: 6) {
+                    TextField("讯飞 APPID", text: $xf.appId)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    SecureField("APIKey", text: $xf.apiKey)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    SecureField("APISecret", text: $xf.apiSecret)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    Text("讯飞方言大模型支持黄山话等202种方言。Key 存本机钥匙串。")
+                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                }
+                .padding(.horizontal, 14).padding(.bottom, 8)
+            }
+            if TranscriptionPrefs.engine == "custom" {
+                VStack(spacing: 6) {
+                    TextField("服务器地址 http://192.168.1.10:7860/api/transcribe", text: $customASR.endpoint)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    SecureField("API Key（可选）", text: $customASR.apiKey)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    HStack {
+                        Text("识别模型")
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                        Spacer()
+                        Picker("", selection: $customASR.model) {
+                            ForEach(CustomASR.modelOptions, id: \.id) { m in
+                                Text(m.name).tag(m.id)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(.white.opacity(0.8))
+                        .accessibilityLabel("识别模型")
+                    }
+                    Text("Fun-ASR-Nano 支持7大方言+26地区口音；Dolphin 支持22种方言。模型由你的服务器加载。")
+                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                }
+                .padding(.horizontal, 14).padding(.bottom, 8)
+            }
+            if TranscriptionPrefs.engine == "local" {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text(localASR.isReady ? "模型已就绪" : "未下载模型")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(localASR.isReady ? .green.opacity(0.8) : .white.opacity(0.6))
+                        Spacer()
+                        Button {
+                            Task { try? await localASR.downloadModels() }
+                        } label: {
+                            Text(localASR.isDownloading ? "下载中 \(Int(localASR.downloadProgress * 100))%" : (localASR.isReady ? "重新下载" : "下载模型"))
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Color.pink.opacity(0.7), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(localASR.isDownloading)
+                    }
+                    if localASR.isDownloading {
+                        ProgressView(value: localASR.downloadProgress).tint(.pink)
+                    }
+                    Text("SenseVoice-Small 端侧离线（约230MB，ANE加速）。普通话/粤语很好；黄山话等徽语精度有限。音频不出设备。")
+                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                }
+                .padding(.horizontal, 14).padding(.bottom, 8)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("热词（人名/术语，逗号分隔，提升识别）")
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+                TextField("如：张三,预算,Q3", text: Binding(get: { Hotwords.raw }, set: { Hotwords.raw = $0 }))
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            }
+            .padding(.horizontal, 14).padding(.bottom, 8)
+        }
+
+        // AI
+        settingsSection("AI", icon: "sparkles") {
+            settingsRow("本地 AI 模型", icon: "cpu") {
+                AIStatusBadge()
+            }
+            Text("macOS 26+ 且设备支持 Apple Intelligence 时，纪要与问答使用生成式 AI；否则自动降级为本地算法。")
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+        }
+
+        // 大模型
+        settingsSection("大模型", icon: "cloud") {
+            VStack(spacing: 10) {
+                HStack {
+                    Text("提供商")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Spacer()
+                    Picker("", selection: $llm.provider) {
+                        ForEach(LLMProvider.allCases) { p in
+                            Text(p.title).tag(p)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(.white.opacity(0.8))
+                    .accessibilityLabel("大模型提供商")
+                }
+                if llm.provider == .custom {
+                    TextField("API 地址 https://…/v1", text: $llm.customBaseURL)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                }
+                if llm.provider == .custom || llm.provider == .ollama || llm.provider == .lmstudio {
+                    TextField("模型名称", text: $llm.model)
+                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                } else {
+                    HStack {
+                        Text("模型")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                        Spacer()
+                        Picker("", selection: $llm.model) {
+                            ForEach(llm.provider.models, id: \.self) { m in
+                                Text(m).tag(m)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(.white.opacity(0.8))
+                        .accessibilityLabel("模型")
+                    }
+                }
+                SecureField("API Key", text: $llm.apiKey)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    Button {
+                        llmTestStatus = String(localized: "测试中…")
+                        Task {
+                            do {
+                                let r = try await LLMClient.chat(system: "你是助手。", user: "回复「连接成功」四个字。", followOutputLanguage: false)
+                                llmTestStatus = "✅ \(r.prefix(20))"
+                            } catch {
+                                llmTestStatus = "❌ \(error.localizedDescription)"
+                            }
+                        }
+                    } label: {
+                        Text("测试连接")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.cyan)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Text(llmTestStatus)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+                Text("配置 Key 后纪要/问答/长文优先用云端大模型；未配置时用端侧 Apple Intelligence 或本地算法。Key 仅存本机钥匙串。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.35))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+
+        // 自定义AI模板
+        settingsSection("自定义AI模板", icon: "wand.and.stars") {
+            VStack(spacing: 8) {
+                ForEach(customTemplates.items) { ct in
+                    HStack {
+                        Text(ct.name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                        Spacer()
+                        Button { customTemplates.remove(ct.id) } label: {
+                            Image(systemName: "trash").font(.system(size: 10)).foregroundStyle(.red.opacity(0.7))
+                        }
+                        .buttonStyle(.plain)
+                        .a11y("删除模板\(ct.name)")
+                    }
+                }
+                TextField("模板名（如：周报）", text: $tplName)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                TextField("Prompt 指令", text: $tplInstruction)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                Button {
+                    customTemplates.add(name: tplName, instruction: tplInstruction)
+                    tplName = ""; tplInstruction = ""
+                } label: {
+                    Text("添加模板").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Color.pink.opacity(0.7), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
+    }
+
+    // MARK: - 同步与集成
+    @ViewBuilder private var syncSections: some View {
+        // WebDAV
+        settingsSection("WebDAV 网盘", icon: "externaldrive.connected.to.line.below") {
+            VStack(spacing: 8) {
+                TextField("服务器地址 https://…", text: $webdav.serverURL)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                TextField("用户名", text: $webdav.username)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                SecureField("密码 / 应用授权码", text: $webdavPassword)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .onChange(of: webdavPassword) { _, v in webdav.password = v }
+                HStack {
+                    Button {
+                        Task {
+                            let ok = await webdav.testConnection()
+                            webdav.statusText = ok ? String(localized: "连接成功") : String(localized: "连接失败")
+                        }
+                    } label: {
+                        Text("测试连接")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.cyan)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Button {
+                        Task { await webdav.uploadAll(store: store) }
+                    } label: {
+                        Text(webdav.isSyncing ? "上传中…" : "上传全部录音")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Color.pink.opacity(0.7), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(webdav.isSyncing)
+                }
+                if !webdav.statusText.isEmpty {
+                    Text(webdav.statusText)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+
+        // 集成与报告
+        settingsSection("集成与报告", icon: "paperplane") {
+            VStack(spacing: 8) {
+                SecureField("Notion Token", text: $integrations.notionToken)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                TextField("Notion 页面 ID", text: $integrations.notionPage)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                TextField("飞书机器人 Webhook", text: $integrations.feishuWebhook)
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    Toggle("每周报告推送", isOn: $digestEnabled)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .tint(.pink)
+                        .onChange(of: digestEnabled) { _, v in
+                            if v { Task { await DigestNotifier.scheduleWeekly(store: store) } }
+                        }
+                    Spacer()
+                    Button {
+                        Task { await DigestNotifier.sendTest(store: store) }
+                    } label: {
+                        Text("测试报告").font(.system(size: 11, weight: .medium)).foregroundStyle(.cyan)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+
+        // 同步加密
+        settingsSection("同步加密", icon: "lock.icloud") {
+            VStack(spacing: 8) {
+                Toggle("上传前端到端加密", isOn: Binding(get: { CryptoBox.enabled }, set: { CryptoBox.enabled = $0 }))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8)).tint(.pink)
+                SecureField("加密口令", text: Binding(get: { CryptoBox.passphrase }, set: { CryptoBox.passphrase = $0 }))
+                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                Button {
+                    Task { await WebDAVSync.shared.pullAll(store: store) }
+                } label: {
+                    Text("从 WebDAV 拉取并解密").font(.system(size: 11, weight: .medium)).foregroundStyle(.cyan)
+                }
+                .buttonStyle(.plain)
+                Text("口令仅存本机钥匙串，云端只见密文。")
+                    .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
+    }
+
+    // MARK: - 组件
+    private func settingsSection(_ title: String, icon: String,
+                                 @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.pink.opacity(0.8))
+                Text(title)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
+            content()
+        }
+        .glass(radius: 16)
+    }
+
+    private func settingsRow(_ title: String, icon: String,
+                             @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(width: 20)
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
+            Spacer()
+            trailing()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+}
+
+/// AI 可用状态徽章
+private struct AIStatusBadge: View {
+    @StateObject private var ai = AIEngine()
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(ai.isAvailable ? Color.green : Color.orange)
+                .frame(width: 6, height: 6)
+            Text(ai.isAvailable ? "可用" : "降级模式")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(ai.isAvailable ? .green.opacity(0.8) : .orange.opacity(0.8))
+        }
+    }
+}

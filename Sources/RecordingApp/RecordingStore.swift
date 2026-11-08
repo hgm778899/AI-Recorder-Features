@@ -1,0 +1,818 @@
+import Foundation
+import SwiftUI
+import AVFoundation
+
+/// 单条录音的持久化元信息（存在 meta.json 里，按文件名索引）
+/// 一条带时间戳的转写片段
+struct TranscriptSegment: Codable, Equatable, Identifiable {
+    var id: String { "\(time)" }
+    let time: Double
+    let text: String
+    var speaker: String? = nil
+}
+
+struct ItemMeta: Codable {
+    var title: String?
+    var createdAt: Date?
+    var transcript: String?
+    var markers: [Double]?
+    var pinned: Bool?
+    var segments: [TranscriptSegment]?
+    var mood: String?
+    var tags: [String]?
+    var notes: String?
+    var locationLat: Double?
+    var locationLon: Double?
+}
+
+/// 管理已保存的录音（全部保存在本机）
+@MainActor
+final class RecordingStore: ObservableObject {
+    @Published var recordings: [Recording] = []
+    @Published var trash: [Recording] = []
+    @Published var thumbnails: [UUID: [Float]] = [:]
+    /// 连续录音天数（趣味成就）
+    @Published var streak: Int = 0
+    private var streakDay: String?
+
+    struct Recording: Identifiable, Equatable {
+        let id: UUID
+        var url: URL
+        var title: String
+        var createdAt: Date
+        var duration: TimeInterval
+        var byteSize: Int64
+        var transcript: String?
+        var markers: [Double]
+        var pinned: Bool = false
+        var segments: [TranscriptSegment] = []
+        var mood: String? = nil
+        var tags: [String] = []
+        var notes: String? = nil
+        var locationLat: Double? = nil
+        var locationLon: Double? = nil
+
+        var baseName: String { url.deletingPathExtension().lastPathComponent }
+        var fileName: String { url.lastPathComponent }
+        var sizeText: String { ByteCountFormatter.string(fromByteCount: byteSize, countStyle: .file) }
+
+        static func == (a: Recording, b: Recording) -> Bool { a.id == b.id }
+    }
+
+    private static let customRootKey = "storageFolder.path"
+
+    private var root: URL        // 录音库根目录（可自定义，默认 Application Support）
+    private var folder: URL      // .../Recordings
+    private var trashFolder: URL // .../Trash
+    private var metaURL: URL
+
+    private var meta: [String: ItemMeta] = [:]
+
+    /// iCloud 云同步引擎（默认关闭）
+    let cloud = CloudSync()
+
+    init() {
+        root = Self.resolveRoot()
+        folder = root.appendingPathComponent("Recordings", isDirectory: true)
+        trashFolder = root.appendingPathComponent("Trash", isDirectory: true)
+        metaURL = root.appendingPathComponent("meta.json")
+
+        for dir in [root, folder, trashFolder] {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        loadMeta()
+        loadAll()
+        readStreak()
+    }
+
+    var storageFolder: URL { folder }
+
+    // MARK: - 存储位置（可自定义，支持 iCloud Drive 免费同步）
+
+    static func defaultRoot() -> URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return appSupport.appendingPathComponent("RecordingApp", isDirectory: true)
+    }
+
+    /// iCloud Drive 里的录音文件夹（未登录 iCloud 或未开启云盘时为 nil；iOS 上恒为 nil）
+    static func iCloudDriveRoot() -> URL? {
+        #if os(macOS)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let cloudDocs = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: cloudDocs.path) else { return nil }
+        return cloudDocs.appendingPathComponent("录音", isDirectory: true)
+        #else
+        return nil
+        #endif
+    }
+
+    var isInICloudDrive: Bool {
+        root.path.contains("Mobile Documents/com~apple~CloudDocs")
+    }
+
+    /// 迁移录音库到新位置，成功后重新载入
+    @discardableResult
+    func relocate(to newRoot: URL) -> Bool {
+        let fm = FileManager.default
+        let newFolder = newRoot.appendingPathComponent("Recordings", isDirectory: true)
+        let newTrash = newRoot.appendingPathComponent("Trash", isDirectory: true)
+        let newMeta = newRoot.appendingPathComponent("meta.json")
+
+        do {
+            try fm.createDirectory(at: newFolder, withIntermediateDirectories: true)
+            try fm.createDirectory(at: newTrash, withIntermediateDirectories: true)
+        } catch { return false }
+
+        // 迁移录音 / 回收站内全部文件
+        moveAll(from: folder, to: newFolder)
+        moveAll(from: trashFolder, to: newTrash)
+
+        if fm.fileExists(atPath: metaURL.path) {
+            try? fm.removeItem(at: newMeta)
+            try? fm.moveItem(at: metaURL, to: newMeta)
+        }
+
+        root = newRoot
+        folder = newFolder
+        trashFolder = newTrash
+        metaURL = newMeta
+
+        let custom: String? = (newRoot.path == Self.defaultRoot().path) ? nil : newRoot.path
+        UserDefaults.standard.set(custom, forKey: Self.customRootKey)
+
+        thumbnails.removeAll()
+        loadMeta()
+        loadAll()
+        readStreak()
+        return true
+    }
+
+    private func moveAll(from src: URL, to dst: URL) {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil) else { return }
+        for f in files {
+            let dest = dst.appendingPathComponent(f.lastPathComponent)
+            try? fm.removeItem(at: dest)
+            try? fm.moveItem(at: f, to: dest)
+        }
+    }
+
+    private static func resolveRoot() -> URL {
+        if let custom = UserDefaults.standard.string(forKey: customRootKey), !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
+        return defaultRoot()
+    }
+
+    // MARK: - 保存新录音
+    func save(url: URL, markers: [Double] = [],
+              transcript: String? = nil, segments: [TranscriptSegment] = []) {
+        let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
+        do { try FileManager.default.moveItem(at: url, to: dest) } catch { return }
+
+        let now = Date()
+        let base = dest.deletingPathExtension().lastPathComponent
+        if !markers.isEmpty || transcript != nil {
+            meta[base] = ItemMeta(title: nil, createdAt: now, transcript: transcript,
+                                  markers: markers, segments: segments)
+            saveMeta()
+        }
+
+        let rec = Recording(
+            id: UUID(), url: dest,
+            title: Self.title(for: now),
+            createdAt: now, duration: 0,
+            byteSize: Self.fileSize(of: dest),
+            transcript: transcript, markers: markers, segments: segments
+        )
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            recordings.insert(rec, at: 0)
+        }
+        refreshMetadata(for: rec)
+        compressIfNeeded(rec)
+        updateStreak()
+        cloudPush(rec)
+    }
+
+    // MARK: - 导入外部音频（录音笔等）
+    @discardableResult
+    func importFiles(urls: [URL]) -> Int {
+        var count = 0
+        for src in urls {
+            let ext = src.pathExtension.lowercased()
+            let allowed = ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac"]
+            guard allowed.contains(ext) else { continue }
+            let dest = uniqueDestination(for: src.lastPathComponent, in: folder)
+            do {
+                try FileManager.default.copyItem(at: src, to: dest)
+                count += 1
+            } catch { continue }
+
+            let attrs = try? FileManager.default.attributesOfItem(atPath: dest.path)
+            let date = (attrs?[.creationDate] as? Date) ?? Date()
+            let base = dest.deletingPathExtension().lastPathComponent
+            if meta[base]?.title == nil {
+                meta[base] = ItemMeta(title: src.deletingPathExtension().lastPathComponent,
+                                      createdAt: date, transcript: nil, markers: nil)
+            }
+
+            let rec = Recording(
+                id: UUID(), url: dest,
+                title: meta[base]?.title ?? src.deletingPathExtension().lastPathComponent,
+                createdAt: date, duration: 0,
+                byteSize: Self.fileSize(of: dest),
+                transcript: nil, markers: [], pinned: false, segments: [], mood: nil
+            )
+            recordings.insert(rec, at: 0)
+            refreshMetadata(for: rec)
+            compressIfNeeded(rec)
+            cloudPush(rec)
+        }
+        if count > 0 { saveMeta() }
+        recordings.sort { $0.createdAt > $1.createdAt }
+        return count
+    }
+
+    /// 导入音频或视频（视频先提取音轨再转写入库）。
+    @discardableResult
+    func importMedia(urls: [URL]) async -> Int {
+        var audioURLs: [URL] = []
+        var temps: [URL] = []
+        for u in urls {
+            if VideoAudioExtractor.isVideo(u) {
+                if let extracted = try? await VideoAudioExtractor.extract(url: u) {
+                    let named = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(u.deletingPathExtension().lastPathComponent + ".m4a")
+                    try? FileManager.default.removeItem(at: named)
+                    try? FileManager.default.moveItem(at: extracted, to: named)
+                    audioURLs.append(named)
+                    temps.append(named)
+                }
+            } else {
+                audioURLs.append(u)
+            }
+        }
+        let n = importFiles(urls: audioURLs)
+        for t in temps { try? FileManager.default.removeItem(at: t) }
+        return n
+    }
+
+    // MARK: - 合并多段录音
+    /// 把外部生成的合并文件落库，并将原录音移入回收站（可恢复）
+    @discardableResult
+    func merge(_ items: [Recording], mergedURL: URL, title: String) -> Recording? {
+        guard items.count >= 2 else { return nil }
+        let dest = uniqueDestination(for: mergedURL.lastPathComponent, in: folder)
+        do { try FileManager.default.moveItem(at: mergedURL, to: dest) } catch { return nil }
+
+        let rec = Recording(
+            id: UUID(), url: dest,
+            title: title,
+            createdAt: Date(), duration: 0,
+            byteSize: Self.fileSize(of: dest),
+            transcript: nil, markers: [], pinned: false, segments: [], mood: nil
+        )
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            recordings.insert(rec, at: 0)
+        }
+        refreshMetadata(for: rec)
+        compressIfNeeded(rec)
+
+        // 原录音移入回收站（可恢复）
+        for item in items { delete(item) }
+        cloudPush(rec)
+        return rec
+    }
+
+    // MARK: - 删除 / 回收站
+    func delete(_ recording: Recording) {
+        let dest = uniqueDestination(for: recording.url.lastPathComponent, in: trashFolder)
+        try? FileManager.default.moveItem(at: recording.url, to: dest)
+        thumbnails[recording.id] = nil
+        withAnimation(.easeOut(duration: 0.25)) {
+            recordings.removeAll { $0.id == recording.id }
+        }
+        var trashed = recording
+        trashed.url = dest
+        trash.insert(trashed, at: 0)
+        cloudRemove(recording.baseName)
+    }
+
+    func restore(_ recording: Recording) {
+        let dest = uniqueDestination(for: recording.url.lastPathComponent, in: folder)
+        try? FileManager.default.moveItem(at: recording.url, to: dest)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            trash.removeAll { $0.id == recording.id }
+            var restored = recording
+            restored.url = dest
+            recordings.insert(restored, at: 0)
+        }
+        if let r = recordings.first(where: { $0.id == recording.id }) { cloudPush(r) }
+    }
+
+    func emptyTrash() {
+        for item in trash {
+            try? FileManager.default.removeItem(at: item.url)
+            meta.removeValue(forKey: item.baseName)
+            cloudRemove(item.baseName)
+        }
+        withAnimation { trash.removeAll() }
+        saveMeta()
+    }
+
+    // MARK: - 重命名 / 转写 / 标记
+    func rename(_ recording: Recording, to newTitle: String) {
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].title = trimmed
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.title = trimmed
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func setTranscript(_ text: String,
+                       segments: [TranscriptSegment] = [],
+                       for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].transcript = text
+        recordings[i].segments = segments
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.transcript = text
+        m.segments = segments
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func togglePin(_ recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].pinned.toggle()
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.pinned = recordings[i].pinned
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func addMarker(_ time: Double, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].markers.append(time)
+        recordings[i].markers.sort()
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.markers = recordings[i].markers
+        meta[recording.baseName] = m
+        saveMeta()
+    }
+
+    func setMood(_ mood: String?, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].mood = mood
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.mood = mood
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    // MARK: - 标签
+    func setTags(_ tags: [String], for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        let cleaned = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        recordings[i].tags = cleaned
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.tags = cleaned.isEmpty ? nil : cleaned
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func addTag(_ tag: String, for recording: Recording) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        var tags = recordings[i].tags
+        if !tags.contains(trimmed) { tags.append(trimmed) }
+        setTags(tags, for: recording)
+    }
+
+    func removeTag(_ tag: String, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        setTags(recordings[i].tags.filter { $0 != tag }, for: recording)
+    }
+
+    /// 全部已使用的标签（去重排序）
+    var allTags: [String] {
+        var set = Set<String>()
+        for r in recordings where !r.tags.isEmpty {
+            r.tags.forEach { set.insert($0) }
+        }
+        return set.sorted()
+    }
+
+    // MARK: - 自动命名
+    /// 用转写内容的关键词自动重命名
+    func applyAutoTitle(_ recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        guard let title = SummaryEngine.suggestTitle(text: recordings[i].transcript ?? "") else { return }
+        rename(recordings[i], to: title)
+    }
+
+    // MARK: - 位置标签
+    func setLocation(_ recording: Recording, lat: Double, lon: Double) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].locationLat = lat
+        recordings[i].locationLon = lon
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.locationLat = lat
+        m.locationLon = lon
+        meta[recording.baseName] = m
+        saveMeta()
+    }
+
+    // MARK: - 备注
+    func setNotes(_ recording: Recording, notes: String) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].notes = notes
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.notes = notes.isEmpty ? nil : notes
+        meta[recording.baseName] = m
+        saveMeta()
+    }
+
+    // MARK: - 连续录音天数
+    private func readStreak() {
+        guard let m = meta["_streak"],
+              let day = m.title, let count = m.markers?.first else { return }
+        streakDay = day
+        streak = Int(count)
+    }
+
+    private func updateStreak() {
+        let today = Self.dayString(Date())
+        let cal = Calendar.current
+        if let last = streakDay {
+            let fmt = DateFormatter()
+            fmt.dateFormat = "yyyy-MM-dd"
+            if last == today {
+                return
+            }
+            if let lastDate = fmt.date(from: last),
+               let yesterday = cal.date(byAdding: .day, value: 1, to: lastDate),
+               fmt.string(from: yesterday) == today {
+                streak += 1
+            } else {
+                streak = 1
+            }
+        } else {
+            streak = 1
+        }
+        streakDay = today
+        var m = meta["_streak"] ?? ItemMeta()
+        m.title = today
+        m.markers = [Double(streak)]
+        meta["_streak"] = m
+        saveMeta()
+    }
+
+    private nonisolated static func dayString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    // MARK: - 编辑结果替换（裁剪 / 标准化）
+    func replaceFile(of recording: Recording, withTempURL tempURL: URL) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        let old = recordings[i]
+
+        let ext = tempURL.pathExtension.lowercased()
+        let base = old.baseName
+        let dest = folder.appendingPathComponent(base).appendingPathExtension(ext)
+        try? FileManager.default.removeItem(at: dest)
+        do { try FileManager.default.moveItem(at: tempURL, to: dest) } catch { return }
+
+        // 旧文件不同扩展名时清掉
+        if old.url.path != dest.path {
+            try? FileManager.default.removeItem(at: old.url)
+            thumbnailKeyMove(from: old.id)
+        }
+
+        recordings[i].url = dest
+        recordings[i].byteSize = Self.fileSize(of: dest)
+        thumbnails[recording.id] = nil
+        refreshMetadata(for: recordings[i])
+        cloudPush(recordings[i])
+    }
+
+    private func thumbnailKeyMove(from id: UUID) { thumbnails[id] = nil }
+
+    // MARK: - 搜索
+    func filtered(_ query: String) -> [Recording] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return recordings }
+        return recordings.filter {
+            $0.title.lowercased().contains(q) ||
+            ($0.transcript?.lowercased().contains(q) ?? false)
+        }
+    }
+
+    // MARK: - 元数据加载
+    private func refreshMetadata(for recording: Recording) {
+        let id = recording.id
+        let url = recording.url
+
+        Task.detached(priority: .utility) {
+            var duration: TimeInterval = 0
+            var bars: [Float] = []
+
+            if let file = try? AVAudioFile(forReading: url) {
+                let sr = file.processingFormat.sampleRate
+                if sr > 0 { duration = Double(file.length) / sr }
+                bars = Self.makeThumbnail(from: file, barCount: 32)
+            }
+            let size = Self.fileSize(of: url)
+
+            // 只捕获不可变值，避免 Swift 6 并发告警
+            let finalDuration = duration
+            let finalBars = bars
+            await MainActor.run {
+                guard let i = self.recordings.firstIndex(where: { $0.id == id }) else { return }
+                if finalDuration > 0 { self.recordings[i].duration = finalDuration }
+                self.recordings[i].byteSize = size
+                if !finalBars.isEmpty { self.thumbnails[id] = finalBars }
+            }
+        }
+    }
+
+    private nonisolated static func makeThumbnail(from file: AVAudioFile, barCount: Int) -> [Float] {
+        let format = file.processingFormat
+        let sr = format.sampleRate
+        let totalFrames = file.length
+        guard sr > 0, totalFrames > 0 else { return [] }
+
+        // 只取前 60 秒，且流式分块读取，避免整段载入内存
+        let maxFrames = AVAudioFramePosition(min(totalFrames, AVAudioFramePosition(sr * 60)))
+        let chunk: AVAudioFrameCount = 65536
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { return [] }
+
+        var peaks = [Float](repeating: 0, count: barCount)
+        var read: AVAudioFramePosition = 0
+        while read < maxFrames {
+            let n = AVAudioFrameCount(min(AVAudioFramePosition(chunk), maxFrames - read))
+            do { try file.read(into: buffer, frameCount: n) } catch { break }
+            let count = Int(buffer.frameLength)
+            guard count > 0, let data = buffer.floatChannelData?[0] else { break }
+            let base = read
+            var i = 0
+            while i < count {
+                let frac = Double(base + AVAudioFramePosition(i)) / Double(maxFrames)
+                let bucket = min(barCount - 1, max(0, Int(frac * Double(barCount))))
+                let v = abs(data[i])
+                if v > peaks[bucket] { peaks[bucket] = v }
+                i += 8
+            }
+            read += AVAudioFramePosition(count)
+            if count < Int(n) { break }
+        }
+
+        let peakMax = peaks.max() ?? 0
+        if peakMax > 0.0005 {
+            let scale = min(10.0, 0.95 / peakMax)
+            return peaks.map { min(1, max(0.06, $0 * scale)) }
+        }
+        return Array(repeating: 0.06, count: barCount)
+    }
+
+    private nonisolated static func fileSize(of url: URL) -> Int64 {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    // MARK: - 压缩成 M4A（caf/wav/aiff）
+    private func compressIfNeeded(_ recording: Recording) {
+        let ext = recording.url.pathExtension.lowercased()
+        guard ["caf", "wav", "aiff", "aif"].contains(ext) else { return }
+
+        let id = recording.id
+        let srcURL = recording.url
+        let m4aURL = srcURL.deletingPathExtension().appendingPathExtension("m4a")
+
+        Task.detached(priority: .utility) {
+            let asset = AVURLAsset(url: srcURL)
+            guard let exporter = AVAssetExportSession(asset: asset,
+                                                      presetName: AVAssetExportPresetAppleM4A) else { return }
+            try? FileManager.default.removeItem(at: m4aURL)
+
+            var ok = false
+            if #available(macOS 15.0, iOS 18.0, *) {
+                do { try await exporter.export(to: m4aURL, as: .m4a); ok = true } catch { ok = false }
+            } else {
+                exporter.outputURL = m4aURL
+                exporter.outputFileType = .m4a
+                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                    exporter.exportAsynchronously { cont.resume() }
+                }
+                ok = exporter.status == .completed
+            }
+
+            guard ok else {
+                try? FileManager.default.removeItem(at: m4aURL)
+                return
+            }
+
+            let size = Self.fileSize(of: m4aURL)
+            await MainActor.run {
+                guard let i = self.recordings.firstIndex(where: { $0.id == id }) else { return }
+                // 不立即删除源文件，避免正在播放时中断；下次启动统一清理
+                self.recordings[i].url = m4aURL
+                self.recordings[i].byteSize = size
+            }
+        }
+    }
+
+    // MARK: - 载入
+    private func loadAll() {
+        // 清理转码残留
+        if let items = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            let m4aBases = Set(items.filter { $0.pathExtension.lowercased() == "m4a" }
+                                    .map { $0.deletingPathExtension().lastPathComponent })
+            for url in items where ["caf", "wav", "aiff", "aif"].contains(url.pathExtension.lowercased()) {
+                if m4aBases.contains(url.deletingPathExtension().lastPathComponent) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+
+        recordings = load(from: folder)
+        trash = load(from: trashFolder)
+
+        for rec in recordings {
+            refreshMetadata(for: rec)
+            compressIfNeeded(rec)
+        }
+        for rec in trash {
+            refreshMetadata(for: rec)
+        }
+    }
+
+    private func load(from dir: URL) -> [Recording] {
+        guard let items = try? FileManager.default.contentsOfDirectory(
+            at: dir,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: .skipsHiddenFiles
+        ) else { return [] }
+
+        return items.compactMap { url -> Recording? in
+            let ext = url.pathExtension.lowercased()
+            guard ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac"].contains(ext) else { return nil }
+            let fileDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            let base = url.deletingPathExtension().lastPathComponent
+            let m = meta[base]
+            return Recording(
+                id: UUID(),
+                url: url,
+                title: m?.title ?? Self.title(for: m?.createdAt ?? fileDate),
+                createdAt: m?.createdAt ?? fileDate,
+                duration: 0,
+                byteSize: Self.fileSize(of: url),
+                transcript: m?.transcript,
+                markers: m?.markers ?? [],
+                pinned: m?.pinned ?? false,
+                segments: m?.segments ?? [],
+                mood: m?.mood,
+                tags: m?.tags ?? [],
+                notes: m?.notes,
+                locationLat: m?.locationLat,
+                locationLon: m?.locationLon
+            )
+        }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    // MARK: - meta.json
+    private func loadMeta() {
+        guard let data = try? Data(contentsOf: metaURL),
+              let decoded = try? JSONDecoder().decode([String: ItemMeta].self, from: data) else { return }
+        meta = decoded
+    }
+
+    private func saveMeta() {
+        guard let data = try? JSONEncoder().encode(meta) else { return }
+        try? data.write(to: metaURL, options: .atomic)
+    }
+
+    // MARK: - iCloud 云同步
+    func syncCloud() {
+        guard cloud.isEnabled else { return }
+        Task {
+            cloud.isSyncing = true
+            let available = await cloud.checkAvailability()
+            guard available else {
+                cloud.statusText = String(localized: "iCloud 不可用（未登录，或未配置开发者团队）")
+                cloud.isSyncing = false
+                return
+            }
+            do {
+                let items = try await cloud.downloadAll()
+                for item in items { importDownloaded(item) }
+                for rec in recordings { await cloud.upload(rec) }
+                cloud.statusText = String(localized: "已同步 \(recordings.count) 条")
+            } catch {
+                cloud.statusText = String(localized: "同步失败：\(error.localizedDescription)")
+            }
+            cloud.isSyncing = false
+            cloud.lastSyncDate = Date()
+        }
+    }
+
+    private func cloudPush(_ rec: Recording) {
+        guard cloud.isEnabled else { return }
+        Task { await cloud.upload(rec) }
+    }
+
+    private func cloudRemove(_ baseName: String) {
+        guard cloud.isEnabled else { return }
+        Task { await cloud.delete(baseName: baseName) }
+    }
+
+    private func importDownloaded(_ item: CloudRecording) {
+        // 本地已有同名则跳过（本地优先）
+        guard !recordings.contains(where: { $0.baseName == item.baseName }) else { return }
+        let dest = folder.appendingPathComponent(item.fileName)
+        guard !FileManager.default.fileExists(atPath: dest.path) else { return }
+        do {
+            try FileManager.default.moveItem(at: item.tempFileURL, to: dest)
+        } catch { return }
+
+        if meta[item.baseName] == nil {
+            meta[item.baseName] = ItemMeta(
+                title: item.title,
+                createdAt: item.createdAt,
+                transcript: item.transcript,
+                markers: item.markers.isEmpty ? nil : item.markers,
+                segments: item.segments.isEmpty ? nil : item.segments,
+                mood: item.mood,
+                tags: item.tags.isEmpty ? nil : item.tags
+            )
+        }
+        let rec = Recording(
+            id: UUID(), url: dest,
+            title: item.title,
+            createdAt: item.createdAt,
+            duration: item.duration,
+            byteSize: Self.fileSize(of: dest),
+            transcript: item.transcript,
+            markers: item.markers,
+            pinned: false,
+            segments: item.segments,
+            mood: item.mood,
+            tags: item.tags
+        )
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            recordings.insert(rec, at: 0)
+        }
+        refreshMetadata(for: rec)
+        compressIfNeeded(rec)
+        saveMeta()
+    }
+
+    private func uniqueDestination(for fileName: String, in dir: URL) -> URL {
+        let base = (fileName as NSString).deletingPathExtension
+        let ext = (fileName as NSString).pathExtension
+        var candidate = dir.appendingPathComponent(fileName)
+        var index = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = dir.appendingPathComponent("\(base)-\(index)").appendingPathExtension(ext)
+            index += 1
+        }
+        return candidate
+    }
+
+    /// 友好标题：11月1日 15:47
+    private nonisolated static func title(for date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日 HH:mm"
+        return f.string(from: date)
+    }
+}
+
+/// 生成录音输出 URL
+func makeRecordingURL() -> URL {
+    let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "zh_CN")
+    formatter.dateFormat = "yyyyMMdd-HHmmss"
+    let name = formatter.string(from: Date())
+    return docs.appendingPathComponent("录音-\(name).caf")
+}
+
+/// 格式化时长
+func formatDuration(_ seconds: TimeInterval) -> String {
+    guard seconds.isFinite, seconds >= 0 else { return "00:00" }
+    let m = Int(seconds) / 60
+    let s = Int(seconds) % 60
+    return String(format: "%02d:%02d", m, s)
+}
+

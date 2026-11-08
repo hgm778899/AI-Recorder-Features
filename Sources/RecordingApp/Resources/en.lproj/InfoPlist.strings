@@ -1,0 +1,6 @@
+CFBundleDisplayName = "AI Recorder";
+NSMicrophoneUsageDescription = "AI Recorder needs microphone access to record audio. All recordings stay on this device and are never uploaded.";
+NSSpeechRecognitionUsageDescription = "AI Recorder uses on-device speech recognition to transcribe recordings. Recognition runs entirely on this device; audio is not uploaded.";
+NSLocationWhenInUseUsageDescription = "AI Recorder can tag recordings with your location so you can review them on a map. Location stays on this device.";
+NSCalendarsFullAccessUsageDescription = "AI Recorder can write spoken to-dos to your calendar to schedule reminders.";
+NSRemindersFullAccessUsageDescription = "AI Recorder can write spoken to-dos to Reminders to set reminders.";

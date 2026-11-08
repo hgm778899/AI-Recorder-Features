@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh-Hans</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>en</string>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleDisplayName</key>
+	<string>AI录音</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0</string>
+	<key>CFBundleVersion</key>
+	<string>20</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.nick.recordingapp</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>recordingapp</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>「录音」可用你的位置给录音打地点标签，方便在地图上回顾。位置仅存本机。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>「录音」需要访问麦克风来录制音频。所有录音仅保存在本机，不会上传到任何服务器。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>「录音」使用端侧语音识别把录音转成文字，识别全程在本机完成，音频不会上传。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>「录音」可把口述待办写入系统日历，用于安排日程提醒。</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>「录音」可把口述待办写入系统提醒事项，用于设置提醒。</string>
+	<key>NSHumanReadableCopyright</key>
+	<string></string>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
+	<key>NSQuitAlwaysKeepsWindows</key>
+	<false/>
+</dict>
+</plist>

@@ -1,0 +1,43 @@
+import Foundation
+
+/// 主题聚类：用语义向量把录音聚成若干主题，返回「标签 → 录音 id 列表」。
+/// 标签取自每个簇的关键词（见 SummaryEngine.suggestTitle）。
+enum TopicClusterer {
+
+    static func cluster(_ items: [(id: UUID, text: String)],
+                        threshold: Double = 0.5,
+                        maxClusters: Int = 8) -> [String: [UUID]] {
+        var clusters: [(centroid: [Double], ids: [UUID], text: String)] = []
+
+        for item in items {
+            guard let v = SemanticSearch.embedding(for: item.text), !v.isEmpty else { continue }
+
+            var bestIdx: Int? = nil
+            var bestScore = -1.0
+            for (i, c) in clusters.enumerated() {
+                let s = SemanticSearch.cosine(v, c.centroid)
+                if s > bestScore { bestScore = s; bestIdx = i }
+            }
+
+            if let idx = bestIdx, bestScore >= threshold {
+                clusters[idx].ids.append(item.id)
+                clusters[idx].text += " " + item.text
+                let n = Double(clusters[idx].ids.count)
+                for k in 0..<v.count {
+                    clusters[idx].centroid[k] = (clusters[idx].centroid[k] * (n - 1) + v[k]) / n
+                }
+            } else if clusters.count < maxClusters {
+                clusters.append((centroid: v, ids: [item.id], text: item.text))
+            } else if let idx = bestIdx {
+                clusters[idx].ids.append(item.id)
+            }
+        }
+
+        var result: [String: [UUID]] = [:]
+        for (i, c) in clusters.enumerated() {
+            let label = SummaryEngine.suggestTitle(text: c.text) ?? "主题 \(i + 1)"
+            result[label] = c.ids
+        }
+        return result
+    }
+}
