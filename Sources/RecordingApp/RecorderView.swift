@@ -14,7 +14,6 @@ struct RecorderView: View {
     @State private var showTimerPanel = false
     @State private var countdownRemaining = 0
     @State private var cancellables = Set<AnyCancellable>()
-    @State private var showSettings = false
 
     var body: some View {
         ZStack {
@@ -208,24 +207,11 @@ struct RecorderView: View {
                 }
             }
             Spacer(minLength: 12)
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(.ultraThinMaterial))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .a11y("设置")
             sceneMenu
             DeviceSelector()
         }
         .padding(.horizontal, 24)
         .padding(.top, 12)
-        .sheet(isPresented: $showSettings) {
-            SettingsView().environmentObject(store).environmentObject(recorder)
-        }
     }
 
     private var sceneMenu: some View {
