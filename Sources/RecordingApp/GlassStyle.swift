@@ -48,6 +48,18 @@ struct GlassPanel: ViewModifier {
                         )
                         .allowsHitTesting(false)
                 )
+                .overlay(
+                    // 顶部内高光：卡片上缘一条亮线，立体感更强
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [tint.opacity(0.55), tint.opacity(0.02), tint.opacity(0)],
+                                startPoint: .top, endPoint: .bottom
+                            ),
+                            lineWidth: 1.2
+                        )
+                        .allowsHitTesting(false)
+                )
                 .shadow(color: .black.opacity(shadowOpacity), radius: radius * 0.7, y: radius * 0.35)
         }
     }
@@ -125,7 +137,7 @@ struct AuroraBackground: View {
     }
 
     private static func drawAuroraContent(cg: CGContext, size: CGFloat) {
-        cg.setFillColor(CGColor(red: 0.04, green: 0.045, blue: 0.12, alpha: 1))
+        cg.setFillColor(CGColor(red: 0.035, green: 0.04, blue: 0.10, alpha: 1))
         cg.fill(CGRect(x: 0, y: 0, width: size, height: size))
 
         func blob(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ opacity: CGFloat,
@@ -142,10 +154,13 @@ struct AuroraBackground: View {
                                   options: [])
         }
 
-        blob(0.55, 0.25, 0.78, 0.60, 0.15, 0.10, 520)
-        blob(0.25, 0.60, 0.90, 0.50, 0.92, 0.28, 480)
-        blob(0.80, 0.22, 0.55, 0.42, 0.35, 0.95, 560)
-        blob(0.20, 0.80, 0.75, 0.30, 0.80, 0.80, 420)
+        // 深邃冷调基底：蓝紫为主，粉/青点缀，层次更丰富
+        blob(0.42, 0.22, 0.70, 0.50, 0.18, 0.08, 560)   // 深紫
+        blob(0.18, 0.38, 0.88, 0.42, 0.90, 0.22, 520)   // 蓝
+        blob(0.62, 0.30, 0.88, 0.34, 0.30, 0.92, 520)   // 紫粉
+        blob(0.22, 0.62, 0.78, 0.26, 0.82, 0.84, 440)   // 青
+        blob(0.88, 0.42, 0.38, 0.20, 0.62, 0.16, 400)   // 暖橙点缀
+        blob(0.32, 0.50, 0.95, 0.22, 0.08, 0.55, 360)   // 左上蓝
     }
 }
 
