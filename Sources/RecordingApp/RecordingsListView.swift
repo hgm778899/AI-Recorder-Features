@@ -1049,6 +1049,7 @@ private struct RecordingRow: View {
     var onAddTag: () -> Void
 
     @State private var hovering = false
+    @ObservedObject private var theme = Theme.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1058,14 +1059,21 @@ private struct RecordingRow: View {
                     .foregroundStyle(isSelected ? Color.pink : .white.opacity(0.3))
             }
 
-            MiniWaveform(bars: waveform ?? Self.placeholder)
-                .frame(width: 48, height: 32)
+            // 渐变缩略图块
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: [theme.accent.opacity(0.30), theme.accent2.opacity(0.14)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 46, height: 46)
+                MiniWaveform(bars: waveform ?? Self.placeholder)
+                    .frame(width: 32, height: 22)
+            }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     if recording.pinned {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 9))
                             .foregroundStyle(.orange.opacity(0.9))
                     }
                     Text(recording.title)
@@ -1078,12 +1086,12 @@ private struct RecordingRow: View {
                     }
                     if recording.transcript?.isEmpty == false {
                         Image(systemName: "text.quote")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.cyan.opacity(0.8))
                     }
                     if !recording.markers.isEmpty {
                         Image(systemName: "bookmark.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 9))
                             .foregroundStyle(.pink.opacity(0.8))
                     }
                 }
@@ -1092,10 +1100,21 @@ private struct RecordingRow: View {
                     Text("·")
                     Text(recording.sizeText)
                     Text("·")
-                    Text(recording.url.pathExtension.uppercased())
+                    Text(relativeDate(recording.createdAt))
                 }
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.42))
+                if !recording.tags.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(recording.tags.prefix(3), id: \.self) { tag in
+                            Text(tag)
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(theme.accent)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(theme.accent.opacity(0.15), in: Capsule())
+                        }
+                    }
+                }
             }
 
             Spacer(minLength: 6)
@@ -1146,6 +1165,13 @@ private struct RecordingRow: View {
             Divider()
             Button("移到回收站", role: .destructive) { onDelete() }
         }
+    }
+
+    private func relativeDate(_ d: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale.current
+        f.unitsStyle = .short
+        return f.localizedString(for: d, relativeTo: Date())
     }
 
     private static let placeholder: [Float] = [Float](repeating: 0.16, count: 32)

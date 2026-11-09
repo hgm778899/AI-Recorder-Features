@@ -186,26 +186,32 @@ struct PlayerView: View {
 
     // MARK: - 内容分段
     private var sectionPicker: some View {
-        HStack(spacing: 4) {
-            ForEach(Array(["转写", "AI", "详情", "工具"].enumerated()), id: \.offset) { idx, name in
+        let sections: [(String, String)] = [
+            ("转写", "text.alignleft"), ("AI", "sparkles"),
+            ("详情", "note.text"), ("工具", "wrench.and.screwdriver")
+        ]
+        return HStack(spacing: 4) {
+            ForEach(Array(sections.enumerated()), id: \.offset) { idx, s in
                 Button {
                     withAnimation(.easeOut(duration: 0.2)) { playerSection = idx }
                     Haptics.impact()
                 } label: {
-                    Text(name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(playerSection == idx ? .white : .white.opacity(0.5))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 7)
-                        .background {
-                            if playerSection == idx {
-                                Capsule().fill(Color.pink.opacity(0.4))
-                            }
+                    HStack(spacing: 5) {
+                        Image(systemName: s.1).font(.system(size: 11, weight: .semibold))
+                        Text(LocalizedStringKey(s.0)).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(playerSection == idx ? .white : .white.opacity(0.55))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background {
+                        if playerSection == idx {
+                            Capsule().fill(Color.pink.opacity(0.45))
                         }
-                        .contentShape(Capsule())
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(name)面板")
+                .accessibilityLabel("\(s.0)面板")
                 .accessibilityAddTraits(playerSection == idx ? [.isSelected, .isButton] : [.isButton])
             }
         }

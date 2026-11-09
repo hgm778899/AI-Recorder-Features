@@ -29,22 +29,35 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             // 标题栏
-            HStack {
-                Text("设置")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(theme.gradient)
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("设置")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text("v3.0")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(theme.accent)
+                }
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.system(size: 22))
+                        .foregroundStyle(.white.opacity(0.45))
                 }
                 .buttonStyle(.plain)
                 .a11y("关闭设置")
             }
             .padding(.horizontal, 24)
             .padding(.top, 20)
-            .padding(.bottom, 12)
+            .padding(.bottom, 14)
 
             categoryPicker
                 .padding(.horizontal, 20)
@@ -75,22 +88,27 @@ struct SettingsView: View {
     // MARK: - 分类切换
     private var categoryPicker: some View {
         HStack(spacing: 4) {
-            ForEach(Array(["通用", "转写与AI", "同步与集成"].enumerated()), id: \.offset) { idx, name in
+            let cats: [(String, String)] = [("通用", "gearshape"), ("转写与AI", "sparkles"), ("同步与集成", "arrow.triangle.2.circlepath")]
+            ForEach(Array(cats.enumerated()), id: \.offset) { idx, c in
                 Button {
                     withAnimation(.easeOut(duration: 0.2)) { category = idx }
                 } label: {
-                    Text(name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(category == idx ? .white : .white.opacity(0.5))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background {
-                            if category == idx { Capsule().fill(Color.pink.opacity(0.4)) }
+                    HStack(spacing: 5) {
+                        Image(systemName: c.1).font(.system(size: 11, weight: .semibold))
+                        Text(LocalizedStringKey(c.0)).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(category == idx ? .white : .white.opacity(0.5))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background {
+                        if category == idx {
+                            Capsule().fill(theme.gradient)
                         }
-                        .contentShape(Capsule())
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(name)设置")
+                .accessibilityLabel("\(c.0)设置")
                 .accessibilityAddTraits(category == idx ? [.isSelected, .isButton] : [.isButton])
             }
         }
@@ -577,13 +595,18 @@ struct SettingsView: View {
     private func settingsSection(_ title: String, icon: String,
                                  @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.pink.opacity(0.8))
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(theme.gradient.opacity(0.22))
+                        .frame(width: 26, height: 26)
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.accent)
+                }
                 Text(title)
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.white.opacity(0.85))
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
