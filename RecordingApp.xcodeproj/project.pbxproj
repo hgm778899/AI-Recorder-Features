@@ -59,6 +59,7 @@
 		510F9C7D44861084C078EBBA /* RecordingShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; };
 		51E44CC1099C3DD081AFDA49 /* AudioEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */; };
 		52A20CA9712E12D8A8D63896 /* SummaryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638123F327B1698CFD2DE11 /* SummaryEngine.swift */; };
+		551926BC085A6CF18EE87AF4 /* SmartPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */; };
 		56F16ACB80C57C741E7690BF /* FunFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D54D15ED67566C58108F41 /* FunFeatures.swift */; };
 		57028B28B9472DFFD54B60BF /* FillerRemover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57732525B529B33CE18DDAC2 /* FillerRemover.swift */; };
 		57C5E0C285E6A032FF5E05D1 /* WaveformEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD22CDAAAFCAA75250F212C /* WaveformEditor.swift */; };
@@ -78,6 +79,7 @@
 		6C03AA0B4BFC537A84907430 /* RecordingShared.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		708F8AA7372A47F815A0DDA4 /* GlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6950A62BB930C139448537F7 /* GlassStyle.swift */; };
 		722B538EB429683B6898F97A /* RecordingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A7763D216EE931FA4DD14 /* RecordingWidget.swift */; };
+		726E80BE421731F257C204C6 /* SmartPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */; };
 		736BEF43D7365340A4ECBA89 /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22AC22A5CA6B504417045AB8 /* Accessibility.swift */; };
 		7599637BFBF1F54A94E7669D /* SystemAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BEB0C4599F4B158E157ACCE /* SystemAudioRecorder.swift */; };
 		764ADBE978BD7DBB009C5FAF /* DocumentExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E26EDDCFC6F73EC6935FE04 /* DocumentExporter.swift */; };
@@ -99,6 +101,7 @@
 		9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3F57503ED931886E9F66B4 /* CloudSync.swift */; };
 		9C25C1EA1740ADA01F398C8F /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
 		9D73E9D8DD69DB63F43E682E /* RecordingWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DB6DB7E51BBB79FC393BD4 /* RecordingWatchApp.swift */; };
+		9D959A0E51C2A6C8C448F4C8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE209B54C600B1E453FD5FAB /* HomeView.swift */; };
 		9DEA753D07B7BEB3B2707E09 /* RecordingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */; };
 		9EA5AADAD74F304E0102D537 /* RecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4847BAC055A9143D901DCCFA /* RecordingStore.swift */; };
 		A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */; };
@@ -116,6 +119,7 @@
 		BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901E67812A34760428B3987C /* SemanticSearch.swift */; };
 		BB0D754245272243038777DD /* CustomASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = E512CB613F238F28224C2D05 /* CustomASR.swift */; };
 		BB59D403B6F4E68B4912E94A /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
+		BC0B7D9C582E7B05953B94CA /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE209B54C600B1E453FD5FAB /* HomeView.swift */; };
 		BC81A2C1D64BDD4A1DCAD04E /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22AC22A5CA6B504417045AB8 /* Accessibility.swift */; };
 		BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */; };
 		BCED126D2E64A249F6F0B4D3 /* LLMConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */; };
@@ -278,6 +282,7 @@
 		6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStatePublisher.swift; sourceTree = "<group>"; };
 		703509F68C0BDBC8CE284CE9 /* RecordingApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingApp.entitlements; sourceTree = "<group>"; };
 		79A3052B3E8AB8D57121D7DC /* WaveformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformView.swift; sourceTree = "<group>"; };
+		7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartPipeline.swift; sourceTree = "<group>"; };
 		7BEB0C4599F4B158E157ACCE /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
 		7DB8071D638FA08BC38E0E11 /* FormatExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatExporter.swift; sourceTree = "<group>"; };
 		7E7BC79A840838244CF25624 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -305,6 +310,7 @@
 		BBC15A5E4998C50C66E22438 /* ASRRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASRRouter.swift; sourceTree = "<group>"; };
 		BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMConfig.swift; sourceTree = "<group>"; };
 		BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastRSS.swift; sourceTree = "<group>"; };
+		BE209B54C600B1E453FD5FAB /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C0F4D2D8C3BB382D98783F1D /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		C11E5CB0DD61A2A5FE219ED2 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewHelper.swift; sourceTree = "<group>"; };
@@ -455,6 +461,7 @@
 				47D54D15ED67566C58108F41 /* FunFeatures.swift */,
 				6950A62BB930C139448537F7 /* GlassStyle.swift */,
 				14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */,
+				BE209B54C600B1E453FD5FAB /* HomeView.swift */,
 				7E7BC79A840838244CF25624 /* Info.plist */,
 				A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */,
 				8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */,
@@ -482,6 +489,7 @@
 				514C3A25264DD1C83DF88F26 /* RootView.swift */,
 				901E67812A34760428B3987C /* SemanticSearch.swift */,
 				D9507F3236F2E3AF3FE76C44 /* SettingsView.swift */,
+				7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */,
 				DF8F2317969940D629F3840E /* SpeakerDiarizer.swift */,
 				2807456E528622438A8B7C6E /* SpeakerFeatures.swift */,
 				818D3597C7208F6FDEE3F453 /* SpeechReader.swift */,
@@ -727,6 +735,7 @@
 				56F16ACB80C57C741E7690BF /* FunFeatures.swift in Sources */,
 				708F8AA7372A47F815A0DDA4 /* GlassStyle.swift in Sources */,
 				FB3AFBB99EEEFA97EBD740D0 /* Haptics.swift in Sources */,
+				BC0B7D9C582E7B05953B94CA /* HomeView.swift in Sources */,
 				0511EC0EF67009311A85CED4 /* IOSPolish.swift in Sources */,
 				1C1C5BF4366A25181AABF05B /* IntegrationsExporter.swift in Sources */,
 				CABB5F15F2668D8F0868729A /* KnowledgeQA.swift in Sources */,
@@ -752,6 +761,7 @@
 				E7C1086F835D4372C31267D9 /* RootView.swift in Sources */,
 				C7303B02625052C67B3E150C /* SemanticSearch.swift in Sources */,
 				08F2C9C648D6182E33849FBE /* SettingsView.swift in Sources */,
+				726E80BE421731F257C204C6 /* SmartPipeline.swift in Sources */,
 				43FD46B52B77512910709C48 /* SpeakerDiarizer.swift in Sources */,
 				D864C2D4729C3DFA22DF07BB /* SpeakerFeatures.swift in Sources */,
 				D0A78562D3CD41EED128BDCA /* SpeechReader.swift in Sources */,
@@ -810,6 +820,7 @@
 				66FE9003E13A9A1EAD5325E1 /* FunFeatures.swift in Sources */,
 				B83D01B1C3150A85C0F608F0 /* GlassStyle.swift in Sources */,
 				002FF7B5D2E26F5BC8E3E9D5 /* Haptics.swift in Sources */,
+				9D959A0E51C2A6C8C448F4C8 /* HomeView.swift in Sources */,
 				BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */,
 				A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */,
 				E200B1F155F32960AB225619 /* KnowledgeQA.swift in Sources */,
@@ -834,6 +845,7 @@
 				5A32AEDABC7AC3762FE0753C /* RootView.swift in Sources */,
 				BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */,
 				E36497F109316204B2DAAFD3 /* SettingsView.swift in Sources */,
+				551926BC085A6CF18EE87AF4 /* SmartPipeline.swift in Sources */,
 				4BFCD6778E9F266F6A09F2D6 /* SpeakerDiarizer.swift in Sources */,
 				7F2185A3F518D26FB0785222 /* SpeakerFeatures.swift in Sources */,
 				E1DC5C8254F1BD972CF5E059 /* SpeechReader.swift in Sources */,
@@ -926,7 +938,7 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/RecordingWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -934,7 +946,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.widget";
 				PRODUCT_NAME = RecordingWidget;
 				SDKROOT = iphoneos;
@@ -950,7 +962,7 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/RecordingWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -958,7 +970,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.widget";
 				PRODUCT_NAME = RecordingWidget;
 				SDKROOT = iphoneos;
@@ -1041,7 +1053,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1050,7 +1062,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nick.recordingapp;
 				PRODUCT_NAME = RecordingApp;
 				SDKROOT = macosx;
@@ -1067,10 +1079,10 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/RecordingWatch/Info.plist;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.watchkitapp";
 				PRODUCT_NAME = RecordingWatch;
 				SDKROOT = watchos;
@@ -1090,7 +1102,7 @@
 				CODE_SIGNING_REQUIREMENT = "";
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1098,7 +1110,7 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios";
 				PRODUCT_NAME = RecordingApp;
 				SDKROOT = iphoneos;
@@ -1175,7 +1187,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1184,7 +1196,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nick.recordingapp;
 				PRODUCT_NAME = RecordingApp;
 				SDKROOT = macosx;
@@ -1203,7 +1215,7 @@
 				CODE_SIGNING_REQUIREMENT = "";
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1211,7 +1223,7 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios";
 				PRODUCT_NAME = RecordingApp;
 				SDKROOT = iphoneos;
@@ -1229,10 +1241,10 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/RecordingWatch/Info.plist;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.watchkitapp";
 				PRODUCT_NAME = RecordingWatch;
 				SDKROOT = watchos;
@@ -1250,7 +1262,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEFINES_MODULE = YES;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
@@ -1262,7 +1274,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.shared";
 				PRODUCT_NAME = RecordingShared;
 				SDKROOT = iphoneos;
@@ -1280,7 +1292,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 30;
 				DEFINES_MODULE = YES;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
@@ -1292,7 +1304,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.nick.recordingapp-ios.shared";
 				PRODUCT_NAME = RecordingShared;
 				SDKROOT = iphoneos;

@@ -23,6 +23,7 @@ struct SettingsView: View {
 
     @AppStorage("settings.themeAccent") private var themeAccent = "pink"
     @AppStorage("settings.autoTranscribe") private var autoTranscribe = false
+    @AppStorage("settings.autoSmart") private var autoSmart = false
     @AppStorage("settings.showWaveform") private var showWaveform = true
 
     var body: some View {
@@ -101,8 +102,9 @@ struct SettingsView: View {
     @ViewBuilder private var generalSections: some View {
         // 外观
         settingsSection("外观", icon: "paintpalette") {
-            HStack(spacing: 12) {
-                ForEach(Theme.presets, id: \.name) { preset in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(Theme.presets, id: \.name) { preset in
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             theme.accentName = preset.name
@@ -127,8 +129,8 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(preset.label)主题")
                     .accessibilityAddTraits(theme.accentName == preset.name ? [.isSelected, .isButton] : [.isButton])
+                    }
                 }
-                Spacer()
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -148,6 +150,17 @@ struct SettingsView: View {
                     .tint(.pink)
                     .accessibilityLabel("录完自动转写")
             }
+            settingsRow("录完自动智能处理", icon: "sparkles") {
+                Toggle("", isOn: $autoSmart)
+                    .labelsHidden()
+                    .tint(.pink)
+                    .accessibilityLabel("录完自动智能处理")
+            }
+            Text("智能处理 = 转写 + 纪要 + 自动命名 + 标签 + 情绪，一键完成。")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
         }
 
         // 存储
@@ -185,7 +198,7 @@ struct SettingsView: View {
                     .accessibilityLabel("启用隐私锁")
             }
             Text("开启后每次打开 App 需 \(privacy.biometryName) 解锁。")
-                .font(.system(size: 10))
+                .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.35))
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
@@ -194,7 +207,7 @@ struct SettingsView: View {
         // 关于
         settingsSection("关于", icon: "info.circle") {
             settingsRow("版本", icon: "tag") {
-                Text("2.0 (20)")
+                Text("3.0 (30)")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.6))
             }
@@ -247,26 +260,26 @@ struct SettingsView: View {
             if TranscriptionPrefs.engine == "xfyun" {
                 VStack(spacing: 6) {
                     TextField("讯飞 APPID", text: $xf.appId)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                     SecureField("APIKey", text: $xf.apiKey)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                     SecureField("APISecret", text: $xf.apiSecret)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                     Text("讯飞方言大模型支持黄山话等202种方言。Key 存本机钥匙串。")
-                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
                 }
                 .padding(.horizontal, 14).padding(.bottom, 8)
             }
             if TranscriptionPrefs.engine == "custom" {
                 VStack(spacing: 6) {
                     TextField("服务器地址 http://192.168.1.10:7860/api/transcribe", text: $customASR.endpoint)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                     SecureField("API Key（可选）", text: $customASR.apiKey)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                     HStack {
                         Text("识别模型")
@@ -283,7 +296,7 @@ struct SettingsView: View {
                         .accessibilityLabel("识别模型")
                     }
                     Text("Fun-ASR-Nano 支持7大方言+26地区口音；Dolphin 支持22种方言。模型由你的服务器加载。")
-                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
                 }
                 .padding(.horizontal, 14).padding(.bottom, 8)
             }
@@ -309,15 +322,15 @@ struct SettingsView: View {
                         ProgressView(value: localASR.downloadProgress).tint(.pink)
                     }
                     Text("SenseVoice-Small 端侧离线（约230MB，ANE加速）。普通话/粤语很好；黄山话等徽语精度有限。音频不出设备。")
-                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
                 }
                 .padding(.horizontal, 14).padding(.bottom, 8)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("热词（人名/术语，逗号分隔，提升识别）")
-                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                 TextField("如：张三,预算,Q3", text: Binding(get: { Hotwords.raw }, set: { Hotwords.raw = $0 }))
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             }
             .padding(.horizontal, 14).padding(.bottom, 8)
@@ -329,7 +342,7 @@ struct SettingsView: View {
                 AIStatusBadge()
             }
             Text("macOS 26+ 且设备支持 Apple Intelligence 时，纪要与问答使用生成式 AI；否则自动降级为本地算法。")
-                .font(.system(size: 10))
+                .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.35))
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
@@ -355,12 +368,12 @@ struct SettingsView: View {
                 }
                 if llm.provider == .custom {
                     TextField("API 地址 https://…/v1", text: $llm.customBaseURL)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 }
                 if llm.provider == .custom || llm.provider == .ollama || llm.provider == .lmstudio {
                     TextField("模型名称", text: $llm.model)
-                        .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                         .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 } else {
                     HStack {
@@ -380,7 +393,7 @@ struct SettingsView: View {
                     }
                 }
                 SecureField("API Key", text: $llm.apiKey)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
                     Button {
@@ -401,7 +414,7 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     Spacer()
                     Text(llmTestStatus)
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.5))
                         .lineLimit(1)
                 }
@@ -421,17 +434,17 @@ struct SettingsView: View {
                         Text(ct.name).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.8))
                         Spacer()
                         Button { customTemplates.remove(ct.id) } label: {
-                            Image(systemName: "trash").font(.system(size: 10)).foregroundStyle(.red.opacity(0.7))
+                            Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.red.opacity(0.7))
                         }
                         .buttonStyle(.plain)
                         .a11y("删除模板\(ct.name)")
                     }
                 }
                 TextField("模板名（如：周报）", text: $tplName)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 TextField("Prompt 指令", text: $tplInstruction)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 Button {
                     customTemplates.add(name: tplName, instruction: tplInstruction)
@@ -498,7 +511,7 @@ struct SettingsView: View {
                 }
                 if !webdav.statusText.isEmpty {
                     Text(webdav.statusText)
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.5))
                 }
             }
@@ -510,13 +523,13 @@ struct SettingsView: View {
         settingsSection("集成与报告", icon: "paperplane") {
             VStack(spacing: 8) {
                 SecureField("Notion Token", text: $integrations.notionToken)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 TextField("Notion 页面 ID", text: $integrations.notionPage)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 TextField("飞书机器人 Webhook", text: $integrations.feishuWebhook)
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
                     Toggle("每周报告推送", isOn: $digestEnabled)
@@ -545,7 +558,7 @@ struct SettingsView: View {
                 Toggle("上传前端到端加密", isOn: Binding(get: { CryptoBox.enabled }, set: { CryptoBox.enabled = $0 }))
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8)).tint(.pink)
                 SecureField("加密口令", text: Binding(get: { CryptoBox.passphrase }, set: { CryptoBox.passphrase = $0 }))
-                    .textFieldStyle(.plain).font(.system(size: 11)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
                     .padding(8).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 Button {
                     Task { await WebDAVSync.shared.pullAll(store: store) }
@@ -554,7 +567,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 Text("口令仅存本机钥匙串，云端只见密文。")
-                    .font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
@@ -566,10 +579,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.pink.opacity(0.8))
                 Text(title)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white.opacity(0.7))
             }
             .padding(.horizontal, 14)
@@ -585,11 +598,11 @@ struct SettingsView: View {
                              @ViewBuilder trailing: () -> some View) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.4))
                 .frame(width: 20)
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
             Spacer()
             trailing()

@@ -280,7 +280,7 @@ final class SystemAudioRecorder: ObservableObject {
     @Published var errorMessage: String?
 
     func start(to url: URL) async throws {
-        errorMessage = String(localized: "iOS 暂不支持录制系统声音")
+        errorMessage = String(localized: "iOS 录制系统声音：打开「控制中心」→ 长按录屏按钮 → 开启「麦克风」→ 开始录制。录音将保存到相册，可导入 App 转写。")
     }
 
     func stop() async -> URL? { nil }

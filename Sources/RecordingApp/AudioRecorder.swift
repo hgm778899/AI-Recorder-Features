@@ -92,6 +92,9 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     #endif
     private var disconnectObserver: Any?
+    /// 高通滤波器状态（去除电流声/直流偏移）
+    private var hpPrevIn: Float = 0
+    private var hpPrevOut: Float = 0
 
     /// 实时字幕引擎（录音时由上层注入，captureOutput 自动喂音频）
     weak var liveTranscriber: LiveTranscriber?
@@ -186,6 +189,15 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     func start(device: AVCaptureDevice, to url: URL) async throws {
         guard !isRecording else { return }
         guard await requestPermission() else { throw RecorderError.permissionDenied }
+
+        // iOS: 配置 AVAudioSession（降噪/回声消除/低延迟）
+        #if os(iOS)
+        let audioSession = AVAudioSession.sharedInstance()
+        try? audioSession.setCategory(.playAndRecord, mode: .default,
+                                      options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
+        try? audioSession.setPreferredIOBufferDuration(0.005)
+        try? audioSession.setActive(true)
+        #endif
 
         let cafURL = url.deletingPathExtension().appendingPathExtension("caf")
 
@@ -333,6 +345,11 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid
         }
+        #endif
+
+        // iOS: 停用 AudioSession
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
 
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
@@ -628,6 +645,9 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
 
         if enableAGC { applyAGC(to: buffer) }
 
+        // 高通滤波：去掉直流偏移和极低频电流声（<80Hz）
+        applyHighpass(to: buffer)
+
         stateLock.lock()
         let pos = audioFileFramePosition
         stateLock.unlock()
@@ -666,6 +686,28 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         for ch in 0..<Int(buffer.format.channelCount) {
             let p = chans[ch]
             for i in 0..<n { p[i] = max(-1, min(1, p[i] * g)) }
+        }
+    }
+
+    /// 一阶高通滤波器：去掉电流声/直流偏移（截止频率 ~60Hz @ 48kHz）
+    private func applyHighpass(to buffer: AVAudioPCMBuffer) {
+        guard let chans = buffer.floatChannelData else { return }
+        let n = Int(buffer.frameLength)
+        guard n > 0 else { return }
+        // RC=1/(2πf_c) → α≈0.992 (48kHz, 60Hz)；宽频按典型设备自适应
+        let fs = Float(buffer.format.sampleRate > 0 ? buffer.format.sampleRate : 48000)
+        let fc: Float = 60
+        let rc: Float = 1.0 / (2.0 * .pi * fc)
+        let dt: Float = 1.0 / fs
+        let alpha: Float = rc / (rc + dt)
+        for ch in 0..<Int(buffer.format.channelCount) {
+            let p = chans[ch]
+            for i in 0..<n {
+                let x = p[i]
+                let y = alpha * (hpPrevOut + x - hpPrevIn)
+                hpPrevIn = x; hpPrevOut = y
+                p[i] = max(-1, min(1, y))
+            }
         }
     }
 

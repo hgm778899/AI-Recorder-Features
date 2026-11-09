@@ -140,7 +140,7 @@ struct RecorderView: View {
             if countdownRemaining > 0 {
                 VStack(spacing: 12) {
                     Text("\(countdownRemaining)")
-                        .font(.system(size: 96, weight: .bold, design: .rounded))
+                        .font(.system(size: 116, weight: .bold, design: .rounded))
                         .foregroundStyle(.cyan)
                     Text("秒后开始录音")
                         .font(.system(size: 14, weight: .medium))
@@ -197,11 +197,11 @@ struct RecorderView: View {
                     .foregroundStyle(.white)
                 HStack(spacing: 6) {
                     Text(LocalizedStringKey(statusText))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(statusColor)
                     if store.streak > 0 {
                         Text("🔥 连续录音 \(store.streak) 天")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.orange.opacity(0.9))
                     }
                 }
@@ -271,10 +271,10 @@ struct RecorderView: View {
                 .foregroundStyle(.cyan)
             VStack(alignment: .leading, spacing: 1) {
                 Text("正在录制系统声音")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.92))
                 Text(formatDuration(systemAudio.durationSeconds))
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.55))
             }
             Spacer()
@@ -285,7 +285,7 @@ struct RecorderView: View {
                 }
             } label: {
                 Text("停止并保存")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)
@@ -333,7 +333,7 @@ struct LiveCaptionToggle: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: showLiveCaptions ? "captions.bubble.fill" : "captions.bubble")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                     Text("字幕")
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
@@ -368,7 +368,7 @@ struct LiveCaptionToggle: View {
                                 liveTranscriber.selectedLanguage = lang
                             } label: {
                                 Text(lang.displayName)
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(
                                         liveTranscriber.selectedLanguage == lang
                                         ? .white
@@ -407,10 +407,10 @@ struct LiveCaptionCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: "captions.bubble")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.pink)
                 Text("实时字幕")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                 if liveTranscriber.isActive {
                     Circle().fill(Color.red).frame(width: 6, height: 6)
@@ -423,7 +423,7 @@ struct LiveCaptionCard: View {
                     Button("한국어") { translateTarget = "ko" }
                 } label: {
                     Image(systemName: translateTarget == nil ? "globe" : "character.bubble.fill")
-                        .font(.system(size: 11))
+                        .font(.system(size: 13))
                         .foregroundStyle(translateTarget == nil ? .white.opacity(0.4) : .cyan)
                 }
                 .menuStyle(.borderlessButton)
@@ -499,7 +499,7 @@ struct RecordingStatusCard: View {
                     .foregroundStyle(.white)
                 #endif
                 Text("时长")
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.55))
             }
             Rectangle()
@@ -512,7 +512,7 @@ struct RecordingStatusCard: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text("输入设备")
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.55))
             }
             Spacer(minLength: 0)
@@ -521,7 +521,7 @@ struct RecordingStatusCard: View {
                 HStack(spacing: 5) {
                     Circle().fill(Color.red).frame(width: 7, height: 7)
                     Text("REC")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(.red)
                 }
             }
@@ -636,7 +636,7 @@ struct RecordButton: View {
 
             if showSaved {
                 Label("已保存到本地", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.green.opacity(0.9))
                     .transition(.opacity)
             }
@@ -660,9 +660,9 @@ struct RecordButton: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "bookmark.fill")
-                                .font(.system(size: 9))
+                                .font(.system(size: 11))
                             Text("打点 \(recorder.markers.count)")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 13, weight: .medium))
                         }
                         .foregroundStyle(.white.opacity(0.85))
                     }
@@ -673,9 +673,9 @@ struct RecordButton: View {
                     if recorder.isClipping {
                         HStack(spacing: 5) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 9))
+                                .font(.system(size: 11))
                             Text("削波")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                         }
                         .foregroundStyle(.orange)
                         .padding(.horizontal, 10)
@@ -689,7 +689,7 @@ struct RecordButton: View {
 
             if let err = recorder.errorMessage {
                 Text(err)
-                    .font(.system(size: 11))
+                    .font(.system(size: 13))
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 30)
@@ -697,7 +697,7 @@ struct RecordButton: View {
 
             if let err = liveTranscriber.errorMessage {
                 Text(err)
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(.orange.opacity(0.8))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 30)
@@ -784,6 +784,23 @@ struct RecordButton: View {
             store.save(url: url, transcript: finalText, segments: finalSegments)
             Haptics.success()
             withAnimation(.easeOut(duration: 0.2)) { showSaved = true }
+
+            // v3.0 录完自动处理：智能全流程 或 仅转写
+            let autoSmart = UserDefaults.standard.bool(forKey: "settings.autoSmart")
+            let autoTranscribe = UserDefaults.standard.bool(forKey: "settings.autoTranscribe")
+            if autoSmart || autoTranscribe, let rec = store.recordings.first {
+                Task {
+                    if autoSmart {
+                        await SmartPipeline.process(rec, store: store)
+                    } else if rec.transcript == nil {
+                        let tr = SpeechTranscriber()
+                        if let out = try? await tr.transcribe(url: rec.url) {
+                            store.setTranscript(out.text, segments: out.segments, for: rec)
+                        }
+                    }
+                }
+            }
+
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             withAnimation(.easeIn(duration: 0.3)) { showSaved = false }
         }
@@ -803,7 +820,7 @@ struct TimerPanelButton: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "timer")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Text("定时")
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
@@ -845,10 +862,10 @@ struct TimerStatusBar: View {
                 if remaining > 0 {
                     VStack(alignment: .leading, spacing: 1) {
                         Image(systemName: "stop.circle")
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                             .foregroundStyle(.red.opacity(0.8))
                         Text("自动停止 \(formatDuration(remaining))")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.red.opacity(0.9))
                     }
                     Divider().frame(height: 24).overlay(Color.white.opacity(0.1))
@@ -859,15 +876,15 @@ struct TimerStatusBar: View {
             if recorder.segmentEvery != nil || recorder.segmentBySilence {
                 VStack(alignment: .leading, spacing: 1) {
                     Image(systemName: "scissors")
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(.cyan.opacity(0.8))
                     if recorder.segmentEvery != nil {
                         Text("分段 \(formatDuration(recorder.nextSegmentIn))")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.cyan.opacity(0.9))
                     } else {
                         Text("静音分段")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.cyan.opacity(0.9))
                     }
                 }
@@ -878,10 +895,10 @@ struct TimerStatusBar: View {
             if recorder.segmentsSaved > 0 {
                 VStack(alignment: .leading, spacing: 1) {
                     Image(systemName: "layer.stack")
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(.orange.opacity(0.8))
                     Text("已分段 \(recorder.segmentsSaved)")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.orange.opacity(0.9))
                 }
             }
@@ -913,7 +930,7 @@ struct TimerPanel: View {
             // 倒计时开始
             VStack(alignment: .leading, spacing: 6) {
                 Label("倒计时开始", systemImage: "timer")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 5, 10, 30, 60], id: \.self) { sec in
@@ -921,7 +938,7 @@ struct TimerPanel: View {
                             onCountdownStart(sec)
                         } label: {
                             Text(sec == 0 ? "关" : "\(sec)秒")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
@@ -937,7 +954,7 @@ struct TimerPanel: View {
             // 自动停止时长
             VStack(alignment: .leading, spacing: 6) {
                 Label("自动停止时长", systemImage: "stop.circle")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 1, 5, 10, 30, 60], id: \.self) { min in
@@ -948,7 +965,7 @@ struct TimerPanel: View {
                             recorder.willStopAt = sec > 0 ? Date().addingTimeInterval(Double(sec)) : nil
                         } label: {
                             Text(min == 0 ? "关" : "\(min)分钟")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(autoStopDuration == sec ? .red : .white.opacity(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
@@ -964,7 +981,7 @@ struct TimerPanel: View {
             // 自动分段
             VStack(alignment: .leading, spacing: 6) {
                 Label("自动分段", systemImage: "scissors")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 5, 10, 20, 30, 60], id: \.self) { min in
@@ -974,7 +991,7 @@ struct TimerPanel: View {
                             recorder.segmentEvery = sec > 0 ? Double(sec) : nil
                         } label: {
                             Text(min == 0 ? "关" : "\(min)分钟")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(segmentInterval == sec ? .cyan : .white.opacity(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
@@ -989,7 +1006,7 @@ struct TimerPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Label("静音自动分段", systemImage: "waveform.equation")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.6))
                     Spacer()
                     Button {
@@ -1012,12 +1029,12 @@ struct TimerPanel: View {
                 if segmentSilence {
                     HStack(spacing: 8) {
                         Text("静音超过")
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.45))
                         Slider(value: $silenceDuration, in: 0.5...5.0, step: 0.5)
                             .tint(.cyan)
                         Text(String(format: "%.1fs", silenceDuration))
-                            .font(.system(size: 10, design: .monospaced))
+                            .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.6))
                             .frame(width: 36)
                     }
@@ -1054,18 +1071,18 @@ struct LiveSummaryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold)).foregroundStyle(.purple)
-                Text("实时纪要").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(.purple)
+                Text("实时纪要").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
             }
             if let s = summary, !s.keyPoints.isEmpty {
                 ForEach(Array(s.keyPoints.prefix(4).enumerated()), id: \.offset) { _, p in
                     HStack(alignment: .top, spacing: 5) {
                         Text("•").foregroundStyle(.purple.opacity(0.8))
-                        Text(p).font(.system(size: 11)).foregroundStyle(.white.opacity(0.85))
+                        Text(p).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
                     }
                 }
             } else {
-                Text("等待更多内容…").font(.system(size: 11)).foregroundStyle(.white.opacity(0.3))
+                Text("等待更多内容…").font(.system(size: 13)).foregroundStyle(.white.opacity(0.3))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -259,7 +259,7 @@ struct PlayerView: View {
             .a11y("分享卡片", hint: "生成分享图片")
 
             Text(recording.url.pathExtension.uppercased())
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.35))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -288,7 +288,7 @@ struct PlayerView: View {
             }
             .padding(.horizontal, 24)
             Text("\(formatDuration(totalDuration)) · \(recording.sizeText) · \(recording.url.pathExtension.uppercased())")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.45))
         }
         .padding(.top, 4)
@@ -498,7 +498,7 @@ struct PlayerView: View {
     private var markerChips: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("标记（\(markers.count)）")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.45))
             FlowRow(spacing: 6) {
                 ForEach(Array(markers.enumerated()), id: \.offset) { _, time in
@@ -506,7 +506,7 @@ struct PlayerView: View {
                         seek(toFraction: totalDuration > 0 ? time / totalDuration : 0)
                     } label: {
                         Text(formatDuration(time))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.pink)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
@@ -524,7 +524,7 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("转写文本", systemImage: "text.alignleft")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button {
@@ -535,7 +535,7 @@ struct PlayerView: View {
                     withAnimation(.easeOut(duration: 0.2)) { editingTranscript.toggle() }
                 } label: {
                     Label(editingTranscript ? "完成" : "编辑", systemImage: editingTranscript ? "checkmark" : "pencil")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.cyan.opacity(0.8))
                 }
                 .buttonStyle(.plain)
@@ -543,7 +543,7 @@ struct PlayerView: View {
                     autoAssignSpeakers()
                 } label: {
                     Label("自动分人", systemImage: "person.2")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .buttonStyle(.plain)
@@ -551,7 +551,7 @@ struct PlayerView: View {
                     copyToPasteboard(transcript)
                 } label: {
                     Label("复制", systemImage: "doc.on.doc")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .buttonStyle(.plain)
@@ -578,7 +578,7 @@ struct PlayerView: View {
                     ForEach(segments) { seg in
                         HStack(alignment: .top, spacing: 8) {
                             Text(formatDuration(seg.time))
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.pink.opacity(0.9))
                                 .frame(width: 38, alignment: .leading)
                                 .padding(.top, 1)
@@ -595,7 +595,7 @@ struct PlayerView: View {
                                         Image(systemName: "person.crop.circle")
                                             .font(.system(size: 8))
                                         Text(seg.speaker ?? "标个说话人")
-                                            .font(.system(size: 9, weight: .semibold))
+                                            .font(.system(size: 11, weight: .semibold))
                                     }
                                     .foregroundStyle(seg.speaker.map { speakerColor($0) } ?? Color.white.opacity(0.4))
                                     .padding(.horizontal, 7)
@@ -630,7 +630,7 @@ struct PlayerView: View {
     private var moodRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("这条录音的心情")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.45))
             HStack(spacing: 8) {
                 ForEach(["😀", "😌", "🤔", "🔥", "😢"], id: \.self) { emoji in
@@ -657,7 +657,7 @@ struct PlayerView: View {
                     setMood(nil)
                 } label: {
                     Text("清除")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -675,7 +675,7 @@ struct PlayerView: View {
             if let stats = SpeechStats.compute(segments: segments, totalDuration: totalDuration) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("有趣小统计")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.45))
 
                     HStack(spacing: 8) {
@@ -709,7 +709,7 @@ struct PlayerView: View {
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
             Text(LocalizedStringKey(unit))
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.45))
         }
         .frame(maxWidth: .infinity)
@@ -724,12 +724,7 @@ struct PlayerView: View {
 
     // MARK: - 导出波形+字幕视频
     private func exportVideo() {
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "\(recording.baseName)-视频.mp4"
-        panel.allowedContentTypes = []
-        panel.title = "导出波形+字幕视频"
-        guard panel.runModal() == .OK, let dest = panel.url else { return }
+        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("\(recording.baseName)-视频.mp4")
         busyText = String(localized: "正在导出视频…")
         errorText = nil
         Task {
@@ -740,20 +735,18 @@ struct PlayerView: View {
                                                segments: segments,
                                                title: recording.title,
                                                to: dest)
-                showToast(String(localized: "视频已导出"))
-                ExportHelper.reveal(dest)
+                shareFile(dest)
             } catch {
                 errorText = error.localizedDescription
             }
         }
-        #endif
     }
 
     // MARK: - 转写语言选择
     private var languageRow: some View {
         HStack {
             Label("转写语言", systemImage: "character.bubble")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.45))
             Spacer()
             Menu {
@@ -904,7 +897,7 @@ struct PlayerView: View {
                     Image(systemName: longFormBusy ? "hourglass" : "sparkles.doc.on.doc")
                         .font(.system(size: 13, weight: .medium))
                     Text(longFormBusy ? "生成中" : "AI 长文")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity)
@@ -959,12 +952,12 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("AI 长文", systemImage: "sparkles.doc.on.doc")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button { copyToPasteboard(text) } label: {
                     Label("复制", systemImage: "doc.on.doc")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .buttonStyle(.plain)
@@ -1012,46 +1005,29 @@ struct PlayerView: View {
     private func exportMarkdownDoc() {
         let md = DocumentExporter.markdown(title: recording.title, createdAt: recording.createdAt,
                                            duration: totalDuration, transcript: transcript, summary: summary)
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = recording.baseName + ".md"
-        if panel.runModal() == .OK, let url = panel.url {
-            try? DocumentExporter.exportMarkdown(md, to: url)
-            showToast(String(localized: "已导出 Markdown")); ExportHelper.reveal(url)
-        }
-        #else
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".md")
         try? DocumentExporter.exportMarkdown(md, to: url)
         shareFile(url)
-        #endif
     }
 
     private func exportPDFDoc() {
         var lines = summary?.keyPoints.map { "· \($0)" } ?? []
         lines += transcript.components(separatedBy: "\n")
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = recording.baseName + ".pdf"
-        if panel.runModal() == .OK, let url = panel.url {
-            do { try DocumentExporter.exportPDF(title: recording.title, lines: lines, to: url)
-                 showToast(String(localized: "已导出 PDF")); ExportHelper.reveal(url) }
-            catch { errorText = error.localizedDescription }
-        }
-        #else
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".pdf")
         do { try DocumentExporter.exportPDF(title: recording.title, lines: lines, to: url); shareFile(url) }
         catch { errorText = error.localizedDescription }
-        #endif
     }
 
-    #if os(iOS)
     private func shareFile(_ url: URL) {
+        #if os(iOS)
         let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }.first?.windows.first?
             .rootViewController?.present(vc, animated: true)
+        #elseif os(macOS)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        #endif
     }
-    #endif
 
     // MARK: - 朗读 / 日历 / 声纹 / 位置 / 格式
     private var extraToolsRow: some View {
@@ -1094,7 +1070,7 @@ struct PlayerView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 12, weight: .medium))
-                Text(title).font(.system(size: 9, weight: .medium))
+                Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
             }
             .foregroundStyle(.white.opacity(0.8))
             .frame(maxWidth: .infinity)
@@ -1124,14 +1100,14 @@ struct PlayerView: View {
                 ForEach(Array(findMatches.prefix(20))) { seg in
                     Button { seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0) } label: {
                         HStack(spacing: 6) {
-                            Text(formatDuration(seg.time)).font(.system(size: 9, design: .monospaced)).foregroundStyle(.pink)
+                            Text(formatDuration(seg.time)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.pink)
                             Text(seg.text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
                         }
                     }
                     .buttonStyle(.plain)
                 }
                 if findMatches.isEmpty {
-                    Text("无匹配").font(.system(size: 10)).foregroundStyle(.white.opacity(0.3))
+                    Text("无匹配").font(.system(size: 12)).foregroundStyle(.white.opacity(0.3))
                 }
             }
         }
@@ -1178,22 +1154,6 @@ struct PlayerView: View {
     }
 
     private func exportAudioFormat(_ ext: String) {
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = recording.baseName + ".\(ext)"
-        guard panel.runModal() == .OK, let dst = panel.url else { return }
-        Task {
-            do {
-                switch ext {
-                case "wav": try FormatExporter.exportWAV(src: recording.url, dst: dst)
-                case "mp3": try FormatExporter.exportMP3(src: recording.url, dst: dst)
-                default: try await FormatExporter.exportM4A(src: recording.url, dst: dst)
-                }
-                showToast(String(localized: "已导出 \(ext.uppercased())"))
-                ExportHelper.reveal(dst)
-            } catch { errorText = error.localizedDescription }
-        }
-        #else
         let dst = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".\(ext)")
         Task {
             do {
@@ -1205,7 +1165,6 @@ struct PlayerView: View {
                 shareFile(dst)
             } catch { errorText = error.localizedDescription }
         }
-        #endif
     }
 
     private func removeFillers() {
@@ -1265,23 +1224,15 @@ struct PlayerView: View {
     private func exportWordDoc() {
         var lines = summary?.keyPoints.map { "· \($0)" } ?? []
         lines += transcript.components(separatedBy: "\n")
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = recording.baseName + ".docx"
-        if panel.runModal() == .OK, let url = panel.url {
-            do { try DocumentExporter.exportWord(title: recording.title, lines: lines, to: url); showToast(String(localized: "已导出 Word")); ExportHelper.reveal(url) }
-            catch { errorText = error.localizedDescription }
-        }
-        #else
         let dst = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".rtf")
         do { try DocumentExporter.exportWord(title: recording.title, lines: lines, to: dst); shareFile(dst) }
         catch { errorText = error.localizedDescription }
-        #endif
     }
 
     // MARK: - AI 增强（纠错/情绪/声纹/RSS/样式）
     private var aiExtraRow: some View {
         FlowRow(spacing: 8) {
+            toolButton("智能", icon: "sparkles") { smartProcess() }
             toolButton("纠错", icon: "text.badge.checkmark") { proofread() }
             toolButton("情绪", icon: "face.smiling") { analyzeSentiment() }
             toolButton("注册声纹", icon: "person.crop.circle.badge.plus") { showVoiceprintAlert = true }
@@ -1320,10 +1271,10 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text("情绪·\(s.label)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-                    Text("\(Int(s.score * 100))% 积极").font(.system(size: 10, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                    Text("\(Int(s.score * 100))% 积极").font(.system(size: 12, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
                 }
                 if !s.note.isEmpty {
-                    Text(s.note).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
+                    Text(s.note).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
                 }
             }
             Spacer()
@@ -1350,7 +1301,7 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label("备注", systemImage: "note.text")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button {
@@ -1358,7 +1309,7 @@ struct PlayerView: View {
                     showToast(String(localized: "备注已保存"))
                 } label: {
                     Label("保存", systemImage: "checkmark")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.cyan.opacity(0.8))
                 }
                 .buttonStyle(.plain)
@@ -1372,6 +1323,19 @@ struct PlayerView: View {
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(.horizontal, 24)
+    }
+
+    private func smartProcess() {
+        busyText = String(localized: "智能处理中…")
+        Task {
+            defer { busyText = nil }
+            let r = await SmartPipeline.process(recording, store: store)
+            transcript = r.transcript
+            segments = store.recordings.first(where: { $0.id == recording.id })?.segments ?? []
+            mood = store.recordings.first(where: { $0.id == recording.id })?.mood
+            summary = r.summary.isEmpty ? nil : r.summary
+            showToast(String(localized: "智能处理完成"))
+        }
     }
 
     private func aiAutoTags() {
@@ -1413,19 +1377,9 @@ struct PlayerView: View {
         let rss = PodcastRSS.generate(store: store, channelTitle: "AI录音播客",
                                       baseURL: LLMSettings.shared.customBaseURL.isEmpty ? "https://example.com/audio/" : LLMSettings.shared.customBaseURL,
                                       author: "AI录音")
-        #if os(macOS)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "podcast.xml"
-        if panel.runModal() == .OK, let url = panel.url {
-            try? rss.write(to: url, atomically: true, encoding: .utf8)
-            showToast(String(localized: "已生成 RSS"))
-            ExportHelper.reveal(url)
-        }
-        #else
         let dst = FileManager.default.temporaryDirectory.appendingPathComponent("podcast.xml")
         try? rss.write(to: dst, atomically: true, encoding: .utf8)
         shareFile(dst)
-        #endif
     }
 
     private func addActionToReminders(_ item: MeetingSummary.ActionItem) {
@@ -1491,12 +1445,12 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("智能纪要", systemImage: "sparkles")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button { copyToPasteboard(summaryText) } label: {
                     Label("复制", systemImage: "doc.on.doc")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .buttonStyle(.plain)
@@ -1511,7 +1465,7 @@ struct PlayerView: View {
                 }
                 if !s.keyPoints.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("要点").font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("要点").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
                         ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { _, p in
                             HStack(alignment: .top, spacing: 6) {
                                 Text("•").foregroundStyle(.pink.opacity(0.8))
@@ -1522,7 +1476,7 @@ struct PlayerView: View {
                 }
                 if !s.decisions.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("决策 / 结论").font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("决策 / 结论").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
                         ForEach(Array(s.decisions.enumerated()), id: \.offset) { _, d in
                             HStack(alignment: .top, spacing: 6) {
                                 Text("✓").foregroundStyle(.green.opacity(0.8))
@@ -1535,7 +1489,7 @@ struct PlayerView: View {
                     FlowRow(spacing: 6) {
                         ForEach(s.keywords, id: \.self) { kw in
                             Text(kw)
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.cyan.opacity(0.85))
                                 .padding(.horizontal, 7).padding(.vertical, 3)
                                 .background(Color.cyan.opacity(0.12), in: Capsule())
@@ -1544,11 +1498,11 @@ struct PlayerView: View {
                 }
                 if !s.actionItems.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("待办").font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("待办").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
                         ForEach(s.actionItems) { item in
                             HStack(alignment: .top, spacing: 6) {
                                 Text(formatDuration(item.time))
-                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(.orange.opacity(0.8))
                                     .frame(width: 34, alignment: .leading)
                                     .padding(.top, 2)
@@ -1558,7 +1512,7 @@ struct PlayerView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Button { addActionToReminders(item) } label: {
                                     Image(systemName: "checklist")
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.7))
                                         .padding(.horizontal, 5).padding(.vertical, 3)
                                         .background(Color.white.opacity(0.08), in: Capsule())
@@ -1567,7 +1521,7 @@ struct PlayerView: View {
                                 .help("添加到提醒事项")
                                 Button { addActionToCalendar(item) } label: {
                                     Image(systemName: "calendar.badge.plus")
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.7))
                                         .padding(.horizontal, 5).padding(.vertical, 3)
                                         .background(Color.white.opacity(0.08), in: Capsule())
@@ -1645,12 +1599,12 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label("章节（\(chapters.count)）", systemImage: "list.number")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button { aiChapterTitles() } label: {
                     Label("AI标题", systemImage: "sparkles")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.purple.opacity(0.8))
                 }
                 .buttonStyle(.plain)
@@ -1669,10 +1623,10 @@ struct PlayerView: View {
                         } label: {
                             VStack(spacing: 1) {
                                 Text(i < chapterTitles.count ? chapterTitles[i] : "章节 \(i + 1)")
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.system(size: 12, weight: .semibold))
                                     .lineLimit(1)
                                 Text(formatDuration(t))
-                                    .font(.system(size: 9, design: .monospaced))
+                                    .font(.system(size: 11, design: .monospaced))
                                     .foregroundStyle(.white.opacity(0.6))
                             }
                             .foregroundStyle(.white)
@@ -1696,17 +1650,17 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text("音质评分")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.45))
                     Text("\(q.score) 分")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text(String(format: "SNR %.0f dB", q.snrDB))
-                        .font(.system(size: 9, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.5))
                 }
                 Text(q.hint)
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.6))
             }
             Spacer()
@@ -1753,7 +1707,7 @@ struct PlayerView: View {
     // MARK: - 组件
     private func pill(icon: String, text: String, highlighted: Bool = false) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 10, weight: .semibold))
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold))
             Text(text).font(.system(size: 11, weight: .semibold))
         }
         .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.65))
@@ -1767,7 +1721,7 @@ struct PlayerView: View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 13, weight: .medium))
-                Text(title).font(.system(size: 10, weight: .medium))
+                Text(title).font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.8))
             .frame(maxWidth: .infinity)

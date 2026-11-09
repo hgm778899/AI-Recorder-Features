@@ -40,6 +40,8 @@ func renderPreviewIfRequested() -> Bool {
         base = AnyView(RecorderView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     case "list":
         base = AnyView(RecordingsListView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+    case "home":
+        base = AnyView(HomeView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     default:
         base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     }

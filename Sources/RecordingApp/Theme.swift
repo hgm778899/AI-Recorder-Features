@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 2.0 设计系统：统一主题色 / 渐变 / 玻璃质感。
+/// 3.0 设计系统：统一主题色 / 渐变 / 玻璃质感。
 /// 主题色可在「设置」里切换，全局实时生效。
 final class Theme: ObservableObject {
     static let shared = Theme()
@@ -28,6 +28,8 @@ final class Theme: ObservableObject {
         case "cyan":   return Color(red: 0.16, green: 0.78, blue: 0.92)
         case "orange": return Color(red: 1.0, green: 0.55, blue: 0.22)
         case "green":  return Color(red: 0.25, green: 0.85, blue: 0.55)
+        case "gold":   return Color(red: 0.98, green: 0.75, blue: 0.25)
+        case "crimson":return Color(red: 0.98, green: 0.30, blue: 0.36)
         default:       return Color(red: 1.0, green: 0.34, blue: 0.60) // pink
         }
     }
@@ -38,12 +40,14 @@ final class Theme: ObservableObject {
         case "cyan":   return Color(red: 0.25, green: 0.45, blue: 0.98)
         case "orange": return Color(red: 0.98, green: 0.30, blue: 0.45)
         case "green":  return Color(red: 0.15, green: 0.70, blue: 0.75)
+        case "gold":   return Color(red: 0.98, green: 0.50, blue: 0.20)
+        case "crimson":return Color(red: 0.85, green: 0.20, blue: 0.55)
         default:       return Color(red: 0.58, green: 0.32, blue: 0.96) // purple
         }
     }
 
     static let presets: [(name: String, label: String)] = [
         ("pink", "樱粉"), ("purple", "幻紫"), ("cyan", "青蓝"),
-        ("orange", "橙霞"), ("green", "翠绿")
+        ("orange", "橙霞"), ("green", "翠绿"), ("gold", "琥珀"), ("crimson", "绯红")
     ]
 }

@@ -63,7 +63,7 @@ struct RecordingsListView: View {
                 VStack {
                     Spacer()
                     Text(toast)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -154,7 +154,7 @@ struct RecordingsListView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.white)
                     Text(subtitleText)
-                        .font(.system(size: 11))
+                        .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.45))
                 }
                 Spacer()
@@ -217,7 +217,7 @@ struct RecordingsListView: View {
     private var searchField: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white.opacity(0.4))
             TextField("搜索标题或转写内容", text: $query)
                 .textFieldStyle(.plain)
@@ -230,7 +230,7 @@ struct RecordingsListView: View {
                 semanticMode.toggle()
             } label: {
                 Image(systemName: semanticMode ? "sparkles" : "text.magnifyingglass")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(semanticMode ? Color.pink : Color.white.opacity(0.35))
             }
             .buttonStyle(.plain)
@@ -238,7 +238,7 @@ struct RecordingsListView: View {
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11))
+                        .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.35))
                 }
                 .buttonStyle(.plain)
@@ -445,7 +445,7 @@ struct RecordingsListView: View {
             withAnimation(.easeOut(duration: 0.15)) { filterTag = tag }
         } label: {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(selected ? .white : .white.opacity(0.6))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
@@ -497,7 +497,7 @@ struct RecordingsListView: View {
                 }
             } label: {
                 Text(selection.count == store.recordings.count ? "取消全选" : "全选")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.75))
             }
             .buttonStyle(.plain)
@@ -506,7 +506,7 @@ struct RecordingsListView: View {
 
             if let batchBusy {
                 Text(batchBusy)
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.55))
             }
 
@@ -522,7 +522,7 @@ struct RecordingsListView: View {
             batchButton("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
                 batchExport()
             }
-            batchButton("流水线", icon: "gearshape.2", disabled: selection.isEmpty) {
+            batchButton("智能", icon: "sparkles", disabled: selection.isEmpty) {
                 runPipeline()
             }
             batchButton("删除", icon: "trash", disabled: selection.isEmpty, danger: true) {
@@ -538,8 +538,8 @@ struct RecordingsListView: View {
                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 9, weight: .semibold))
-                Text(title).font(.system(size: 10, weight: .semibold))
+                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                Text(LocalizedStringKey(title)).font(.system(size: 12, weight: .semibold))
             }
             .foregroundStyle(danger ? Color.red.opacity(0.9) : .white.opacity(0.85))
             .padding(.horizontal, 9)
@@ -572,7 +572,7 @@ struct RecordingsListView: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 ForEach(groups, id: \.0) { group in
                     Text(group.0)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.35))
                         .padding(.leading, 4)
                         .padding(.top, 6)
@@ -718,7 +718,7 @@ struct RecordingsListView: View {
                     Spacer()
                     Button { store.emptyTrash() } label: {
                         Label("清空回收站", systemImage: "trash.slash")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.red.opacity(0.85))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -952,14 +952,26 @@ struct RecordingsListView: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.prompt = "导出 Markdown 到"
+        panel.prompt = "导出 Markdown 到（可取消）"
         if panel.runModal() == .OK { dir = panel.url }
         #endif
         selection.removeAll()
         selectMode = false
         Task {
-            await pipeline.run(targets, store: store, exportDir: dir)
-            showToast(pipeline.progress)
+            let done = await SmartPipeline.processBatch(targets, store: store) { p in
+                batchBusy = p
+            }
+            if let dir {
+                for rec in targets {
+                    guard let t = rec.transcript, !t.isEmpty else { continue }
+                    let s = SummaryEngine.summarize(text: t, duration: rec.duration)
+                    let md = DocumentExporter.markdown(title: rec.title, createdAt: rec.createdAt,
+                                                       duration: rec.duration, transcript: t, summary: s)
+                    try? DocumentExporter.exportMarkdown(md, to: dir.appendingPathComponent(rec.baseName + ".md"))
+                }
+            }
+            batchBusy = nil
+            showToast(String(localized: "智能处理完成 \(done) 条"))
         }
     }
 
@@ -1053,7 +1065,7 @@ private struct RecordingRow: View {
                 HStack(spacing: 5) {
                     if recording.pinned {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 8))
+                            .font(.system(size: 10))
                             .foregroundStyle(.orange.opacity(0.9))
                     }
                     Text(recording.title)
@@ -1062,16 +1074,16 @@ private struct RecordingRow: View {
                         .lineLimit(1)
                     if let mood = recording.mood {
                         Text(mood)
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                     }
                     if recording.transcript?.isEmpty == false {
                         Image(systemName: "text.quote")
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.cyan.opacity(0.8))
                     }
                     if !recording.markers.isEmpty {
                         Image(systemName: "bookmark.fill")
-                            .font(.system(size: 8))
+                            .font(.system(size: 10))
                             .foregroundStyle(.pink.opacity(0.8))
                     }
                 }
@@ -1082,7 +1094,7 @@ private struct RecordingRow: View {
                     Text("·")
                     Text(recording.url.pathExtension.uppercased())
                 }
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.42))
             }
 
@@ -1095,7 +1107,7 @@ private struct RecordingRow: View {
 
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.5))
                         .padding(6)
                         .background(Color.white.opacity(0.06), in: Circle())
@@ -1158,7 +1170,7 @@ private struct TrashRow: View {
                     .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(1)
                 Text("\(formatDuration(recording.duration)) · \(recording.sizeText)")
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.35))
             }
 
@@ -1166,7 +1178,7 @@ private struct TrashRow: View {
 
             Button(action: onRestore) {
                 Label("恢复", systemImage: "arrow.uturn.backward")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -1244,7 +1256,7 @@ struct TagEditorView: View {
                     .onSubmit { addCurrent() }
                 Button { addCurrent() } label: {
                     Text("添加")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
@@ -1257,12 +1269,12 @@ struct TagEditorView: View {
                 FlowRow(spacing: 6) {
                     ForEach(currentTags, id: \.self) { tag in
                         HStack(spacing: 4) {
-                            Text(tag).font(.system(size: 11, weight: .semibold))
+                            Text(tag).font(.system(size: 13, weight: .semibold))
                             Button {
                                 store.removeTag(tag, for: recording)
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 8, weight: .bold))
+                                    .font(.system(size: 10, weight: .bold))
                             }
                             .buttonStyle(.plain)
                         }
@@ -1277,7 +1289,7 @@ struct TagEditorView: View {
             if !suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("已有标签")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4))
                     FlowRow(spacing: 6) {
                         ForEach(suggestions, id: \.self) { tag in
@@ -1285,7 +1297,7 @@ struct TagEditorView: View {
                                 store.addTag(tag, for: recording)
                             } label: {
                                 Text(tag)
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(.white.opacity(0.7))
                                     .padding(.horizontal, 9).padding(.vertical, 5)
                                     .background(Capsule().fill(Color.white.opacity(0.08)))

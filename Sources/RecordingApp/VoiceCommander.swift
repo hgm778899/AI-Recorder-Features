@@ -31,13 +31,18 @@ final class VoiceCommander: ObservableObject {
             let input = self.engine.inputNode
             let fmt = input.outputFormat(forBus: 0)
             guard fmt.sampleRate > 0, fmt.channelCount > 0 else { self.request = nil; return }
-            input.removeTap(onBus: 0)
-            // 用 nil 格式（节点原生格式）装 tap，避免采样率不匹配抛异常
-            input.installTap(onBus: 0, bufferSize: 1024, format: nil) { buf, _ in
-                req.append(buf)
-            }
             self.engine.prepare()
-            do { try self.engine.start() } catch { self.stop(); return }
+            do {
+                input.removeTap(onBus: 0)
+                input.installTap(onBus: 0, bufferSize: 1024, format: nil) { buf, _ in
+                    req.append(buf)
+                }
+                try self.engine.start()
+            } catch {
+                // 模拟器无音频硬件 → 优雅降级
+                self.stop()
+                return
+            }
             self.task = recognizer?.recognitionTask(with: req) { [weak self] result, _ in
                 guard let text = result?.bestTranscription.formattedString.lowercased() else { return }
                 self?.handle(text)

@@ -22,8 +22,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp
         PRODUCT_NAME: RecordingApp
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "30"
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
@@ -62,8 +62,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios
         PRODUCT_NAME: RecordingApp
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "30"
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: ""
@@ -89,8 +89,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.shared
         PRODUCT_NAME: RecordingShared
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "30"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_ALLOWED: YES
@@ -112,8 +112,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.widget
         PRODUCT_NAME: RecordingWidget
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "30"
         INFOPLIST_FILE: Sources/RecordingWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
@@ -136,8 +136,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.watchkitapp
         PRODUCT_NAME: RecordingWatch
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "30"
         INFOPLIST_FILE: Sources/RecordingWatch/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
