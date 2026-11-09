@@ -9,6 +9,7 @@ struct HomeView: View {
     var onOpenList: () -> Void = {}
 
     @State private var opened: RecordingStore.Recording?
+    @State private var showSettings = false
 
     private var recent: [RecordingStore.Recording] {
         Array(store.recordings.prefix(5))
@@ -50,10 +51,20 @@ struct HomeView: View {
                     .foregroundStyle(.white.opacity(0.45))
             }
             Spacer()
-            Image(systemName: "waveform.circle.fill")
-                .font(.system(size: 34))
-                .foregroundStyle(theme.gradient)
-                .accessibilityHidden(true)
+            // 设置入口（醒目渐变按钮）
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(theme.gradient, in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .a11y("设置")
+            .sheet(isPresented: $showSettings) {
+                SettingsView().environmentObject(store).environmentObject(recorder)
+            }
         }
     }
 
