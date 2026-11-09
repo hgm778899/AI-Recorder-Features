@@ -40,7 +40,6 @@ struct RecordingsListView: View {
     @State private var semanticScores: [UUID: Double] = [:]
     @State private var semanticBusy = false
     @State private var tagTarget: RecordingStore.Recording?
-    @State private var showSettings = false
     @State private var showMap = false
     @State private var showKnowledge = false
     @StateObject private var pipeline = BatchPipeline()
@@ -124,11 +123,6 @@ struct RecordingsListView: View {
         .sheet(item: $tagTarget) { rec in
             TagEditorView(recording: rec).environmentObject(store)
         }
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-                .environmentObject(store)
-                .environmentObject(AppServices.recorder)
-        }
         .sheet(isPresented: $showMap) {
             RecordingsMapView().environmentObject(store)
         }
@@ -180,7 +174,6 @@ struct RecordingsListView: View {
                     NSWorkspace.shared.open(store.storageFolder)
                 }
                 #endif
-                iconButton("gearshape", help: "设置") { showSettings = true }
                 iconButton(showingTrash ? "tray.full" : "trash",
                            help: showingTrash ? "返回列表" : "回收站",
                            highlighted: showingTrash) {
