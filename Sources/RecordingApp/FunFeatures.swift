@@ -140,7 +140,7 @@ struct ShareCardView: View {
             LinearGradient(
                 colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
                          Color(red: 0.20, green: 0.08, blue: 0.34),
-                         Color(red: 0.05, green: 0.04, blue: 0.12)],
+                         Color(red: 0.07, green: 0.08, blue: 0.12)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

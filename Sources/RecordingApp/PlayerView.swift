@@ -67,11 +67,7 @@ struct PlayerView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.07, green: 0.05, blue: 0.12).ignoresSafeArea()
-            RadialGradient(colors: [Color.purple.opacity(0.18), .clear],
-                           center: .init(x: 0.5, y: 0.2),
-                           startRadius: 10, endRadius: 320)
-                .ignoresSafeArea()
+            Color(red: 0.07, green: 0.08, blue: 0.12).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar

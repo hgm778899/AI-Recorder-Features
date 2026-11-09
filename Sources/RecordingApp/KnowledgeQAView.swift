@@ -43,7 +43,7 @@ struct KnowledgeQAView: View {
         }
         .padding(20)
         .frame(width: 440, height: 420)
-        .background(Color(red: 0.06, green: 0.05, blue: 0.12))
+        .background(Color(red: 0.07, green: 0.08, blue: 0.12))
     }
 
     private func ask() {

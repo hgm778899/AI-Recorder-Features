@@ -58,7 +58,7 @@ struct RootView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.045, green: 0.05, blue: 0.13))
+        .background(Color(red: 0.07, green: 0.08, blue: 0.12))
         .overlay {
             if privacy.isLocked { lockScreen }
         }
@@ -70,7 +70,7 @@ struct RootView: View {
 
     private var lockScreen: some View {
         ZStack {
-            Color(red: 0.04, green: 0.045, blue: 0.12).ignoresSafeArea()
+            Color(red: 0.07, green: 0.08, blue: 0.12).ignoresSafeArea()
             VStack(spacing: 18) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 52))
@@ -168,24 +168,8 @@ struct RootView: View {
                     .background {
                         if tab == item {
                             Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [theme.accent, theme.accent2],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [.white.opacity(0.35), .clear],
-                                                startPoint: .topLeading, endPoint: .bottomTrailing
-                                            )
-                                        )
-                                )
+                                .fill(theme.accent)
                                 .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
-                                .shadow(color: theme.accent.opacity(0.5), radius: 10, y: 3)
                         }
                     }
                     .contentShape(Capsule())
@@ -197,28 +181,12 @@ struct RootView: View {
         }
         .padding(5)
         .background(
-            Capsule().fill(.ultraThinMaterial)
+            Capsule().fill(Color(red: 0.13, green: 0.14, blue: 0.20))
         )
         .overlay(
-            Capsule().fill(
-                LinearGradient(
-                    colors: [.white.opacity(0.22), .white.opacity(0.04)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-            )
-            .allowsHitTesting(false)
+            Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                .allowsHitTesting(false)
         )
-        .overlay(
-            Capsule().strokeBorder(
-                LinearGradient(
-                    colors: [.white.opacity(0.4), .white.opacity(0.1)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
-            .allowsHitTesting(false)
-        )
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
