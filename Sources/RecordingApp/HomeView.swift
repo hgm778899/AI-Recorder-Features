@@ -14,19 +14,12 @@ struct HomeView: View {
     private var recent: [RecordingStore.Recording] {
         Array(store.recordings.prefix(5))
     }
-    private var totalDuration: TimeInterval {
-        store.recordings.reduce(0) { $0 + $1.duration }
-    }
-    private var transcribedCount: Int {
-        store.recordings.filter { ($0.transcript ?? "").isEmpty == false }.count
-    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 recordCTA
-                statsRow
                 if !recent.isEmpty { recentSection }
                 Spacer(minLength: 8)
             }
@@ -112,31 +105,6 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .a11y("开始录音")
-    }
-
-    // MARK: - 概览三卡
-    private var statsRow: some View {
-        HStack(spacing: 10) {
-            statChip(value: "\(store.recordings.count)", label: String(localized: "录音"), icon: "mic.fill")
-            statChip(value: shortDuration(totalDuration), label: String(localized: "时长"), icon: "clock.fill")
-            statChip(value: "\(transcribedCount)", label: String(localized: "已转写"), icon: "text.quote")
-        }
-    }
-    private func statChip(value: String, label: String, icon: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 14))
-                .foregroundStyle(theme.accent)
-            Text(value)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.45))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .glass(radius: 16)
     }
 
     // MARK: - 最近录音
