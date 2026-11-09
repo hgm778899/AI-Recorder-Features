@@ -1,18 +1,18 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home = "首页"
     case recorder = "录音"
     case list = "录音列表"
     case stats = "统计"
+    case settings = "设置"
     var id: String { rawValue }
 
     var icon: String {
         switch self {
-        case .home: return "house.fill"
         case .recorder: return "mic.fill"
         case .list: return "list.bullet.rectangle"
         case .stats: return "chart.bar.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
@@ -24,7 +24,7 @@ struct RootView: View {
     @ObservedObject private var theme = Theme.shared
     @ObservedObject private var privacy = PrivacyLock.shared
     @Namespace private var tabNS
-    @State private var tab: AppTab = .home
+    @State private var tab: AppTab = .recorder
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -101,10 +101,6 @@ struct RootView: View {
     private var content: some View {
         ZStack {
             switch tab {
-            case .home:
-                HomeView(onRecord: { withAnimation { tab = .recorder } },
-                         onOpenList: { withAnimation { tab = .list } })
-                    .transition(.opacity)
             case .recorder:
                 RecorderView()
                     .transition(.asymmetric(
@@ -119,6 +115,12 @@ struct RootView: View {
                     ))
             case .stats:
                 StatsView()
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .trailing).combined(with: .opacity),
+                        removal: .move(edge: .trailing).combined(with: .opacity)
+                    ))
+            case .settings:
+                SettingsView()
                     .transition(.asymmetric(
                         insertion: .move(edge: .trailing).combined(with: .opacity),
                         removal: .move(edge: .trailing).combined(with: .opacity)

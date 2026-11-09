@@ -101,7 +101,6 @@
 		9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3F57503ED931886E9F66B4 /* CloudSync.swift */; };
 		9C25C1EA1740ADA01F398C8F /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
 		9D73E9D8DD69DB63F43E682E /* RecordingWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DB6DB7E51BBB79FC393BD4 /* RecordingWatchApp.swift */; };
-		9D959A0E51C2A6C8C448F4C8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE209B54C600B1E453FD5FAB /* HomeView.swift */; };
 		9DEA753D07B7BEB3B2707E09 /* RecordingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */; };
 		9EA5AADAD74F304E0102D537 /* RecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4847BAC055A9143D901DCCFA /* RecordingStore.swift */; };
 		A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */; };
@@ -119,7 +118,6 @@
 		BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901E67812A34760428B3987C /* SemanticSearch.swift */; };
 		BB0D754245272243038777DD /* CustomASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = E512CB613F238F28224C2D05 /* CustomASR.swift */; };
 		BB59D403B6F4E68B4912E94A /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
-		BC0B7D9C582E7B05953B94CA /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE209B54C600B1E453FD5FAB /* HomeView.swift */; };
 		BC81A2C1D64BDD4A1DCAD04E /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22AC22A5CA6B504417045AB8 /* Accessibility.swift */; };
 		BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */; };
 		BCED126D2E64A249F6F0B4D3 /* LLMConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */; };
@@ -310,7 +308,6 @@
 		BBC15A5E4998C50C66E22438 /* ASRRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASRRouter.swift; sourceTree = "<group>"; };
 		BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMConfig.swift; sourceTree = "<group>"; };
 		BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastRSS.swift; sourceTree = "<group>"; };
-		BE209B54C600B1E453FD5FAB /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C0F4D2D8C3BB382D98783F1D /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		C11E5CB0DD61A2A5FE219ED2 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewHelper.swift; sourceTree = "<group>"; };
@@ -461,7 +458,6 @@
 				47D54D15ED67566C58108F41 /* FunFeatures.swift */,
 				6950A62BB930C139448537F7 /* GlassStyle.swift */,
 				14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */,
-				BE209B54C600B1E453FD5FAB /* HomeView.swift */,
 				7E7BC79A840838244CF25624 /* Info.plist */,
 				A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */,
 				8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */,
@@ -735,7 +731,6 @@
 				56F16ACB80C57C741E7690BF /* FunFeatures.swift in Sources */,
 				708F8AA7372A47F815A0DDA4 /* GlassStyle.swift in Sources */,
 				FB3AFBB99EEEFA97EBD740D0 /* Haptics.swift in Sources */,
-				BC0B7D9C582E7B05953B94CA /* HomeView.swift in Sources */,
 				0511EC0EF67009311A85CED4 /* IOSPolish.swift in Sources */,
 				1C1C5BF4366A25181AABF05B /* IntegrationsExporter.swift in Sources */,
 				CABB5F15F2668D8F0868729A /* KnowledgeQA.swift in Sources */,
@@ -820,7 +815,6 @@
 				66FE9003E13A9A1EAD5325E1 /* FunFeatures.swift in Sources */,
 				B83D01B1C3150A85C0F608F0 /* GlassStyle.swift in Sources */,
 				002FF7B5D2E26F5BC8E3E9D5 /* Haptics.swift in Sources */,
-				9D959A0E51C2A6C8C448F4C8 /* HomeView.swift in Sources */,
 				BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */,
 				A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */,
 				E200B1F155F32960AB225619 /* KnowledgeQA.swift in Sources */,

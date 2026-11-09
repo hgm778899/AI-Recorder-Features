@@ -19,7 +19,6 @@ struct SettingsView: View {
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
     @State private var category = 0
-    @Environment(\.dismiss) private var dismiss
 
     @AppStorage("settings.themeAccent") private var themeAccent = "pink"
     @AppStorage("settings.autoTranscribe") private var autoTranscribe = false
@@ -47,16 +46,9 @@ struct SettingsView: View {
                         .foregroundStyle(theme.accent)
                 }
                 Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-                .buttonStyle(.plain)
-                .a11y("关闭设置")
             }
             .padding(.horizontal, 24)
-            .padding(.top, 20)
+            .padding(.top, 12)
             .padding(.bottom, 14)
 
             categoryPicker
@@ -75,13 +67,7 @@ struct SettingsView: View {
                 .padding(.bottom, 24)
             }
         }
-        #if os(macOS)
-        .frame(width: 420, height: 560)
-        #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        #endif
         .background(Color(red: 0.06, green: 0.05, blue: 0.12))
     }
 
