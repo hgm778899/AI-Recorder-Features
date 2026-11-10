@@ -84,18 +84,18 @@ struct SettingsView: View {
                         Image(systemName: c.1).font(.system(size: 11, weight: .semibold))
                         Text(LocalizedStringKey(c.0)).font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(category == idx ? .white : Theme.surface(0.5))
+                    .foregroundStyle(category == idx ? theme.accent : Theme.text(0.65))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background {
                         if category == idx {
                             if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.9)), in: .capsule)
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
                                     .glassTag("settingsCategory", in: glassNS)
                                     .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
-                                Capsule().fill(theme.gradient)
+                                Capsule().fill(theme.accent.opacity(0.18))
                             }
                         }
                     }

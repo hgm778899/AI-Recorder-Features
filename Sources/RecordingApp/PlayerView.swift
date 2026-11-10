@@ -210,18 +210,18 @@ struct PlayerView: View {
                         Image(systemName: s.1).font(.system(size: 11, weight: .semibold))
                         Text(LocalizedStringKey(s.0)).font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(playerSection == idx ? .white : Theme.surface(0.55))
+                    .foregroundStyle(playerSection == idx ? theme.accent : Theme.text(0.65))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background {
                         if playerSection == idx {
                             if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
                                     .glassTag("playerSection", in: glassNS)
                                     .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
-                                Capsule().fill(theme.accent.opacity(0.45))
+                                Capsule().fill(theme.accent.opacity(0.18))
                             }
                         }
                     }

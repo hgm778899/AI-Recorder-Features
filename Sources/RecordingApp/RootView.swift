@@ -163,20 +163,20 @@ struct RootView: View {
                             }
                         }
                     }
-                    .foregroundStyle(tab == item ? .white : Theme.surface(0.55))
+                    .foregroundStyle(tab == item ? theme.accent : Theme.text(0.65))
                     .padding(.horizontal, iOS ? 18 : 16)
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {
                         if tab == item {
                             if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
                                     .glassTag("tabIndicator", in: glassNS)
                                     .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
                                     .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
                                 Capsule()
-                                    .fill(theme.accent)
+                                    .fill(theme.accent.opacity(0.18))
                                     .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
                             }
                         }
