@@ -436,7 +436,7 @@ struct SettingsView: View {
                     } label: {
                         Text("测试连接")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.cyan)
+                            .foregroundStyle(theme.accent)
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -520,7 +520,7 @@ struct SettingsView: View {
                     } label: {
                         Text("测试连接")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.cyan)
+                            .foregroundStyle(theme.accent)
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -570,7 +570,7 @@ struct SettingsView: View {
                     Button {
                         Task { await DigestNotifier.sendTest(store: store) }
                     } label: {
-                        Text("测试报告").font(.system(size: 11, weight: .medium)).foregroundStyle(.cyan)
+                        Text("测试报告").font(.system(size: 11, weight: .medium)).foregroundStyle(theme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -590,7 +590,7 @@ struct SettingsView: View {
                 Button {
                     Task { await WebDAVSync.shared.pullAll(store: store) }
                 } label: {
-                    Text("从 WebDAV 拉取并解密").font(.system(size: 11, weight: .medium)).foregroundStyle(.cyan)
+                    Text("从 WebDAV 拉取并解密").font(.system(size: 11, weight: .medium)).foregroundStyle(theme.accent)
                 }
                 .buttonStyle(.plain)
                 Text("口令仅存本机钥匙串，云端只见密文。")

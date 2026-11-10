@@ -28,7 +28,7 @@ struct KnowledgeQAView: View {
                     .onSubmit { ask() }
                 Button { ask() } label: {
                     Image(systemName: busy ? "hourglass" : "arrow.up.circle.fill")
-                        .font(.system(size: 24)).foregroundStyle(.purple)
+                        .font(.system(size: 24)).foregroundStyle(Theme.shadeDeep)
                 }
                 .buttonStyle(.plain)
                 .disabled(busy)

@@ -93,7 +93,7 @@ struct RecorderView: View {
                         Toggle("AGC", isOn: $recorder.enableAGC)
                             .toggleStyle(.button)
                             .font(.system(size: 12, weight: .semibold))
-                            .tint(.cyan)
+                            .tint(Theme.shadeBright)
                             .fixedSize()
                             .help("实时自动增益：稳音量")
                         Toggle("语音", isOn: Binding(
@@ -101,13 +101,13 @@ struct RecorderView: View {
                             set: { $0 ? voiceCommander.start() : voiceCommander.stop() }))
                             .toggleStyle(.button)
                             .font(.system(size: 12, weight: .semibold))
-                            .tint(.orange)
+                            .tint(Theme.shadeBase)
                             .fixedSize()
                             .help("语音命令：说开始/停止录音")
                         Toggle("纪要", isOn: $showLiveSummary)
                             .toggleStyle(.button)
                             .font(.system(size: 12, weight: .semibold))
-                            .tint(.purple)
+                            .tint(Theme.shadeDeep)
                             .fixedSize()
                             .help("会议实时纪要")
                     }
@@ -141,7 +141,7 @@ struct RecorderView: View {
                 VStack(spacing: 12) {
                     Text("\(countdownRemaining)")
                         .font(.system(size: 116, weight: .bold, design: .rounded))
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(Theme.shadeBright)
                     Text("秒后开始录音")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Theme.text(0.6))
@@ -268,7 +268,7 @@ struct RecorderView: View {
         HStack(spacing: 10) {
             Image(systemName: "desktopcomputer")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.cyan)
+                .foregroundStyle(Theme.shadeBright)
             VStack(alignment: .leading, spacing: 1) {
                 Text("正在录制系统声音")
                     .font(.system(size: 13, weight: .semibold))
@@ -841,7 +841,7 @@ struct TimerPanelButton: View {
             )
             .overlay(
                 Capsule().strokeBorder(
-                    showTimerPanel ? Color.cyan.opacity(0.6) : Theme.surface(0.2),
+                    showTimerPanel ? Theme.shadeBright.opacity(0.6) : Theme.surface(0.2),
                     lineWidth: 1
                 )
             )
@@ -1033,7 +1033,7 @@ struct TimerPanel: View {
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.text(0.45))
                         Slider(value: $silenceDuration, in: 0.5...5.0, step: 0.5)
-                            .tint(.cyan)
+                            .tint(Theme.shadeBright)
                         Text(String(format: "%.1fs", silenceDuration))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(Theme.text(0.6))
@@ -1072,7 +1072,7 @@ struct LiveSummaryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(.purple)
+                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.shadeDeep)
                 Text("实时纪要").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text(0.7))
             }
             if let s = summary, !s.keyPoints.isEmpty {

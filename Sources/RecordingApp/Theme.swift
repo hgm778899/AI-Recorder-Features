@@ -64,6 +64,30 @@ final class Theme: ObservableObject {
         isLightFlag ? .black : .white.opacity(0.85)
     }
 
+    // MARK: - 分类色阶（同一色相明/中/暗，彻底单色化）
+
+    /// 分类色·亮（AGC / 高亮态）
+    static var shadeBright: Color { adjustBrightness(Theme.shared.accent, by: 0.22) }
+    /// 分类色·中（主功能）
+    static var shadeBase: Color { Theme.shared.accent }
+    /// 分类色·暗（次级功能）
+    static var shadeDeep: Color { adjustBrightness(Theme.shared.accent2, by: -0.10) }
+
+    /// 调整亮度并轻微降饱和（用于派生同色相色阶）
+    static func adjustBrightness(_ c: Color, by delta: CGFloat) -> Color {
+        #if canImport(UIKit) && !os(tvOS)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return Color(hue: h, saturation: max(0, min(1, s * 0.94)),
+                     brightness: max(0, min(1, b + delta)), opacity: a)
+        #else
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        NSColor(c).usingColorSpace(.sRGB)?.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return Color(hue: h, saturation: max(0, min(1, s * 0.94)),
+                     brightness: max(0, min(1, b + delta)), opacity: a)
+        #endif
+    }
+
     static func color(for name: String) -> Color {
         switch name {
         case "purple": return Color(red: 0.62, green: 0.36, blue: 0.98)

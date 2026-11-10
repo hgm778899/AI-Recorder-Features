@@ -858,7 +858,7 @@ struct PlayerView: View {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.purple)
+                    .foregroundStyle(Theme.shadeDeep)
                 Text("对录音提问")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Theme.text(0.7))
@@ -868,7 +868,7 @@ struct PlayerView: View {
                         .foregroundStyle(Theme.text())
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Color.purple.opacity(0.7), in: Capsule())
+                        .background(Theme.shadeDeep.opacity(0.7), in: Capsule())
                 }
                 Spacer()
             }
@@ -898,7 +898,7 @@ struct PlayerView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Color.purple.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.shadeDeep.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -948,9 +948,9 @@ struct PlayerView: View {
             Button { abA = currentTime } label: {
                 Text(abA.map { "A \(formatDuration($0))" } ?? "设 A")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(Theme.shadeBright)
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Color.cyan.opacity(0.12), in: Capsule())
+                    .background(Theme.shadeBright.opacity(0.12), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { abB = currentTime } label: {
@@ -966,7 +966,7 @@ struct PlayerView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(abLoop ? .white : Theme.surface(0.5))
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(abLoop ? Color.purple.opacity(0.6) : Theme.surface(0.08), in: Capsule())
+                    .background(abLoop ? Theme.shadeDeep.opacity(0.6) : Theme.surface(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { abA = nil; abB = nil; abLoop = false } label: {
@@ -1530,7 +1530,7 @@ struct PlayerView: View {
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.cyan.opacity(0.85))
                                 .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(Color.cyan.opacity(0.12), in: Capsule())
+                                .background(Theme.shadeBright.opacity(0.12), in: Capsule())
                         }
                     }
                 }
