@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var recorder: AudioRecorder
     @ObservedObject private var theme = Theme.shared
+    @Namespace private var glassNS
     @ObservedObject private var privacy = PrivacyLock.shared
     @ObservedObject private var webdav = WebDAVSync.shared
     @ObservedObject private var llm = LLMSettings.shared
@@ -88,7 +89,15 @@ struct SettingsView: View {
                     .padding(.vertical, 8)
                     .background {
                         if category == idx {
-                            Capsule().fill(theme.gradient)
+                            if #available(macOS 26.0, iOS 26.0, *) {
+                                Capsule()
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.9)), in: .capsule)
+                                    .glassEffectID("settingsCategory", in: glassNS)
+                                    .glassEffectUnion(id: "settingsBar", namespace: glassNS)
+                                    .glassEffectTransition(.materialize)
+                            } else {
+                                Capsule().fill(theme.gradient)
+                            }
                         }
                     }
                     .contentShape(Capsule())
@@ -99,7 +108,15 @@ struct SettingsView: View {
             }
         }
         .padding(5)
-        .background(Capsule().fill(.ultraThinMaterial))
+        .background {
+            if #available(macOS 26.0, iOS 26.0, *) {
+                Capsule()
+                    .glassEffect(.regular, in: .capsule)
+                    .glassEffectUnion(id: "settingsBar", namespace: glassNS)
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+            }
+        }
     }
 
     // MARK: - 通用

@@ -59,6 +59,8 @@ struct PlayerView: View {
     @State private var busyText: String?
     @State private var errorText: String?
     @StateObject private var waveformEditorModel = WaveformEditorModel()
+    @ObservedObject private var theme = Theme.shared
+    @Namespace private var glassNS
 
     @EnvironmentObject var store: RecordingStore
     @Environment(\.dismiss) private var dismiss
@@ -201,7 +203,15 @@ struct PlayerView: View {
                     .padding(.vertical, 7)
                     .background {
                         if playerSection == idx {
-                            Capsule().fill(Color.pink.opacity(0.45))
+                            if #available(macOS 26.0, iOS 26.0, *) {
+                                Capsule()
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
+                                    .glassEffectID("playerSection", in: glassNS)
+                                    .glassEffectUnion(id: "playerBar", namespace: glassNS)
+                                    .glassEffectTransition(.materialize)
+                            } else {
+                                Capsule().fill(theme.accent.opacity(0.45))
+                            }
                         }
                     }
                     .contentShape(Capsule())
@@ -212,7 +222,15 @@ struct PlayerView: View {
             }
         }
         .padding(5)
-        .background(Capsule().fill(.ultraThinMaterial))
+        .background {
+            if #available(macOS 26.0, iOS 26.0, *) {
+                Capsule()
+                    .glassEffect(.regular, in: .capsule)
+                    .glassEffectUnion(id: "playerBar", namespace: glassNS)
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+            }
+        }
         .padding(.horizontal, 24)
     }
 

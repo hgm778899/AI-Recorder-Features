@@ -24,6 +24,7 @@ struct RootView: View {
     @ObservedObject private var theme = Theme.shared
     @ObservedObject private var privacy = PrivacyLock.shared
     @Namespace private var tabNS
+    @Namespace private var glassNS
     @State private var tab: AppTab = .recorder
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
@@ -169,8 +170,11 @@ struct RootView: View {
                         if tab == item {
                             if #available(macOS 26.0, iOS 26.0, *) {
                                 Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.8)), in: .capsule)
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
+                                    .glassEffectID("tabIndicator", in: glassNS)
+                                    .glassEffectUnion(id: "tabBar", namespace: glassNS)
                                     .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
+                                    .glassEffectTransition(.materialize)
                             } else {
                                 Capsule()
                                     .fill(theme.accent)
@@ -188,7 +192,9 @@ struct RootView: View {
         .padding(5)
         .background {
             if #available(macOS 26.0, iOS 26.0, *) {
-                Capsule().glassEffect(.regular, in: .capsule)
+                Capsule()
+                    .glassEffect(.regular, in: .capsule)
+                    .glassEffectUnion(id: "tabBar", namespace: glassNS)
             } else {
                 Capsule().fill(.ultraThinMaterial)
             }
