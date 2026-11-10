@@ -13,18 +13,18 @@ struct KnowledgeQAView: View {
             HStack {
                 Label("问所有录音", systemImage: "books.vertical.fill")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 18)).foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 18)).foregroundStyle(Theme.text(0.4))
                 }
                 .buttonStyle(.plain)
             }
             HStack(spacing: 8) {
                 TextField("如：上季度所有会议里关于预算的结论？", text: $question)
-                    .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.text())
                     .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .background(Theme.surface(0.06), in: Capsule())
                     .onSubmit { ask() }
                 Button { ask() } label: {
                     Image(systemName: busy ? "hourglass" : "arrow.up.circle.fill")
@@ -36,7 +36,7 @@ struct KnowledgeQAView: View {
             ScrollView {
                 Text(answer.isEmpty ? "语义检索全部转写，再由大模型综合回答。" : answer)
                     .font(.system(size: 12))
-                    .foregroundStyle(answer.isEmpty ? .white.opacity(0.3) : .white.opacity(0.88))
+                    .foregroundStyle(answer.isEmpty ? Theme.surface(0.3) : Theme.surface(0.88))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

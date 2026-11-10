@@ -144,7 +144,7 @@ struct RecorderView: View {
                         .foregroundStyle(.cyan)
                     Text("秒后开始录音")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
                 .glass(radius: 24)
                 .padding(.horizontal, 40)
@@ -194,7 +194,7 @@ struct RecorderView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("AI录音")
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                 HStack(spacing: 6) {
                     Text(LocalizedStringKey(statusText))
                         .font(.system(size: 13, weight: .medium))
@@ -222,7 +222,7 @@ struct RecorderView: View {
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.text(0.8))
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .background(Capsule().fill(.ultraThinMaterial))
         }
@@ -261,7 +261,7 @@ struct RecorderView: View {
 
     private var statusColor: Color {
         if recorder.isRecording { return recorder.isPaused ? .orange : .red }
-        return .white.opacity(0.5)
+        return Theme.surface(0.5)
     }
 
     private var systemAudioBanner: some View {
@@ -272,10 +272,10 @@ struct RecorderView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("正在录制系统声音")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.text(0.92))
                 Text(formatDuration(systemAudio.durationSeconds))
                     .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.text(0.55))
             }
             Spacer()
             Button {
@@ -286,7 +286,7 @@ struct RecorderView: View {
             } label: {
                 Text("停止并保存")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)
                     .background(Color.red.opacity(0.75), in: Capsule())
@@ -339,21 +339,21 @@ struct LiveCaptionToggle: View {
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(.ultraThinMaterial))
                 .overlay(
                     Capsule().fill(
                         LinearGradient(
-                            colors: [.white.opacity(0.25), .white.opacity(0.05)],
+                            colors: [Theme.surface(0.25), Theme.surface(0.05)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
                 )
                 .overlay(
                     Capsule().strokeBorder(
-                        showLiveCaptions ? Color.pink.opacity(0.6) : Color.white.opacity(0.2),
+                        showLiveCaptions ? Color.pink.opacity(0.6) : Theme.surface(0.2),
                         lineWidth: 1
                     )
                 )
@@ -372,7 +372,7 @@ struct LiveCaptionToggle: View {
                                     .foregroundStyle(
                                         liveTranscriber.selectedLanguage == lang
                                         ? .white
-                                        : .white.opacity(0.5)
+                                        : Theme.surface(0.5)
                                     )
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
@@ -411,7 +411,7 @@ struct LiveCaptionCard: View {
                     .foregroundStyle(.pink)
                 Text("实时字幕")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(Theme.text(0.7))
                 if liveTranscriber.isActive {
                     Circle().fill(Color.red).frame(width: 6, height: 6)
                 }
@@ -424,7 +424,7 @@ struct LiveCaptionCard: View {
                 } label: {
                     Image(systemName: translateTarget == nil ? "globe" : "character.bubble.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(translateTarget == nil ? .white.opacity(0.4) : .cyan)
+                        .foregroundStyle(translateTarget == nil ? Theme.surface(0.4) : .cyan)
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -437,17 +437,17 @@ struct LiveCaptionCard: View {
                         if liveTranscriber.finalText.isEmpty && liveTranscriber.partialText.isEmpty {
                             Text("等待语音输入…")
                                 .font(.system(size: 12))
-                                .foregroundStyle(.white.opacity(0.3))
+                                .foregroundStyle(Theme.text(0.3))
                                 .id("empty")
                         } else {
                             Text(liveTranscriber.finalText)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.92))
+                                .foregroundStyle(Theme.text(0.92))
                                 .id("final")
                             if !liveTranscriber.partialText.isEmpty {
                                 Text(liveTranscriber.partialText)
                                     .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.4))
+                                    .foregroundStyle(Theme.text(0.4))
                                     .italic()
                                     .id("partial")
                             }
@@ -496,24 +496,24 @@ struct RecordingStatusCard: View {
                 #else
                 Text(formatDuration(recorder.durationSeconds))
                     .font(.system(size: 28, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                 #endif
                 Text("时长")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.text(0.55))
             }
             Rectangle()
-                .fill(Color.white.opacity(0.15))
+                .fill(Theme.surface(0.15))
                 .frame(width: 1, height: 36)
             VStack(alignment: .leading, spacing: 1) {
                 Text(recorder.activeDeviceName.isEmpty ? "默认设备" : recorder.activeDeviceName)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.text(0.92))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text("输入设备")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.text(0.55))
             }
             Spacer(minLength: 0)
 
@@ -574,7 +574,7 @@ struct RecordButton: View {
                     Circle()
                         .fill(
                             LinearGradient(
-                                colors: [.white.opacity(0.32), .white.opacity(0.04)],
+                                colors: [Theme.surface(0.32), Theme.surface(0.04)],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             )
                         )
@@ -582,7 +582,7 @@ struct RecordButton: View {
                     Circle()
                         .strokeBorder(
                             LinearGradient(
-                                colors: [.white.opacity(0.5), .white.opacity(0.08)],
+                                colors: [Theme.surface(0.5), Theme.surface(0.08)],
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             ),
                             lineWidth: 1.2
@@ -612,7 +612,7 @@ struct RecordButton: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.45), .clear],
+                                    colors: [Theme.surface(0.45), .clear],
                                     startPoint: .top, endPoint: .bottom
                                 )
                             )
@@ -621,7 +621,7 @@ struct RecordButton: View {
 
                         Image(systemName: icon)
                             .font(.system(size: 30, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text())
                             .symbolEffect(.bounce, value: recorder.isRecording)
                     }
                     .shadow(color: recorder.isRecording ? Color.red.opacity(0.45) : Color.purple.opacity(0.5),
@@ -647,7 +647,7 @@ struct RecordButton: View {
                 } label: {
                     Label("完成并保存", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .frame(maxWidth: 220)
                 }
                 .buttonStyle(GlassButtonStyle(radius: 22))
@@ -664,7 +664,7 @@ struct RecordButton: View {
                             Text("打点 \(recorder.markers.count)")
                                 .font(.system(size: 13, weight: .medium))
                         }
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Theme.text(0.85))
                     }
                     .buttonStyle(GlassButtonStyle(radius: 16, padding: 9))
                     .keyboardShortcut("m", modifiers: .command)
@@ -826,21 +826,21 @@ struct TimerPanelButton: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text())
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Capsule().fill(.ultraThinMaterial))
             .overlay(
                 Capsule().fill(
                     LinearGradient(
-                        colors: [.white.opacity(0.25), .white.opacity(0.05)],
+                        colors: [Theme.surface(0.25), Theme.surface(0.05)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
                 )
             )
             .overlay(
                 Capsule().strokeBorder(
-                    showTimerPanel ? Color.cyan.opacity(0.6) : Color.white.opacity(0.2),
+                    showTimerPanel ? Color.cyan.opacity(0.6) : Theme.surface(0.2),
                     lineWidth: 1
                 )
             )
@@ -868,7 +868,7 @@ struct TimerStatusBar: View {
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.red.opacity(0.9))
                     }
-                    Divider().frame(height: 24).overlay(Color.white.opacity(0.1))
+                    Divider().frame(height: 24).overlay(Theme.surface(0.1))
                 }
             }
 
@@ -888,7 +888,7 @@ struct TimerStatusBar: View {
                             .foregroundStyle(.cyan.opacity(0.9))
                     }
                 }
-                Divider().frame(height: 24).overlay(Color.white.opacity(0.1))
+                Divider().frame(height: 24).overlay(Theme.surface(0.1))
             }
 
             // 已分段数
@@ -931,7 +931,7 @@ struct TimerPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label("倒计时开始", systemImage: "timer")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.text(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 5, 10, 30, 60], id: \.self) { sec in
                         Button {
@@ -939,23 +939,23 @@ struct TimerPanel: View {
                         } label: {
                             Text(sec == 0 ? "关" : "\(sec)秒")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.5))
+                                .foregroundStyle(Theme.text(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Capsule().fill(Color.white.opacity(0.06)))
+                                .background(Capsule().fill(Theme.surface(0.06)))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
 
-            Divider().overlay(Color.white.opacity(0.08))
+            Divider().overlay(Theme.surface(0.08))
 
             // 自动停止时长
             VStack(alignment: .leading, spacing: 6) {
                 Label("自动停止时长", systemImage: "stop.circle")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.text(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 1, 5, 10, 30, 60], id: \.self) { min in
                         let sec = min * 60
@@ -966,23 +966,23 @@ struct TimerPanel: View {
                         } label: {
                             Text(min == 0 ? "关" : "\(min)分钟")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(autoStopDuration == sec ? .red : .white.opacity(0.5))
+                                .foregroundStyle(autoStopDuration == sec ? .red : Theme.surface(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Capsule().fill(autoStopDuration == sec ? Color.red.opacity(0.12) : Color.white.opacity(0.06)))
+                                .background(Capsule().fill(autoStopDuration == sec ? Color.red.opacity(0.12) : Theme.surface(0.06)))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
 
-            Divider().overlay(Color.white.opacity(0.08))
+            Divider().overlay(Theme.surface(0.08))
 
             // 自动分段
             VStack(alignment: .leading, spacing: 6) {
                 Label("自动分段", systemImage: "scissors")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.text(0.6))
                 HStack(spacing: 4) {
                     ForEach([0, 5, 10, 20, 30, 60], id: \.self) { min in
                         let sec = min * 60
@@ -992,10 +992,10 @@ struct TimerPanel: View {
                         } label: {
                             Text(min == 0 ? "关" : "\(min)分钟")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(segmentInterval == sec ? .cyan : .white.opacity(0.5))
+                                .foregroundStyle(segmentInterval == sec ? .cyan : Theme.surface(0.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Capsule().fill(segmentInterval == sec ? Color.cyan.opacity(0.12) : Color.white.opacity(0.06)))
+                                .background(Capsule().fill(segmentInterval == sec ? Color.cyan.opacity(0.12) : Theme.surface(0.06)))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1007,20 +1007,20 @@ struct TimerPanel: View {
                 HStack(spacing: 8) {
                     Label("静音自动分段", systemImage: "waveform.equation")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                     Spacer()
                     Button {
                         segmentSilence.toggle()
                         recorder.segmentBySilence = segmentSilence
                     } label: {
                         Circle()
-                            .fill(segmentSilence ? Color.cyan : Color.white.opacity(0.15))
+                            .fill(segmentSilence ? Color.cyan : Theme.surface(0.15))
                             .frame(width: 22, height: 22)
-                            .overlay(Circle().strokeBorder(segmentSilence ? Color.cyan : Color.white.opacity(0.2), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(segmentSilence ? Color.cyan : Theme.surface(0.2), lineWidth: 1))
                             .overlay(
                                 Image(systemName: segmentSilence ? "checkmark" : "")
                                     .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Theme.text())
                             )
                     }
                     .buttonStyle(.plain)
@@ -1030,12 +1030,12 @@ struct TimerPanel: View {
                     HStack(spacing: 8) {
                         Text("静音超过")
                             .font(.system(size: 12))
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(Theme.text(0.45))
                         Slider(value: $silenceDuration, in: 0.5...5.0, step: 0.5)
                             .tint(.cyan)
                         Text(String(format: "%.1fs", silenceDuration))
                             .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(Theme.text(0.6))
                             .frame(width: 36)
                     }
                     .onChange(of: silenceDuration) { _, newVal in
@@ -1050,10 +1050,10 @@ struct TimerPanel: View {
             } label: {
                 Text("完成")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.1), in: Capsule())
+                    .background(Theme.surface(0.1), in: Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -1072,17 +1072,17 @@ struct LiveSummaryPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(.purple)
-                Text("实时纪要").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                Text("实时纪要").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text(0.7))
             }
             if let s = summary, !s.keyPoints.isEmpty {
                 ForEach(Array(s.keyPoints.prefix(4).enumerated()), id: \.offset) { _, p in
                     HStack(alignment: .top, spacing: 5) {
                         Text("•").foregroundStyle(.purple.opacity(0.8))
-                        Text(p).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                        Text(p).font(.system(size: 13)).foregroundStyle(Theme.text(0.85))
                     }
                 }
             } else {
-                Text("等待更多内容…").font(.system(size: 13)).foregroundStyle(.white.opacity(0.3))
+                Text("等待更多内容…").font(.system(size: 13)).foregroundStyle(Theme.text(0.3))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

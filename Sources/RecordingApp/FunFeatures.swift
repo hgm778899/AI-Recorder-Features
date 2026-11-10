@@ -83,11 +83,11 @@ struct ShareCardView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(title)
                         .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .lineLimit(2)
                     Text("\(formatDuration(duration)) · \(Self.dateText(date))")
                         .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(Theme.text(0.55))
                 }
                 Spacer()
                 if let mood {
@@ -96,7 +96,7 @@ struct ShareCardView: View {
                 } else {
                     Image(systemName: "mic.fill")
                         .font(.system(size: 30))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
             }
 
@@ -121,7 +121,7 @@ struct ShareCardView: View {
             if !(stats?.goldLine.isEmpty ?? true) {
                 Text("「\(stats?.goldLine ?? "")」")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .lineLimit(2)
                     .padding(.bottom, 10)
             }
@@ -132,7 +132,7 @@ struct ShareCardView: View {
                 Text("用「录音」App 录制 · 所有内容仅保存在本机")
                     .font(.system(size: 10, weight: .medium))
             }
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(Theme.text(0.4))
         }
         .padding(28)
         .frame(width: 640, height: 420)
@@ -148,7 +148,7 @@ struct ShareCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                .strokeBorder(Theme.surface(0.12), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
     }
@@ -157,14 +157,14 @@ struct ShareCardView: View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             Text(LocalizedStringKey(unit))
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     nonisolated private static func dateText(_ date: Date) -> String {

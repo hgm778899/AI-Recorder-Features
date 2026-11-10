@@ -25,7 +25,7 @@ struct GlassPanel: ViewModifier {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(Theme.surface(0.10), lineWidth: 1)
                         .allowsHitTesting(false)
                 )
                 .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
@@ -57,9 +57,10 @@ struct AuroraBackground: View {
             let cycle = sin((2 * .pi * t) / period)
             let opacity = 0.85 + 0.15 * cycle
             let drift = sin((2 * .pi * t) / (period * 1.8))
+            let light = theme.isLight
 
             ZStack {
-                Color(red: 0.05, green: 0.055, blue: 0.11)
+                Theme.pageBackground
 
                 if let aurora {
                     aurora
@@ -68,23 +69,26 @@ struct AuroraBackground: View {
                         .scaleEffect(1.10 + 0.04 * drift)
                         .rotationEffect(.degrees(drift * 2.0))
                         .ignoresSafeArea()
-                        .opacity(max(0.75, opacity))
+                        .opacity(max(light ? 0.55 : 0.75, opacity))
                 } else {
                     Color.clear
-                        .onAppear { aurora = Self.renderAurora() }
+                        .onAppear { aurora = Self.renderAurora(light: light) }
                 }
 
                 // 主题色微光，保证玻璃折射到当前主题色
-                RadialGradient(colors: [theme.accent.opacity(0.20), .clear],
+                RadialGradient(colors: [theme.accent.opacity(light ? 0.16 : 0.20), .clear],
                                center: .init(x: 0.5, y: 0.02),
                                startRadius: 20, endRadius: 560)
                     .ignoresSafeArea()
             }
         }
         .ignoresSafeArea()
+        .onChange(of: theme.isLight) { _, light in
+            aurora = Self.renderAurora(light: light)
+        }
     }
 
-    private static func renderAurora() -> Image? {
+    private static func renderAurora(light: Bool) -> Image? {
         let size: CGFloat = 1024
         #if os(macOS)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil,
@@ -96,7 +100,7 @@ struct AuroraBackground: View {
               let cg = NSGraphicsContext(bitmapImageRep: rep)?.cgContext else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        drawAuroraContent(cg: cg, size: size)
+        drawAuroraContent(cg: cg, size: size, light: light)
         NSGraphicsContext.restoreGraphicsState()
         let image = NSImage(size: NSSize(width: size, height: size))
         image.addRepresentation(rep)
@@ -106,14 +110,17 @@ struct AuroraBackground: View {
         format.scale = 1
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
         let uiImage = renderer.image { ctx in
-            drawAuroraContent(cg: ctx.cgContext, size: size)
+            drawAuroraContent(cg: ctx.cgContext, size: size, light: light)
         }
         return Image(uiImage: uiImage)
         #endif
     }
 
-    private static func drawAuroraContent(cg: CGContext, size: CGFloat) {
-        cg.setFillColor(CGColor(red: 0.05, green: 0.055, blue: 0.11, alpha: 1))
+    private static func drawAuroraContent(cg: CGContext, size: CGFloat, light: Bool) {
+        let bg: CGFloat = light ? 0.97 : 0.05
+        let bgG: CGFloat = light ? 0.97 : 0.055
+        let bgB: CGFloat = light ? 0.975 : 0.11
+        cg.setFillColor(CGColor(red: bg, green: bgG, blue: bgB, alpha: 1))
         cg.fill(CGRect(x: 0, y: 0, width: size, height: size))
 
         func blob(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ opacity: CGFloat,
@@ -130,13 +137,23 @@ struct AuroraBackground: View {
                                   options: [])
         }
 
-        // 彩虹感色源：玻璃折射后呈现彩色光晕
-        blob(0.48, 0.24, 0.78, 0.55, 0.16, 0.06, 540)   // 紫
-        blob(0.20, 0.42, 0.92, 0.50, 0.88, 0.20, 500)   // 蓝
-        blob(0.70, 0.32, 0.88, 0.42, 0.28, 0.90, 520)   // 紫粉
-        blob(0.24, 0.66, 0.82, 0.32, 0.82, 0.82, 440)   // 青
-        blob(0.95, 0.55, 0.35, 0.30, 0.62, 0.12, 380)   // 橙
-        blob(0.35, 0.75, 0.55, 0.26, 0.10, 0.60, 360)   // 绿青
+        if light {
+            // 浅色：淡彩光斑
+            blob(0.72, 0.66, 0.98, 0.55, 0.16, 0.06, 540)
+            blob(0.66, 0.80, 1.00, 0.50, 0.88, 0.20, 500)
+            blob(0.98, 0.78, 0.90, 0.42, 0.28, 0.90, 520)
+            blob(0.72, 0.95, 0.88, 0.34, 0.82, 0.82, 440)
+            blob(1.00, 0.88, 0.70, 0.32, 0.62, 0.12, 380)
+            blob(0.80, 0.97, 0.82, 0.28, 0.10, 0.60, 360)
+        } else {
+            // 深色：浓郁光斑
+            blob(0.48, 0.24, 0.78, 0.55, 0.16, 0.06, 540)
+            blob(0.20, 0.42, 0.92, 0.50, 0.88, 0.20, 500)
+            blob(0.70, 0.32, 0.88, 0.42, 0.28, 0.90, 520)
+            blob(0.24, 0.66, 0.82, 0.32, 0.82, 0.82, 440)
+            blob(0.95, 0.55, 0.35, 0.30, 0.62, 0.12, 380)
+            blob(0.35, 0.75, 0.55, 0.26, 0.10, 0.60, 360)
+        }
     }
 }
 
@@ -162,7 +179,7 @@ struct GlassButtonStyle: ButtonStyle {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(Theme.surface(0.10), lineWidth: 1)
                         .allowsHitTesting(false)
                 )
                 .scaleEffect(configuration.isPressed ? 0.96 : 1)
@@ -185,7 +202,7 @@ struct GlassCapsule: ViewModifier {
                 .padding(.vertical, 7)
                 .background(Capsule().fill(.ultraThinMaterial))
                 .overlay(
-                    Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                    Capsule().strokeBorder(Theme.surface(0.10), lineWidth: 1)
                         .allowsHitTesting(false)
                 )
         }

@@ -22,7 +22,7 @@ struct RecordingsMapView: View {
             if located.isEmpty {
                 Text("还没有带位置的录音 · 在播放页点📍打标签")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .background(.black.opacity(0.6), in: Capsule())
                     .padding(.top, 12)

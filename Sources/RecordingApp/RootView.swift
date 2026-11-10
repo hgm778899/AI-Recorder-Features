@@ -58,6 +58,7 @@ struct RootView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(theme.isLight ? .light : .dark)
         .overlay {
             if privacy.isLocked { lockScreen }
         }
@@ -76,16 +77,16 @@ struct RootView: View {
                     .foregroundStyle(theme.gradient)
                 Text("录音已锁定")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                 Text("使用 \(privacy.biometryName) 解锁以查看你的录音")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.text(0.5))
                 Button {
                     Task { await privacy.unlock() }
                 } label: {
                     Label("解锁", systemImage: "lock.open.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .padding(.horizontal, 28)
                         .padding(.vertical, 12)
                         .background(theme.gradient, in: Capsule())
@@ -161,7 +162,7 @@ struct RootView: View {
                             }
                         }
                     }
-                    .foregroundStyle(tab == item ? .white : Color.white.opacity(0.55))
+                    .foregroundStyle(tab == item ? .white : Theme.surface(0.55))
                     .padding(.horizontal, iOS ? 18 : 16)
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {

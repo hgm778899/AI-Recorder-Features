@@ -63,7 +63,7 @@ struct RecordingsListView: View {
                     Spacer()
                     Text(toast)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(Color.black.opacity(0.75), in: Capsule())
@@ -146,10 +146,10 @@ struct RecordingsListView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(showingTrash ? "回收站" : "录音列表")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                     Text(subtitleText)
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.text(0.45))
                 }
                 Spacer()
 
@@ -211,11 +211,11 @@ struct RecordingsListView: View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(Theme.text(0.4))
             TextField("搜索标题或转写内容", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             if semanticBusy {
                 ProgressView().controlSize(.mini)
             }
@@ -224,7 +224,7 @@ struct RecordingsListView: View {
             } label: {
                 Image(systemName: semanticMode ? "sparkles" : "text.magnifyingglass")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(semanticMode ? Color.pink : Color.white.opacity(0.35))
+                    .foregroundStyle(semanticMode ? Color.pink : Theme.surface(0.35))
             }
             .buttonStyle(.plain)
             .help(semanticMode ? "语义检索（自然语言，匹配含义）" : "切换到语义检索")
@@ -232,7 +232,7 @@ struct RecordingsListView: View {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.text(0.35))
                 }
                 .buttonStyle(.plain)
             }
@@ -248,20 +248,20 @@ struct RecordingsListView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.75))
+                .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.75))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.ultraThinMaterial))
                 .overlay(
                     Circle().fill(
                         LinearGradient(
-                            colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                            colors: [Theme.surface(0.22), Theme.surface(0.03)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
                 )
                 .overlay(
                     Circle().strokeBorder(
-                        highlighted ? Color.pink.opacity(0.6) : Color.white.opacity(0.22),
+                        highlighted ? Color.pink.opacity(0.6) : Theme.surface(0.22),
                         lineWidth: 1
                     )
                 )
@@ -287,16 +287,16 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: "arrow.up.arrow.down")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(Theme.text(0.75))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.ultraThinMaterial))
                 .overlay(
                     Circle().fill(
-                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                     )
                 )
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .overlay(Circle().strokeBorder(Theme.surface(0.22), lineWidth: 1))
                 .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
         }
         .menuStyle(.borderlessButton)
@@ -334,16 +334,16 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: store.isInICloudDrive ? "icloud.fill" : "icloud")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(store.isInICloudDrive ? Color.cyan : Color.white.opacity(0.75))
+                .foregroundStyle(store.isInICloudDrive ? Color.cyan : Theme.surface(0.75))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.ultraThinMaterial))
                 .overlay(
                     Circle().fill(
-                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                     )
                 )
-                .overlay(Circle().strokeBorder(store.isInICloudDrive ? Color.cyan.opacity(0.5) : Color.white.opacity(0.22), lineWidth: 1))
+                .overlay(Circle().strokeBorder(store.isInICloudDrive ? Color.cyan.opacity(0.5) : Theme.surface(0.22), lineWidth: 1))
                 .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
         }
         .menuStyle(.borderlessButton)
@@ -376,16 +376,16 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(Theme.text(0.75))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.ultraThinMaterial))
                 .overlay(
                     Circle().fill(
-                        LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                     )
                 )
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .overlay(Circle().strokeBorder(Theme.surface(0.22), lineWidth: 1))
                 .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
         }
         .menuStyle(.borderlessButton)
@@ -439,10 +439,10 @@ struct RecordingsListView: View {
         } label: {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(selected ? .white : .white.opacity(0.6))
+                .foregroundStyle(selected ? .white : Theme.surface(0.6))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(selected ? Color.pink.opacity(0.85) : Color.white.opacity(0.08)))
+                .background(Capsule().fill(selected ? Color.pink.opacity(0.85) : Theme.surface(0.08)))
         }
         .buttonStyle(.plain)
     }
@@ -491,7 +491,7 @@ struct RecordingsListView: View {
             } label: {
                 Text(selection.count == store.recordings.count ? "取消全选" : "全选")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Theme.text(0.75))
             }
             .buttonStyle(.plain)
 
@@ -500,7 +500,7 @@ struct RecordingsListView: View {
             if let batchBusy {
                 Text(batchBusy)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.text(0.55))
             }
 
             batchButton("转写", icon: "text.quote", disabled: selection.isEmpty) {
@@ -534,13 +534,13 @@ struct RecordingsListView: View {
                 Image(systemName: icon).font(.system(size: 11, weight: .semibold))
                 Text(LocalizedStringKey(title)).font(.system(size: 12, weight: .semibold))
             }
-            .foregroundStyle(danger ? Color.red.opacity(0.9) : .white.opacity(0.85))
+            .foregroundStyle(danger ? Color.red.opacity(0.9) : Theme.surface(0.85))
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(Capsule().fill(.ultraThinMaterial))
-            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.04)],
+            .overlay(Capsule().fill(LinearGradient(colors: [Theme.surface(0.2), Theme.surface(0.04)],
                                                    startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Theme.surface(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -566,7 +566,7 @@ struct RecordingsListView: View {
                 ForEach(groups, id: \.0) { group in
                     Text(group.0)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.text(0.35))
                         .padding(.leading, 4)
                         .padding(.top, 6)
 
@@ -590,7 +590,7 @@ struct RecordingsListView: View {
                 if groups.isEmpty {
                     Text("没有匹配的录音")
                         .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(Theme.text(0.4))
                         .padding(.top, 30)
                         .frame(maxWidth: .infinity)
                 }
@@ -699,10 +699,10 @@ struct RecordingsListView: View {
                     Spacer()
                     Image(systemName: "trash")
                         .font(.system(size: 44))
-                        .foregroundStyle(.white.opacity(0.14))
+                        .foregroundStyle(Theme.text(0.14))
                     Text("回收站是空的")
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -745,21 +745,21 @@ struct RecordingsListView: View {
             #else
             Image(systemName: "waveform.and.mic")
                 .font(.system(size: 52))
-                .foregroundStyle(.white.opacity(0.16))
+                .foregroundStyle(Theme.text(0.16))
             #endif
             Text("还没有录音")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.text(0.8))
             Text("点麦克风开始，或把音频文件拖到这里")
                 .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(Theme.text(0.4))
             Button { importing = true } label: {
                 Label("导入音频", systemImage: "arrow.down.doc")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.text(0.85))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(Theme.surface(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
             .padding(.top, 4)
@@ -779,7 +779,7 @@ struct RecordingsListView: View {
                     Text("松开导入")
                         .font(.system(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             )
             .padding(14)
             .allowsHitTesting(false)
@@ -1049,7 +1049,7 @@ private struct RecordingRow: View {
             if selectMode {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
-                    .foregroundStyle(isSelected ? Color.pink : .white.opacity(0.3))
+                    .foregroundStyle(isSelected ? Color.pink : Theme.surface(0.3))
             }
 
             // 渐变缩略图块
@@ -1071,7 +1071,7 @@ private struct RecordingRow: View {
                     }
                     Text(recording.title)
                         .font(.scaled(13, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .lineLimit(1)
                     if let mood = recording.mood {
                         Text(mood)
@@ -1096,7 +1096,7 @@ private struct RecordingRow: View {
                     Text(relativeDate(recording.createdAt))
                 }
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.42))
+                .foregroundStyle(Theme.text(0.42))
                 if !recording.tags.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(recording.tags.prefix(3), id: \.self) { tag in
@@ -1115,14 +1115,14 @@ private struct RecordingRow: View {
             if !selectMode {
                 Image(systemName: "play.circle.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.32))
+                    .foregroundStyle(Theme.text(hovering ? 0.85 : 0.32))
 
                 Button(action: onDelete) {
                     Image(systemName: "trash")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.5))
                         .padding(6)
-                        .background(Color.white.opacity(0.06), in: Circle())
+                        .background(Theme.surface(0.06), in: Circle())
                 }
                 .buttonStyle(.plain)
             }
@@ -1134,7 +1134,7 @@ private struct RecordingRow: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
                     isSelected ? Color.pink.opacity(0.7)
-                               : (hovering ? Color.white.opacity(0.35) : Color.clear),
+                               : (hovering ? Theme.surface(0.35) : Color.clear),
                     lineWidth: 1.5
                 )
         )
@@ -1186,11 +1186,11 @@ private struct TrashRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(recording.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Theme.text(0.75))
                     .lineLimit(1)
                 Text("\(formatDuration(recording.duration)) · \(recording.sizeText)")
                     .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(Theme.text(0.35))
             }
 
             Spacer()
@@ -1198,10 +1198,10 @@ private struct TrashRow: View {
             Button(action: onRestore) {
                 Label("恢复", systemImage: "arrow.uturn.backward")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(Theme.surface(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -1253,13 +1253,13 @@ struct TagEditorView: View {
             HStack {
                 Text("标签 · \(recording.title)")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .lineLimit(1)
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 18))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(Theme.text(0.4))
                 }
                 .buttonStyle(.plain)
             }
@@ -1268,15 +1268,15 @@ struct TagEditorView: View {
                 TextField("新标签", text: $newTag)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .background(Theme.surface(0.06), in: Capsule())
                     .onSubmit { addCurrent() }
                 Button { addCurrent() } label: {
                     Text("添加")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(Color.pink.opacity(0.8), in: Capsule())
@@ -1297,7 +1297,7 @@ struct TagEditorView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .padding(.horizontal, 9).padding(.vertical, 5)
                         .background(Capsule().fill(Color.pink.opacity(0.3)))
                     }
@@ -1309,7 +1309,7 @@ struct TagEditorView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("已有标签")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(Theme.text(0.4))
                     FlowRow(spacing: 6) {
                         ForEach(suggestions, id: \.self) { tag in
                             Button {
@@ -1317,9 +1317,9 @@ struct TagEditorView: View {
                             } label: {
                                 Text(tag)
                                     .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.7))
+                                    .foregroundStyle(Theme.text(0.7))
                                     .padding(.horizontal, 9).padding(.vertical, 5)
-                                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                                    .background(Capsule().fill(Theme.surface(0.08)))
                             }
                             .buttonStyle(.plain)
                         }

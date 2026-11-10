@@ -11,7 +11,7 @@ struct PulsingIcon: View {
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: size))
-            .foregroundStyle(.white.opacity(0.16))
+            .foregroundStyle(Theme.text(0.16))
             .scaleEffect(animate ? 1.12 : 0.92)
             .opacity(animate ? 0.5 : 0.2)
             .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: animate)
@@ -58,7 +58,7 @@ struct SwipeRow<Content: View>: View {
                         Image(systemName: "pin.fill").font(.system(size: 16, weight: .semibold))
                         Text(LocalizedStringKey(pinTitle)).font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .frame(width: actionWidth, height: 64)
                     .background(pinColor)
                 }
@@ -68,7 +68,7 @@ struct SwipeRow<Content: View>: View {
                         Image(systemName: "trash.fill").font(.system(size: 16, weight: .semibold))
                         Text("删除").font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .frame(width: actionWidth, height: 64)
                     .background(Color.red.opacity(0.9))
                 }

@@ -117,7 +117,7 @@ struct LevelMeterView: View {
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.2), .white.opacity(0.04)],
+                                    colors: [Theme.surface(0.2), Theme.surface(0.04)],
                                     startPoint: .topLeading, endPoint: .bottomTrailing
                                 )
                             )
@@ -138,18 +138,18 @@ struct LevelMeterView: View {
 
                 Text(String(format: "%3d%%", Int(meter.peak * 100)))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.text(0.5))
                     .frame(width: 42, alignment: .trailing)
             }
 
             HStack {
                 Text(isRecording ? "输入电平" : "待机")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(Theme.text(0.35))
                 Spacer()
                 Text(String(format: "%.0f dB", 20 * log10(max(0.0001, Double(meter.level)))))
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(meter.level > 0.8 ? .red : .white.opacity(0.35))
+                    .foregroundStyle(meter.level > 0.8 ? .red : Theme.surface(0.35))
             }
         }
     }

@@ -84,7 +84,7 @@ struct PlayerView: View {
                         if let busyText {
                             Label(busyText, systemImage: "hourglass")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.6))
+                                .foregroundStyle(Theme.text(0.6))
                         }
                         if let errorText {
                             Text(errorText)
@@ -157,7 +157,7 @@ struct PlayerView: View {
             if let toast {
                 Text(toast)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(Color.black.opacity(0.75), in: Capsule())
@@ -196,7 +196,7 @@ struct PlayerView: View {
                         Image(systemName: s.1).font(.system(size: 11, weight: .semibold))
                         Text(LocalizedStringKey(s.0)).font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(playerSection == idx ? .white : .white.opacity(0.55))
+                    .foregroundStyle(playerSection == idx ? .white : Theme.surface(0.55))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background {
@@ -225,9 +225,9 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.text(0.9))
                     .frame(width: 32, height: 32)
-                    .background(Color.white.opacity(0.08), in: Circle())
+                    .background(Theme.surface(0.08), in: Circle())
             }
             .buttonStyle(.plain)
             .a11y("返回", hint: "关闭播放页")
@@ -239,9 +239,9 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "film")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .frame(width: 30, height: 30)
-                    .background(Color.white.opacity(0.07), in: Circle())
+                    .background(Theme.surface(0.07), in: Circle())
             }
             .buttonStyle(.plain)
             .help("导出波形+字幕视频")
@@ -252,9 +252,9 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .frame(width: 30, height: 30)
-                    .background(Color.white.opacity(0.07), in: Circle())
+                    .background(Theme.surface(0.07), in: Circle())
             }
             .buttonStyle(.plain)
             .help("生成分享卡片")
@@ -262,10 +262,10 @@ struct PlayerView: View {
 
             Text(recording.url.pathExtension.uppercased())
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.35))
+                .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.white.opacity(0.06), in: Capsule())
+                .background(Theme.surface(0.06), in: Capsule())
         }
         .padding(.horizontal, 20)
         .padding(.top, 16)
@@ -276,14 +276,14 @@ struct PlayerView: View {
             HStack(spacing: 6) {
                 Text(recording.title)
                     .font(.scaled(20, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .lineLimit(1)
                 Button {
                     autoTitle()
                 } label: {
                     Image(systemName: "wand.and.stars")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                 }
                 .buttonStyle(.plain)
                 .help("用转写关键词自动命名")
@@ -291,7 +291,7 @@ struct PlayerView: View {
             .padding(.horizontal, 24)
             Text("\(formatDuration(totalDuration)) · \(recording.sizeText) · \(recording.url.pathExtension.uppercased())")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
         }
         .padding(.top, 4)
     }
@@ -323,11 +323,11 @@ struct PlayerView: View {
         HStack {
             Text(formatDuration(currentTime))
                 .font(.system(size: 14, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             Spacer()
             Text(formatDuration(totalDuration))
                 .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
         }
         .padding(.horizontal, 40)
     }
@@ -352,7 +352,7 @@ struct PlayerView: View {
                     .shadow(color: .purple.opacity(0.5), radius: 14, y: 4)
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .offset(x: engine.isPlaying ? 0 : 2)
             }
         }
@@ -501,7 +501,7 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("标记（\(markers.count)）")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
             FlowRow(spacing: 6) {
                 ForEach(Array(markers.enumerated()), id: \.offset) { _, time in
                     Button {
@@ -527,7 +527,7 @@ struct PlayerView: View {
             HStack {
                 Label("转写文本", systemImage: "text.alignleft")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
                 Spacer()
                 Button {
                     if editingTranscript {
@@ -546,7 +546,7 @@ struct PlayerView: View {
                 } label: {
                     Label("自动分人", systemImage: "person.2")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
                 .buttonStyle(.plain)
                 Button {
@@ -554,7 +554,7 @@ struct PlayerView: View {
                 } label: {
                     Label("复制", systemImage: "doc.on.doc")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
                 .buttonStyle(.plain)
             }
@@ -562,19 +562,19 @@ struct PlayerView: View {
             if editingTranscript {
                 TextEditor(text: $transcript)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 140)
                     .padding(8)
-                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else if segments.isEmpty {
                 Text(transcript)
                     .font(.scaled(12))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.text(0.85))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else {
                 VStack(spacing: 0) {
                     ForEach(segments) { seg in
@@ -587,7 +587,7 @@ struct PlayerView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(seg.text)
                                     .font(.system(size: 12))
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(Theme.text(0.85))
                                     .multilineTextAlignment(.leading)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Button {
@@ -599,11 +599,11 @@ struct PlayerView: View {
                                         Text(seg.speaker ?? "标个说话人")
                                             .font(.system(size: 11, weight: .semibold))
                                     }
-                                    .foregroundStyle(seg.speaker.map { speakerColor($0) } ?? Color.white.opacity(0.4))
+                                    .foregroundStyle(seg.speaker.map { speakerColor($0) } ?? Theme.surface(0.4))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
                                     .background(
-                                        (seg.speaker.map { speakerColor($0).opacity(0.16) } ?? Color.white.opacity(0.06)),
+                                        (seg.speaker.map { speakerColor($0).opacity(0.16) } ?? Theme.surface(0.06)),
                                         in: Capsule()
                                     )
                                 }
@@ -618,7 +618,7 @@ struct PlayerView: View {
                         }
 
                         if seg.id != segments.last?.id {
-                            Divider().overlay(Color.white.opacity(0.05))
+                            Divider().overlay(Theme.surface(0.05))
                         }
                     }
                 }
@@ -633,7 +633,7 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("这条录音的心情")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
             HStack(spacing: 8) {
                 ForEach(["😀", "😌", "🤔", "🔥", "😢"], id: \.self) { emoji in
                     Button {
@@ -643,7 +643,7 @@ struct PlayerView: View {
                             .font(.system(size: 18))
                             .frame(width: 34, height: 34)
                             .background(
-                                mood == emoji ? Color.pink.opacity(0.25) : Color.white.opacity(0.06),
+                                mood == emoji ? Color.pink.opacity(0.25) : Theme.surface(0.06),
                                 in: Circle()
                             )
                             .overlay(
@@ -660,10 +660,10 @@ struct PlayerView: View {
                 } label: {
                     Text("清除")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.06), in: Capsule())
+                        .background(Theme.surface(0.06), in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -678,7 +678,7 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("有趣小统计")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.text(0.45))
 
                     HStack(spacing: 8) {
                         statCell(value: "\(Int(stats.wordsPerMinute))", unit: "字/分钟 语速")
@@ -693,7 +693,7 @@ struct PlayerView: View {
                                 .foregroundStyle(.yellow.opacity(0.8))
                             Text("金句：「\(stats.goldLine)」")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.75))
+                                .foregroundStyle(Theme.text(0.75))
                                 .lineLimit(2)
                         }
                     }
@@ -709,14 +709,14 @@ struct PlayerView: View {
         VStack(spacing: 3) {
             Text(value)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             Text(LocalizedStringKey(unit))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func setMood(_ value: String?) {
@@ -749,7 +749,7 @@ struct PlayerView: View {
         HStack {
             Label("转写语言", systemImage: "character.bubble")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
             Spacer()
             Menu {
                 ForEach(transcribeLanguages, id: \.self) { lang in
@@ -770,10 +770,10 @@ struct PlayerView: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .bold))
                 }
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.text(0.8))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Color.white.opacity(0.06), in: Capsule())
+                .background(Theme.surface(0.06), in: Capsule())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -832,11 +832,11 @@ struct PlayerView: View {
                     .foregroundStyle(.purple)
                 Text("对录音提问")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(Theme.text(0.7))
                 if aiEngine.isAvailable {
                     Text("AI")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
                         .background(Color.purple.opacity(0.7), in: Capsule())
@@ -848,15 +848,15 @@ struct PlayerView: View {
                 TextField("问点什么…比如「预算结论是什么？」", text: $aiQuestion)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .background(Theme.surface(0.06), in: Capsule())
                     .onSubmit { askAI() }
                 Button { askAI() } label: {
                     Image(systemName: aiBusy ? "hourglass" : "arrow.up.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(aiBusy ? .white.opacity(0.3) : .purple)
+                        .foregroundStyle(aiBusy ? Theme.surface(0.3) : .purple)
                 }
                 .buttonStyle(.plain)
                 .disabled(aiBusy || aiQuestion.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -865,7 +865,7 @@ struct PlayerView: View {
             if let answer = aiAnswer {
                 Text(answer)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.text(0.85))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -901,11 +901,11 @@ struct PlayerView: View {
                     Text(longFormBusy ? "生成中" : "AI 长文")
                         .font(.system(size: 12, weight: .medium))
                 }
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.text(0.8))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -934,15 +934,15 @@ struct PlayerView: View {
             Button { abLoop.toggle() } label: {
                 Label("复读", systemImage: "repeat")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(abLoop ? .white : .white.opacity(0.5))
+                    .foregroundStyle(abLoop ? .white : Theme.surface(0.5))
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(abLoop ? Color.purple.opacity(0.6) : Color.white.opacity(0.08), in: Capsule())
+                    .background(abLoop ? Color.purple.opacity(0.6) : Theme.surface(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { abA = nil; abB = nil; abLoop = false } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(Theme.text(0.35))
             }
             .buttonStyle(.plain)
             Spacer()
@@ -955,18 +955,18 @@ struct PlayerView: View {
             HStack {
                 Label("AI 长文", systemImage: "sparkles.doc.on.doc")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
                 Spacer()
                 Button { copyToPasteboard(text) } label: {
                     Label("复制", systemImage: "doc.on.doc")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
                 .buttonStyle(.plain)
             }
             Text(text)
                 .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Theme.text(0.85))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1056,11 +1056,11 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "square.and.arrow.up.on.square")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1074,11 +1074,11 @@ struct PlayerView: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .medium))
                 Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
             }
-            .foregroundStyle(.white.opacity(0.8))
+            .foregroundStyle(Theme.text(0.8))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -1092,24 +1092,24 @@ struct PlayerView: View {
     private var findPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.text(0.4))
                 TextField("在转写中查找，点击跳转…", text: $findQuery)
-                    .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(.white)
+                    .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.text())
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Color.white.opacity(0.06), in: Capsule())
+            .background(Theme.surface(0.06), in: Capsule())
             if !findQuery.isEmpty {
                 ForEach(Array(findMatches.prefix(20))) { seg in
                     Button { seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0) } label: {
                         HStack(spacing: 6) {
                             Text(formatDuration(seg.time)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.pink)
-                            Text(seg.text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                            Text(seg.text).font(.system(size: 11)).foregroundStyle(Theme.text(0.8)).lineLimit(1)
                         }
                     }
                     .buttonStyle(.plain)
                 }
                 if findMatches.isEmpty {
-                    Text("无匹配").font(.system(size: 12)).foregroundStyle(.white.opacity(0.3))
+                    Text("无匹配").font(.system(size: 12)).foregroundStyle(Theme.text(0.3))
                 }
             }
         }
@@ -1254,11 +1254,11 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Theme.text(0.8))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1272,11 +1272,11 @@ struct PlayerView: View {
                 .foregroundStyle(s.score > 0.6 ? Color.green : (s.score < 0.4 ? Color.orange : Color.cyan))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text("情绪·\(s.label)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-                    Text("\(Int(s.score * 100))% 积极").font(.system(size: 12, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                    Text("情绪·\(s.label)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.8))
+                    Text("\(Int(s.score * 100))% 积极").font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text(0.5))
                 }
                 if !s.note.isEmpty {
-                    Text(s.note).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
+                    Text(s.note).font(.system(size: 12)).foregroundStyle(Theme.text(0.5)).lineLimit(2)
                 }
             }
             Spacer()
@@ -1304,7 +1304,7 @@ struct PlayerView: View {
             HStack {
                 Label("备注", systemImage: "note.text")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
                 Spacer()
                 Button {
                     store.setNotes(recording, notes: notes)
@@ -1318,11 +1318,11 @@ struct PlayerView: View {
             }
             TextEditor(text: $notes)
                 .font(.system(size: 12))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 64)
                 .padding(8)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(.horizontal, 24)
     }
@@ -1448,12 +1448,12 @@ struct PlayerView: View {
             HStack {
                 Label("智能纪要", systemImage: "sparkles")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
                 Spacer()
                 Button { copyToPasteboard(summaryText) } label: {
                     Label("复制", systemImage: "doc.on.doc")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.text(0.6))
                 }
                 .buttonStyle(.plain)
             }
@@ -1462,27 +1462,27 @@ struct PlayerView: View {
                 if !s.headline.isEmpty {
                     Text(s.headline)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.text(0.9))
                         .lineLimit(2)
                 }
                 if !s.keyPoints.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("要点").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("要点").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { _, p in
                             HStack(alignment: .top, spacing: 6) {
                                 Text("•").foregroundStyle(.pink.opacity(0.8))
-                                Text(p).font(.system(size: 11)).foregroundStyle(.white.opacity(0.8))
+                                Text(p).font(.system(size: 11)).foregroundStyle(Theme.text(0.8))
                             }
                         }
                     }
                 }
                 if !s.decisions.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("决策 / 结论").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("决策 / 结论").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(Array(s.decisions.enumerated()), id: \.offset) { _, d in
                             HStack(alignment: .top, spacing: 6) {
                                 Text("✓").foregroundStyle(.green.opacity(0.8))
-                                Text(d).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+                                Text(d).font(.system(size: 11)).foregroundStyle(Theme.text(0.75))
                             }
                         }
                     }
@@ -1500,7 +1500,7 @@ struct PlayerView: View {
                 }
                 if !s.actionItems.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("待办").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                        Text("待办").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(s.actionItems) { item in
                             HStack(alignment: .top, spacing: 6) {
                                 Text(formatDuration(item.time))
@@ -1510,23 +1510,23 @@ struct PlayerView: View {
                                     .padding(.top, 2)
                                 Text(item.text)
                                     .font(.system(size: 11))
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(Theme.text(0.85))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Button { addActionToReminders(item) } label: {
                                     Image(systemName: "checklist")
                                         .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.7))
+                                        .foregroundStyle(Theme.text(0.7))
                                         .padding(.horizontal, 5).padding(.vertical, 3)
-                                        .background(Color.white.opacity(0.08), in: Capsule())
+                                        .background(Theme.surface(0.08), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                                 .help("添加到提醒事项")
                                 Button { addActionToCalendar(item) } label: {
                                     Image(systemName: "calendar.badge.plus")
                                         .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.7))
+                                        .foregroundStyle(Theme.text(0.7))
                                         .padding(.horizontal, 5).padding(.vertical, 3)
-                                        .background(Color.white.opacity(0.08), in: Capsule())
+                                        .background(Theme.surface(0.08), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                                 .help("添加到日历")
@@ -1602,7 +1602,7 @@ struct PlayerView: View {
             HStack {
                 Label("章节（\(chapters.count)）", systemImage: "list.number")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
                 Spacer()
                 Button { aiChapterTitles() } label: {
                     Label("AI标题", systemImage: "sparkles")
@@ -1613,7 +1613,7 @@ struct PlayerView: View {
                 Button { chapters = [] } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.text(0.35))
                 }
                 .buttonStyle(.plain)
             }
@@ -1629,12 +1629,12 @@ struct PlayerView: View {
                                     .lineLimit(1)
                                 Text(formatDuration(t))
                                     .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(.white.opacity(0.6))
+                                    .foregroundStyle(Theme.text(0.6))
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text())
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.07)))
+                            .background(Capsule().fill(Theme.surface(0.07)))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1653,17 +1653,17 @@ struct PlayerView: View {
                 HStack(spacing: 6) {
                     Text("音质评分")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.text(0.45))
                     Text("\(q.score) 分")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                     Text(String(format: "SNR %.0f dB", q.snrDB))
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                 }
                 Text(q.hint)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.text(0.6))
             }
             Spacer()
         }
@@ -1712,11 +1712,11 @@ struct PlayerView: View {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold))
             Text(text).font(.system(size: 11, weight: .semibold))
         }
-        .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.65))
+        .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.65))
         .padding(.horizontal, 11)
         .padding(.vertical, 6)
-        .background(Capsule().fill(highlighted ? Color.pink.opacity(0.16) : Color.white.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background(Capsule().fill(highlighted ? Color.pink.opacity(0.16) : Theme.surface(0.07)))
+        .overlay(Capsule().strokeBorder(Theme.surface(0.08), lineWidth: 1))
     }
 
     private func actionButton(icon: String, title: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
@@ -1725,15 +1725,15 @@ struct PlayerView: View {
                 Image(systemName: icon).font(.system(size: 13, weight: .medium))
                 Text(title).font(.system(size: 12, weight: .medium))
             }
-            .foregroundStyle(highlighted ? Color.pink : .white.opacity(0.8))
+            .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.8))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                .fill(LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(highlighted ? Color.pink.opacity(0.5) : Color.white.opacity(0.2), lineWidth: 1))
+                .strokeBorder(highlighted ? Color.pink.opacity(0.5) : Theme.surface(0.2), lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
         }
         .buttonStyle(.plain)
@@ -1743,10 +1743,10 @@ struct PlayerView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: size * 0.42, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.text(0.8))
                 .frame(width: size, height: size)
-                .background(Color.white.opacity(0.07), in: Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                .background(Theme.surface(0.07), in: Circle())
+                .overlay(Circle().strokeBorder(Theme.surface(0.08), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(icon == "gobackward.15" ? "后退15秒" : (icon == "goforward.15" ? "前进15秒" : icon))
@@ -1946,7 +1946,7 @@ struct WaveformProgressView: View {
 
                     let color: Color = played
                         ? waveColor(t: Double(min(1, value)))
-                        : Color.white.opacity(0.14)
+                        : Theme.surface(0.14)
 
                     context.fill(
                         RoundedRectangle(cornerRadius: barWidth / 2).path(in: rect),
@@ -1976,7 +1976,7 @@ struct WaveformProgressView: View {
                 if progress > 0 && progress < 1 {
                     let x = CGFloat(progress) * size.width
                     let line = CGRect(x: x - 0.75, y: 0, width: 1.5, height: size.height)
-                    context.fill(Path(line), with: .color(.white.opacity(0.6)))
+                    context.fill(Path(line), with: .color(Theme.surface(0.6)))
                 }
             }
             .contentShape(Rectangle())

@@ -25,10 +25,10 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("统计")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                 Text("你的录音全景")
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.text(0.45))
             }
             Spacer()
             if store.streak > 0 {
@@ -75,12 +75,12 @@ struct StatsView: View {
                 .foregroundStyle(color)
             Text(value)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(LocalizedStringKey(unit))
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Theme.text(0.45))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
@@ -93,12 +93,12 @@ struct StatsView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("最近 30 天")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Theme.text(0.6))
 
             if data.allSatisfy({ $0.count == 0 }) {
                 Text("暂无数据")
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(Theme.text(0.3))
                     .frame(maxWidth: .infinity, minHeight: 100)
             } else {
                 Chart(data) { item in
@@ -116,16 +116,16 @@ struct StatsView: View {
                     AxisMarks(values: .stride(by: 7)) { _ in
                         AxisValueLabel()
                             .font(.system(size: 8))
-                            .foregroundStyle(.white.opacity(0.3))
+                            .foregroundStyle(Theme.text(0.3))
                     }
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading) { _ in
                         AxisValueLabel()
                             .font(.system(size: 8))
-                            .foregroundStyle(.white.opacity(0.3))
+                            .foregroundStyle(Theme.text(0.3))
                         AxisGridLine()
-                            .foregroundStyle(.white.opacity(0.06))
+                            .foregroundStyle(Theme.text(0.06))
                     }
                 }
                 .frame(height: 120)
@@ -160,12 +160,12 @@ struct StatsView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("主题分布")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Theme.text(0.6))
 
             if tags.isEmpty {
                 Text("还没有标签 · 试试「自动分主题」")
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(Theme.text(0.3))
             } else {
                 let counts = tags.map { tag in
                     (tag, store.recordings.filter { $0.tags.contains(tag) }.count)
@@ -177,7 +177,7 @@ struct StatsView: View {
                         HStack(spacing: 8) {
                             Text(tag)
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(Theme.text(0.8))
                                 .frame(width: 80, alignment: .leading)
                                 .lineLimit(1)
                             GeometryReader { geo in
@@ -189,7 +189,7 @@ struct StatsView: View {
                             .frame(height: 8)
                             Text("\(count)")
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.5))
+                                .foregroundStyle(Theme.text(0.5))
                                 .frame(width: 24, alignment: .trailing)
                         }
                     }
@@ -211,20 +211,20 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("存储占用")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.text(0.6))
                 Text(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
                     .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
             }
             Spacer()
             if trashSize > 0 {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("回收站")
                         .font(.system(size: 9))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.text(0.35))
                     Text(ByteCountFormatter.string(fromByteCount: trashSize, countStyle: .file))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                 }
             }
         }

@@ -41,9 +41,9 @@ struct DeviceSelector: View {
                     .truncationMode(.middle)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.text(0.5))
             }
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(Theme.text(0.9))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

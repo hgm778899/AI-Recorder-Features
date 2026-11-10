@@ -10,8 +10,14 @@ final class Theme: ObservableObject {
         didSet { UserDefaults.standard.set(accentName, forKey: Self.key) }
     }
 
+    /// 是否浅色外观
+    @Published var isLight: Bool {
+        didSet { UserDefaults.standard.set(isLight, forKey: "settings.appearance") }
+    }
+
     init() {
         accentName = UserDefaults.standard.string(forKey: Self.key) ?? "pink"
+        isLight = UserDefaults.standard.integer(forKey: "settings.appearance") == 1
     }
 
     var accent: Color { Self.color(for: accentName) }
@@ -20,6 +26,29 @@ final class Theme: ObservableObject {
     var gradient: LinearGradient {
         LinearGradient(colors: [accent, accent2],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    // MARK: - 语义色（浅色自动反相，保持原有视觉层级）
+
+    /// 主文字：深色模式白，浅色模式深灰。opacity 保留原有层级。
+    static func text(_ opacity: Double = 1) -> Color {
+        isLightFlag ? Color(red: 0.12, green: 0.12, blue: 0.15).opacity(opacity)
+                    : Color.white.opacity(opacity)
+    }
+
+    /// 表面色（描边 / 填充 / 分隔线）：深色模式白，浅色模式黑。
+    static func surface(_ opacity: Double) -> Color {
+        isLightFlag ? Color.black.opacity(opacity * 0.85) : Color.white.opacity(opacity)
+    }
+
+    /// 页面底色
+    static var pageBackground: Color {
+        isLightFlag ? Color(red: 0.955, green: 0.955, blue: 0.965)
+                    : Color(red: 0.05, green: 0.055, blue: 0.11)
+    }
+
+    private static var isLightFlag: Bool {
+        UserDefaults.standard.integer(forKey: "settings.appearance") == 1
     }
 
     static func color(for name: String) -> Color {

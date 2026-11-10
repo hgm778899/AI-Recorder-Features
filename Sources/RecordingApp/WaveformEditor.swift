@@ -126,24 +126,24 @@ struct WaveformEditorView: View {
         HStack(spacing: 12) {
             Label("波形编辑器", systemImage: "scissors")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.text(0.9))
             Spacer()
 
             HStack(spacing: 6) {
                 Button { model.setZoom(model.zoomLevel / 1.25) } label: {
                     Image(systemName: "minus.magnifyingglass").font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6)).frame(width: 26, height: 26)
+                        .foregroundStyle(Theme.text(0.6)).frame(width: 26, height: 26)
                 }.buttonStyle(.plain)
                 Text("\(Int(model.zoomLevel * 100))%")
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.5)).frame(width: 36)
+                    .foregroundStyle(Theme.text(0.5)).frame(width: 36)
                 Button { model.setZoom(model.zoomLevel * 1.25) } label: {
                     Image(systemName: "plus.magnifyingglass").font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6)).frame(width: 26, height: 26)
+                        .foregroundStyle(Theme.text(0.6)).frame(width: 26, height: 26)
                 }.buttonStyle(.plain)
             }
 
-            Divider().frame(height: 20).overlay(Color.white.opacity(0.1))
+            Divider().frame(height: 20).overlay(Theme.surface(0.1))
 
             if !cutRanges.isEmpty {
                 Text("\(cutRanges.count) 段删除")
@@ -204,7 +204,7 @@ struct WaveformEditorView: View {
             let color: Color = isInCut
                 ? Color.red.opacity(0.3)
                 : (frac < trimFracStart || frac > trimFracEnd)
-                    ? Color.white.opacity(0.08)
+                    ? Theme.surface(0.08)
                     : waveColor(t: Double(min(1, value)))
 
             context.fill(RoundedRectangle(cornerRadius: barWidth / 2).path(in: rect), with: .color(color))
@@ -224,7 +224,7 @@ struct WaveformEditorView: View {
             let handleW = 12.0, handleH = 36.0
             let rect = CGRect(x: x - handleW / 2, y: (size.height - handleH) / 2, width: handleW, height: handleH)
             context.fill(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(.pink.opacity(0.9)))
-            context.stroke(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(.white.opacity(0.5)), lineWidth: 1)
+            context.stroke(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(Theme.surface(0.5)), lineWidth: 1)
         }
 
         // 删除区间
@@ -300,14 +300,14 @@ struct WaveformEditorView: View {
             infoCell(label: "删除", value: formatDuration(cutRanges.reduce(0) { $0 + max(0, $1.1 - $1.0) }))
         }
         .font(.system(size: 10, weight: .medium, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(Theme.text(0.5))
         .padding(.horizontal, 20)
     }
 
     private func infoCell(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(LocalizedStringKey(label)).font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
-            Text(value).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+            Text(LocalizedStringKey(label)).font(.system(size: 9)).foregroundStyle(Theme.text(0.35))
+            Text(value).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.8))
         }
     }
 
@@ -331,7 +331,7 @@ struct WaveformEditorView: View {
                 Button { applyTrim() } label: {
                     Label("应用裁剪", systemImage: "checkmark")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text())
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(
@@ -347,10 +347,10 @@ struct WaveformEditorView: View {
                 Button { removeSilence() } label: {
                     Label("自动去首尾静音", systemImage: "wand.and.stars")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Theme.text(0.7))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.07), in: Capsule())
+                        .background(Theme.surface(0.07), in: Capsule())
                 }.buttonStyle(.plain)
 
                 Button {
@@ -358,17 +358,17 @@ struct WaveformEditorView: View {
                 } label: {
                     Label("清除删除选区", systemImage: "xmark")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Theme.text(0.5))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.04), in: Capsule())
+                        .background(Theme.surface(0.04), in: Capsule())
                 }.buttonStyle(.plain)
                 .disabled(cutRanges.isEmpty)
             }
 
             if let busyText {
                 Label(busyText, systemImage: "hourglass")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                    .font(.system(size: 11)).foregroundStyle(Theme.text(0.6))
             }
             if let errorText {
                 Text(errorText).font(.system(size: 10)).foregroundStyle(.orange)
@@ -436,21 +436,21 @@ struct WaveformEditorView: View {
                 .overlay(
                     VStack(spacing: 16) {
                         Text("确认删除选中区间？")
-                            .font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                            .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text())
                         Text("将删除 \(cutRanges.count) 段，共 \(formatDuration(cutRanges.reduce(0) { $0 + max(0, $1.1 - $1.0) }))")
-                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                            .font(.system(size: 12)).foregroundStyle(Theme.text(0.6))
                         HStack(spacing: 12) {
                             Button("取消") { showCutConfirm = false }
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(Theme.text(0.7))
                                 .padding(.horizontal, 20).padding(.vertical, 8)
-                                .background(Color.white.opacity(0.1), in: Capsule())
+                                .background(Theme.surface(0.1), in: Capsule())
                             Button("删除") {
                                 showCutConfirm = false
                                 applyCut()
                             }
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.text())
                                 .padding(.horizontal, 20).padding(.vertical, 8)
                                 .background(Color.orange.opacity(0.8), in: Capsule())
                         }

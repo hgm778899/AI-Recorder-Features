@@ -15,7 +15,7 @@ struct RecordingAppApp: App {
                 .environmentObject(recorder)
                 .environmentObject(store)
                 .environmentObject(systemAudio)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
                 .tint(.pink)
                 .onAppear { AppReviewHelper.onLaunch() }
         }

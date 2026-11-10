@@ -26,10 +26,10 @@ struct OnboardingView: View {
                 .accessibilityHidden(true)
             Text(pages[page].title)
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text())
             Text(pages[page].body)
                 .font(.scaled(14))
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(Theme.text(0.65))
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
                 .padding(.horizontal, 32)
@@ -38,7 +38,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(0..<pages.count, id: \.self) { i in
                     Circle()
-                        .fill(i == page ? Color.white : Color.white.opacity(0.25))
+                        .fill(i == page ? Theme.text() : Theme.surface(0.25))
                         .frame(width: 7, height: 7)
                 }
             }
@@ -54,7 +54,7 @@ struct OnboardingView: View {
             } label: {
                 Text(page < pages.count - 1 ? "下一步" : "开始使用")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text())
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
                     .background(theme.gradient, in: Capsule())
@@ -69,7 +69,7 @@ struct OnboardingView: View {
                 } label: {
                     Text("跳过")
                         .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(Theme.text(0.4))
                 }
                 .buttonStyle(.plain)
             }
