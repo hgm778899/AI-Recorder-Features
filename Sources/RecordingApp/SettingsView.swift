@@ -135,7 +135,11 @@ struct SettingsView: View {
                                     startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 27, height: 27)
                                 .overlay(
-                                    Circle().strokeBorder(.white, lineWidth: theme.accentName == preset.name ? 2.5 : 0)
+                                    Circle().strokeBorder(
+                                        theme.accentName == preset.name
+                                            ? AnyShapeStyle(.white)
+                                            : AnyShapeStyle(Theme.surface(0.10)),
+                                        lineWidth: theme.accentName == preset.name ? 2.5 : 1)
                                 )
                                 .shadow(color: Theme.color(for: preset.name).opacity(0.5),
                                         radius: theme.accentName == preset.name ? 8 : 0)

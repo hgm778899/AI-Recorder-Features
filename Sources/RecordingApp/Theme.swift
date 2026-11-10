@@ -18,6 +18,15 @@ final class Theme: ObservableObject {
     init() {
         accentName = UserDefaults.standard.string(forKey: Self.key) ?? "pink"
         isLight = UserDefaults.standard.integer(forKey: "settings.appearance") == 1
+
+        // 开发调试：--theme <name> / --light / --dark 启动参数临时覆盖（不落盘）
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--theme"), i + 1 < args.count {
+            let name = args[i + 1]
+            if Self.palette.contains(where: { $0.name == name }) { accentName = name }
+        }
+        if args.contains("--light") { isLight = true }
+        if args.contains("--dark") { isLight = false }
     }
 
     var accent: Color { Self.color(for: accentName) }
@@ -107,7 +116,7 @@ final class Theme: ObservableObject {
         ("peach",   "蜜桃",   (1.00, 0.64, 0.54), (0.95, 0.38, 0.50)),
         ("sunset",  "日落",   (1.00, 0.46, 0.30), (0.90, 0.22, 0.46)),
         ("lemon",   "柠檬",   (0.93, 0.85, 0.28), (0.86, 0.62, 0.24)),
-        ("slate",   "石墨",   (0.46, 0.53, 0.68), (0.28, 0.34, 0.56))
+        ("slate",   "石墨",   (0.40, 0.51, 0.76), (0.21, 0.27, 0.52))
     ]
 
     static func color(for name: String) -> Color {

@@ -106,10 +106,15 @@ struct AuroraBackground: View {
         .onChange(of: theme.isLight) { _, light in
             aurora = Self.renderAurora(light: light)
         }
+        .onChange(of: theme.accentName) { _, _ in
+            aurora = Self.renderAurora(light: theme.isLight)
+        }
     }
 
     private static func renderAurora(light: Bool) -> Image? {
         let size: CGFloat = 1024
+        let a = rgbComponents(Theme.shared.accent)
+        let b = rgbComponents(Theme.shared.accent2)
         #if os(macOS)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil,
                                          pixelsWide: Int(size), pixelsHigh: Int(size),
@@ -120,7 +125,7 @@ struct AuroraBackground: View {
               let cg = NSGraphicsContext(bitmapImageRep: rep)?.cgContext else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        drawAuroraContent(cg: cg, size: size, light: light)
+        drawAuroraContent(cg: cg, size: size, light: light, a: a, b: b)
         NSGraphicsContext.restoreGraphicsState()
         let image = NSImage(size: NSSize(width: size, height: size))
         image.addRepresentation(rep)
@@ -130,13 +135,28 @@ struct AuroraBackground: View {
         format.scale = 1
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
         let uiImage = renderer.image { ctx in
-            drawAuroraContent(cg: ctx.cgContext, size: size, light: light)
+            drawAuroraContent(cg: ctx.cgContext, size: size, light: light, a: a, b: b)
         }
         return Image(uiImage: uiImage)
         #endif
     }
 
-    private static func drawAuroraContent(cg: CGContext, size: CGFloat, light: Bool) {
+    /// 取颜色的 RGB 分量（0-1）
+    private static func rgbComponents(_ c: Color) -> (CGFloat, CGFloat, CGFloat) {
+        #if os(macOS)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        NSColor(c).usingColorSpace(.sRGB)?.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (r, g, b)
+        #else
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (r, g, b)
+        #endif
+    }
+
+    private static func drawAuroraContent(cg: CGContext, size: CGFloat, light: Bool,
+                                          a: (CGFloat, CGFloat, CGFloat),
+                                          b: (CGFloat, CGFloat, CGFloat)) {
         let bg: CGFloat = light ? 0.97 : 0.05
         let bgG: CGFloat = light ? 0.97 : 0.055
         let bgB: CGFloat = light ? 0.975 : 0.11
@@ -157,22 +177,36 @@ struct AuroraBackground: View {
                                   options: [])
         }
 
+        // 光斑配色由主题主色 / 副色派生（浅色提亮、深色压暗），保证与当前主题协调
+        func mix(_ c: (CGFloat, CGFloat, CGFloat), _ other: (CGFloat, CGFloat, CGFloat),
+                 _ t: CGFloat) -> (CGFloat, CGFloat, CGFloat) {
+            (c.0 + (other.0 - c.0) * t,
+             c.1 + (other.1 - c.1) * t,
+             c.2 + (other.2 - c.2) * t)
+        }
+        func lighten(_ c: (CGFloat, CGFloat, CGFloat), _ amount: CGFloat) -> (CGFloat, CGFloat, CGFloat) {
+            mix(c, (1, 1, 1), amount)
+        }
+        func darken(_ c: (CGFloat, CGFloat, CGFloat), _ amount: CGFloat) -> (CGFloat, CGFloat, CGFloat) {
+            mix(c, (0, 0, 0), amount)
+        }
+
         if light {
-            // 浅色：淡彩光斑
-            blob(0.72, 0.66, 0.98, 0.55, 0.16, 0.06, 540)
-            blob(0.66, 0.80, 1.00, 0.50, 0.88, 0.20, 500)
-            blob(0.98, 0.78, 0.90, 0.42, 0.28, 0.90, 520)
-            blob(0.72, 0.95, 0.88, 0.34, 0.82, 0.82, 440)
-            blob(1.00, 0.88, 0.70, 0.32, 0.62, 0.12, 380)
-            blob(0.80, 0.97, 0.82, 0.28, 0.10, 0.60, 360)
+            // 浅色：主题色淡彩光斑
+            blob(lighten(a, 0.45).0, lighten(a, 0.45).1, lighten(a, 0.45).2, 0.55, 0.16, 0.06, 540)
+            blob(lighten(b, 0.42).0, lighten(b, 0.42).1, lighten(b, 0.42).2, 0.50, 0.88, 0.20, 500)
+            blob(lighten(mix(a, b, 0.5), 0.38).0, lighten(mix(a, b, 0.5), 0.38).1, lighten(mix(a, b, 0.5), 0.38).2, 0.42, 0.28, 0.90, 520)
+            blob(lighten(b, 0.58).0, lighten(b, 0.58).1, lighten(b, 0.58).2, 0.34, 0.82, 0.82, 440)
+            blob(lighten(a, 0.30).0, lighten(a, 0.30).1, lighten(a, 0.30).2, 0.32, 0.62, 0.12, 380)
+            blob(lighten(mix(b, a, 0.4), 0.52).0, lighten(mix(b, a, 0.4), 0.52).1, lighten(mix(b, a, 0.4), 0.52).2, 0.28, 0.10, 0.60, 360)
         } else {
-            // 深色：浓郁光斑
-            blob(0.48, 0.24, 0.78, 0.55, 0.16, 0.06, 540)
-            blob(0.20, 0.42, 0.92, 0.50, 0.88, 0.20, 500)
-            blob(0.70, 0.32, 0.88, 0.42, 0.28, 0.90, 520)
-            blob(0.24, 0.66, 0.82, 0.32, 0.82, 0.82, 440)
-            blob(0.95, 0.55, 0.35, 0.30, 0.62, 0.12, 380)
-            blob(0.35, 0.75, 0.55, 0.26, 0.10, 0.60, 360)
+            // 深色：主题色浓郁光斑
+            blob(darken(a, 0.10).0, darken(a, 0.10).1, darken(a, 0.10).2, 0.55, 0.16, 0.06, 540)
+            blob(darken(b, 0.08).0, darken(b, 0.08).1, darken(b, 0.08).2, 0.50, 0.88, 0.20, 500)
+            blob(darken(mix(a, b, 0.5), 0.06).0, darken(mix(a, b, 0.5), 0.06).1, darken(mix(a, b, 0.5), 0.06).2, 0.42, 0.28, 0.90, 520)
+            blob(darken(b, 0.16).0, darken(b, 0.16).1, darken(b, 0.16).2, 0.32, 0.82, 0.82, 440)
+            blob(darken(a, 0.04).0, darken(a, 0.04).1, darken(a, 0.04).2, 0.30, 0.62, 0.12, 380)
+            blob(darken(mix(b, a, 0.4), 0.12).0, darken(mix(b, a, 0.4), 0.12).1, darken(mix(b, a, 0.4), 0.12).2, 0.26, 0.10, 0.60, 360)
         }
     }
 }

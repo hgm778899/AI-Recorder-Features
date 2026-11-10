@@ -625,7 +625,7 @@ struct RecordButton: View {
                             .foregroundStyle(Theme.text())
                             .symbolEffect(.bounce, value: recorder.isRecording)
                     }
-                    .shadow(color: recorder.isRecording ? Color.red.opacity(0.45) : Color.purple.opacity(0.5),
+                    .shadow(color: recorder.isRecording ? Color.red.opacity(0.45) : theme.accent2.opacity(0.5),
                             radius: 18, y: 6)
                 }
             }
