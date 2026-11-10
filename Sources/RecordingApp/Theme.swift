@@ -59,6 +59,11 @@ final class Theme: ObservableObject {
         isLightFlag ? .white.opacity(0.55) : .white.opacity(0.10)
     }
 
+    /// 导航栏未选中项图标色：浅色模式纯黑，深色模式纯白
+    static var navIdle: Color {
+        isLightFlag ? .black : .white.opacity(0.85)
+    }
+
     static func color(for name: String) -> Color {
         switch name {
         case "purple": return Color(red: 0.62, green: 0.36, blue: 0.98)

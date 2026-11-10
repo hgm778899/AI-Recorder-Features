@@ -163,7 +163,7 @@ struct RootView: View {
                             }
                         }
                     }
-                    .foregroundStyle(tab == item ? theme.accent : Theme.text(0.65))
+                    .foregroundStyle(tab == item ? theme.accent : Theme.navIdle)
                     .padding(.horizontal, iOS ? 18 : 16)
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {
