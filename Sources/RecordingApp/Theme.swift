@@ -51,6 +51,14 @@ final class Theme: ObservableObject {
         UserDefaults.standard.integer(forKey: "settings.appearance") == 1
     }
 
+    /// 浅色外观（静态读取，供玻璃调色等非响应式场景使用）
+    static var isLightAppearance: Bool { isLightFlag }
+
+    /// 导航栏玻璃色调：浅色模式给白色 tint（避免采样到背景色渲染成灰），深色模式保持通透
+    static var navGlassTint: Color {
+        isLightFlag ? .white.opacity(0.55) : .white.opacity(0.10)
+    }
+
     static func color(for name: String) -> Color {
         switch name {
         case "purple": return Color(red: 0.62, green: 0.36, blue: 0.98)

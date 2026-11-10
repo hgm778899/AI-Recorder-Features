@@ -168,17 +168,14 @@ struct RootView: View {
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {
                         if tab == item {
-                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                                Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
-                                    .glassTag("tabIndicator", in: glassNS)
-                                    .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
-                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
-                            } else {
-                                Capsule()
-                                    .fill(theme.accent.opacity(0.18))
-                                    .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
-                            }
+                            // 选中：独立药丸（浅色=白，深色=淡主题色），不与栏体融合
+                            Capsule()
+                                .fill(Theme.isLightAppearance ? Color.white.opacity(0.98) : theme.accent.opacity(0.28))
+                                .overlay(
+                                    Capsule().strokeBorder(Color.black.opacity(Theme.isLightAppearance ? 0.05 : 0), lineWidth: 1)
+                                )
+                                .shadow(color: .black.opacity(Theme.isLightAppearance ? 0.10 : 0), radius: 7, y: 3)
+                                .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
                         }
                     }
                     .contentShape(Capsule())
@@ -190,13 +187,13 @@ struct RootView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                Capsule().glassEffect(.regular, in: .capsule)
-            } else {
-                Capsule().fill(.ultraThinMaterial)
-            }
+            Capsule()
+                .fill(Color.white.opacity(Theme.isLightAppearance ? 0.86 : 0.10))
+                .overlay(
+                    Capsule().strokeBorder(Color.white.opacity(Theme.isLightAppearance ? 0.95 : 0.14), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(Theme.isLightAppearance ? 0.10 : 0.30), radius: 14, y: 6)
         }
-        .glassGroup(id: "tabBar", namespace: glassNS)
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
