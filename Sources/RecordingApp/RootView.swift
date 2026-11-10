@@ -166,9 +166,15 @@ struct RootView: View {
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {
                         if tab == item {
-                            Capsule()
-                                .fill(theme.accent)
-                                .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
+                            if #available(macOS 26.0, iOS 26.0, *) {
+                                Capsule()
+                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.8)), in: .capsule)
+                                    .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
+                            } else {
+                                Capsule()
+                                    .fill(theme.accent)
+                                    .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
+                            }
                         }
                     }
                     .contentShape(Capsule())
@@ -179,13 +185,13 @@ struct RootView: View {
             }
         }
         .padding(5)
-        .background(
-            Capsule().fill(.ultraThinMaterial)
-        )
-        .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
-                .allowsHitTesting(false)
-        )
+        .background {
+            if #available(macOS 26.0, iOS 26.0, *) {
+                Capsule().glassEffect(.regular, in: .capsule)
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+            }
+        }
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
