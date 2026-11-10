@@ -121,20 +121,19 @@ struct SettingsView: View {
     @ViewBuilder private var generalSections: some View {
         // 外观
         settingsSection("外观", icon: "paintpalette") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(Theme.presets, id: \.name) { preset in
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 12) {
+                ForEach(Theme.presets, id: \.name) { preset in
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             theme.accentName = preset.name
                         }
                     } label: {
-                        VStack(spacing: 5) {
+                        VStack(spacing: 4) {
                             Circle()
                                 .fill(LinearGradient(
                                     colors: [Theme.color(for: preset.name), Theme.secondary(for: preset.name)],
                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 30, height: 30)
+                                .frame(width: 27, height: 27)
                                 .overlay(
                                     Circle().strokeBorder(.white, lineWidth: theme.accentName == preset.name ? 2.5 : 0)
                                 )
@@ -150,7 +149,6 @@ struct SettingsView: View {
                     .accessibilityAddTraits(theme.accentName == preset.name ? [.isSelected, .isButton] : [.isButton])
                     }
                 }
-            }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
 

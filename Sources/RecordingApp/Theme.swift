@@ -88,32 +88,41 @@ final class Theme: ObservableObject {
         #endif
     }
 
+    /// 主题色表：主色 + 副色（副色用于渐变第二段）
+    static let palette: [(name: String, label: String, c: (Double, Double, Double), c2: (Double, Double, Double))] = [
+        ("pink",    "樱粉",   (1.00, 0.34, 0.60), (0.58, 0.32, 0.96)),
+        ("purple",  "幻紫",   (0.62, 0.36, 0.98), (0.35, 0.34, 0.96)),
+        ("cyan",    "青蓝",   (0.16, 0.78, 0.92), (0.25, 0.45, 0.98)),
+        ("orange",  "橙霞",   (1.00, 0.55, 0.22), (0.98, 0.30, 0.45)),
+        ("green",   "翠绿",   (0.25, 0.85, 0.55), (0.15, 0.70, 0.75)),
+        ("gold",    "琥珀",   (0.98, 0.75, 0.25), (0.98, 0.50, 0.20)),
+        ("crimson", "绯红",   (0.98, 0.30, 0.36), (0.85, 0.20, 0.55)),
+        // 新增
+        ("mint",    "薄荷",   (0.30, 0.86, 0.70), (0.10, 0.62, 0.80)),
+        ("teal",    "松石",   (0.12, 0.76, 0.72), (0.14, 0.42, 0.74)),
+        ("azure",   "湖蓝",   (0.20, 0.62, 0.96), (0.34, 0.34, 0.92)),
+        ("indigo",  "靛青",   (0.38, 0.36, 0.92), (0.60, 0.30, 0.90)),
+        ("lavender","薰衣草", (0.70, 0.56, 0.99), (0.46, 0.40, 0.96)),
+        ("rose",    "玫瑰",   (0.96, 0.44, 0.58), (0.80, 0.24, 0.62)),
+        ("peach",   "蜜桃",   (1.00, 0.64, 0.54), (0.95, 0.38, 0.50)),
+        ("sunset",  "日落",   (1.00, 0.46, 0.30), (0.90, 0.22, 0.46)),
+        ("lemon",   "柠檬",   (0.93, 0.85, 0.28), (0.86, 0.62, 0.24)),
+        ("slate",   "石墨",   (0.46, 0.53, 0.68), (0.28, 0.34, 0.56))
+    ]
+
     static func color(for name: String) -> Color {
-        switch name {
-        case "purple": return Color(red: 0.62, green: 0.36, blue: 0.98)
-        case "cyan":   return Color(red: 0.16, green: 0.78, blue: 0.92)
-        case "orange": return Color(red: 1.0, green: 0.55, blue: 0.22)
-        case "green":  return Color(red: 0.25, green: 0.85, blue: 0.55)
-        case "gold":   return Color(red: 0.98, green: 0.75, blue: 0.25)
-        case "crimson":return Color(red: 0.98, green: 0.30, blue: 0.36)
-        default:       return Color(red: 1.0, green: 0.34, blue: 0.60) // pink
+        if let p = palette.first(where: { $0.name == name }) {
+            return Color(red: p.c.0, green: p.c.1, blue: p.c.2)
         }
+        return Color(red: 1.0, green: 0.34, blue: 0.60) // pink
     }
 
     static func secondary(for name: String) -> Color {
-        switch name {
-        case "purple": return Color(red: 0.35, green: 0.34, blue: 0.96)
-        case "cyan":   return Color(red: 0.25, green: 0.45, blue: 0.98)
-        case "orange": return Color(red: 0.98, green: 0.30, blue: 0.45)
-        case "green":  return Color(red: 0.15, green: 0.70, blue: 0.75)
-        case "gold":   return Color(red: 0.98, green: 0.50, blue: 0.20)
-        case "crimson":return Color(red: 0.85, green: 0.20, blue: 0.55)
-        default:       return Color(red: 0.58, green: 0.32, blue: 0.96) // purple
+        if let p = palette.first(where: { $0.name == name }) {
+            return Color(red: p.c2.0, green: p.c2.1, blue: p.c2.2)
         }
+        return Color(red: 0.58, green: 0.32, blue: 0.96) // purple
     }
 
-    static let presets: [(name: String, label: String)] = [
-        ("pink", "樱粉"), ("purple", "幻紫"), ("cyan", "青蓝"),
-        ("orange", "橙霞"), ("green", "翠绿"), ("gold", "琥珀"), ("crimson", "绯红")
-    ]
+    static let presets: [(name: String, label: String)] = palette.map { ($0.name, $0.label) }
 }
