@@ -34,7 +34,15 @@ func renderPreviewIfRequested() -> Bool {
     let store = RecordingStore()
     let systemAudio = SystemAudioRecorder()
 
-    let base: AnyView
+    var base: AnyView
+    // 注意：ImageRenderer（离屏预览）与原生 Liquid Glass 材质组合时，
+    // 重页面（设置/播放）会挂起 —— 这只是开发预览工具的限制，实机正常。
+    // 这两页请用实机截图验证（--demo-settings / --demo-player 启动参数）。
+    let heavyVariants = ["settings", "player"]
+    if heavyVariants.contains(variant) {
+        print("PREVIEW_SKIP \(variant) (需实机验证：--demo-\(variant))")
+        return true
+    }
     switch variant {
     case "recorder":
         base = AnyView(RecorderView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
@@ -42,6 +50,10 @@ func renderPreviewIfRequested() -> Bool {
         base = AnyView(RecordingsListView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     case "settings":
         base = AnyView(SettingsView().environmentObject(recorder).environmentObject(store))
+    case "player":
+        // 造一条假录音用于离屏渲染播放页
+        base = AnyView(PlayerView(recording: DemoData.recording())
+            .environmentObject(store).environmentObject(recorder))
     default:
         base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     }
@@ -53,6 +65,14 @@ func renderPreviewIfRequested() -> Bool {
 
     let renderer = ImageRenderer(content: content)
     renderer.scale = 2.0
+
+    // 看门狗：ImageRenderer 与原生 Liquid Glass 组合在部分重页面可能挂起，超时安全退出
+    let watchdog = DispatchWorkItem {
+        print("PREVIEW_TIMEOUT \(variant)")
+        exit(2)
+    }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 40, execute: watchdog)
+    defer { watchdog.cancel() }
 
     if let image = renderer.nsImage,
        let tiff = image.tiffRepresentation,

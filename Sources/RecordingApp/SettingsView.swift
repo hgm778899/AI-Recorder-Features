@@ -89,12 +89,11 @@ struct SettingsView: View {
                     .padding(.vertical, 8)
                     .background {
                         if category == idx {
-                            if #available(macOS 26.0, iOS 26.0, *) {
+                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
                                     .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.9)), in: .capsule)
-                                    .glassEffectID("settingsCategory", in: glassNS)
-                                    .glassEffectUnion(id: "settingsBar", namespace: glassNS)
-                                    .glassEffectTransition(.materialize)
+                                    .glassTag("settingsCategory", in: glassNS)
+                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
                                 Capsule().fill(theme.gradient)
                             }
@@ -109,14 +108,13 @@ struct SettingsView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *) {
-                Capsule()
-                    .glassEffect(.regular, in: .capsule)
-                    .glassEffectUnion(id: "settingsBar", namespace: glassNS)
+            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
+                Capsule().glassEffect(.regular, in: .capsule)
             } else {
                 Capsule().fill(.ultraThinMaterial)
             }
         }
+        .glassGroup(id: "settingsBar", namespace: glassNS)
     }
 
     // MARK: - 通用

@@ -98,25 +98,37 @@ struct PlayerView: View {
                         sectionPicker
                         switch playerSection {
                         case 0: // 转写
-                            languageRow
-                            if !markers.isEmpty { markerChips }
-                            if !transcript.isEmpty { transcriptPanel }
-                            if !transcript.isEmpty { findPanel }
+                            VStack(spacing: 10) {
+                                languageRow
+                                if !markers.isEmpty { markerChips }
+                                if !transcript.isEmpty { transcriptPanel }
+                                if !transcript.isEmpty { findPanel }
+                            }
+                            .glassGroup(id: "pgTranscript", namespace: glassNS)
                         case 1: // AI
-                            moodRow
-                            if summary != nil { summaryPanel }
-                            if !transcript.isEmpty { aiQAPanel }
-                            aiExtraRow
-                            if let sentiment { sentimentRow(sentiment) }
-                            if let longForm { longFormPanel(longForm) }
+                            VStack(spacing: 10) {
+                                moodRow
+                                if summary != nil { summaryPanel }
+                                if !transcript.isEmpty { aiQAPanel }
+                                aiExtraRow
+                                if let sentiment { sentimentRow(sentiment) }
+                                if let longForm { longFormPanel(longForm) }
+                            }
+                            .glassGroup(id: "pgAI", namespace: glassNS)
                         case 2: // 详情
-                            notesPanel
-                            statsCard
-                            if let quality { qualityRow(quality) }
+                            VStack(spacing: 10) {
+                                notesPanel
+                                statsCard
+                                if let quality { qualityRow(quality) }
+                            }
+                            .glassGroup(id: "pgDetail", namespace: glassNS)
                         default: // 工具
-                            extraToolsRow
-                            abRow
-                            documentRow
+                            VStack(spacing: 10) {
+                                extraToolsRow
+                                abRow
+                                documentRow
+                            }
+                            .glassGroup(id: "pgTools", namespace: glassNS)
                         }
                     }
                     .padding(.bottom, 24)
@@ -203,12 +215,11 @@ struct PlayerView: View {
                     .padding(.vertical, 7)
                     .background {
                         if playerSection == idx {
-                            if #available(macOS 26.0, iOS 26.0, *) {
+                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
                                     .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
-                                    .glassEffectID("playerSection", in: glassNS)
-                                    .glassEffectUnion(id: "playerBar", namespace: glassNS)
-                                    .glassEffectTransition(.materialize)
+                                    .glassTag("playerSection", in: glassNS)
+                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
                                 Capsule().fill(theme.accent.opacity(0.45))
                             }
@@ -223,14 +234,13 @@ struct PlayerView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *) {
-                Capsule()
-                    .glassEffect(.regular, in: .capsule)
-                    .glassEffectUnion(id: "playerBar", namespace: glassNS)
+            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
+                Capsule().glassEffect(.regular, in: .capsule)
             } else {
                 Capsule().fill(.ultraThinMaterial)
             }
         }
+        .glassGroup(id: "playerBar", namespace: glassNS)
         .padding(.horizontal, 24)
     }
 
@@ -537,6 +547,7 @@ struct PlayerView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 18, unionID: "markerChips", namespace: glassNS)
         .padding(.horizontal, 24)
     }
 
@@ -641,7 +652,7 @@ struct PlayerView: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .glass(radius: 16, highlight: 0.6, shadowOpacity: 0.2)
+                .glass(radius: 16, highlight: 0.6, shadowOpacity: 0.2, unionID: "transcriptPanel", namespace: glassNS)
             }
         }
         .padding(.horizontal, 20)
@@ -687,6 +698,7 @@ struct PlayerView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 18, unionID: "moodRow", namespace: glassNS)
         .padding(.horizontal, 24)
     }
 
@@ -717,10 +729,10 @@ struct PlayerView: View {
                     }
                 }
                 .padding(14)
-                .glass(radius: 18)
                 .padding(.horizontal, 20)
             }
         }
+        .glass(radius: 18, unionID: "statsCard", namespace: glassNS)
     }
 
     private func statCell(value: String, unit: String) -> some View {
@@ -799,6 +811,7 @@ struct PlayerView: View {
             .fixedSize()
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "languageRow", namespace: glassNS)
     }
 
     private var transcribeLanguages: [LiveTranscriber.Language] {
@@ -892,7 +905,7 @@ struct PlayerView: View {
             }
         }
         .padding(14)
-        .glass(radius: 18)
+        .glass(radius: 18, unionID: "aiQAPanel", namespace: glassNS)
         .padding(.horizontal, 20)
         .animation(.easeOut(duration: 0.2), value: aiAnswer)
     }
@@ -929,6 +942,7 @@ struct PlayerView: View {
             .menuIndicator(.hidden)
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "documentRow", namespace: glassNS)
     }
 
     private var abRow: some View {
@@ -966,6 +980,7 @@ struct PlayerView: View {
             Spacer()
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "abRow", namespace: glassNS)
     }
 
     private func longFormPanel(_ text: String) -> some View {
@@ -989,7 +1004,7 @@ struct PlayerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
-        .glass(radius: 18)
+        .glass(radius: 18, unionID: "longFormPanel", namespace: glassNS)
         .padding(.horizontal, 20)
     }
 
@@ -1084,6 +1099,7 @@ struct PlayerView: View {
             .menuIndicator(.hidden)
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "extraToolsRow", namespace: glassNS)
     }
 
     private func toolButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -1132,6 +1148,7 @@ struct PlayerView: View {
             }
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "findPanel", namespace: glassNS)
     }
 
     private func linkCalendar() {
@@ -1282,6 +1299,7 @@ struct PlayerView: View {
             .menuIndicator(.hidden)
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "aiExtraRow", namespace: glassNS)
     }
 
     private func sentimentRow(_ s: AIExtras.Sentiment) -> some View {
@@ -1300,6 +1318,7 @@ struct PlayerView: View {
             Spacer()
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "sentimentRow", namespace: glassNS)
     }
 
     private func proofread() {
@@ -1343,6 +1362,7 @@ struct PlayerView: View {
                 .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "notesPanel", namespace: glassNS)
     }
 
     private func smartProcess() {
@@ -1555,7 +1575,7 @@ struct PlayerView: View {
             }
         }
         .padding(14)
-        .glass(radius: 18)
+        .glass(radius: 18, unionID: "summaryPanel", namespace: glassNS)
         .padding(.horizontal, 20)
     }
 
@@ -1686,6 +1706,7 @@ struct PlayerView: View {
             Spacer()
         }
         .padding(.horizontal, 20)
+        .glass(radius: 18, unionID: "qualityRow", namespace: glassNS)
     }
 
     /// 生成分享卡片图片：复制到剪贴板并存入「下载」文件夹

@@ -11,13 +11,29 @@ struct RecordingAppApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(recorder)
-                .environmentObject(store)
-                .environmentObject(systemAudio)
-                .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-                .tint(.pink)
-                .onAppear { AppReviewHelper.onLaunch() }
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--demo-player") {
+                PlayerView(recording: DemoData.recording())
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .environmentObject(systemAudio)
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(.pink)
+            } else if args.contains("--demo-settings") {
+                SettingsView()
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(.pink)
+            } else {
+                RootView()
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .environmentObject(systemAudio)
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(.pink)
+                    .onAppear { AppReviewHelper.onLaunch() }
+            }
         }
         .onChange(of: store.recordings.count) { _, count in
             if count > 0 { AppReviewHelper.maybeRequest(recordingCount: count) }

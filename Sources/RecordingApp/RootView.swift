@@ -168,13 +168,12 @@ struct RootView: View {
                     .padding(.vertical, iOS ? 8 : 9)
                     .background {
                         if tab == item {
-                            if #available(macOS 26.0, iOS 26.0, *) {
+                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
                                 Capsule()
                                     .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.85)), in: .capsule)
-                                    .glassEffectID("tabIndicator", in: glassNS)
-                                    .glassEffectUnion(id: "tabBar", namespace: glassNS)
+                                    .glassTag("tabIndicator", in: glassNS)
                                     .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
-                                    .glassEffectTransition(.materialize)
+                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
                             } else {
                                 Capsule()
                                     .fill(theme.accent)
@@ -191,14 +190,13 @@ struct RootView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *) {
-                Capsule()
-                    .glassEffect(.regular, in: .capsule)
-                    .glassEffectUnion(id: "tabBar", namespace: glassNS)
+            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
+                Capsule().glassEffect(.regular, in: .capsule)
             } else {
                 Capsule().fill(.ultraThinMaterial)
             }
         }
+        .glassGroup(id: "tabBar", namespace: glassNS)
         .frame(maxWidth: .infinity, alignment: .center)
     }
 

@@ -17,6 +17,7 @@
 		0986145C6120CF4F21513242 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5A1277108887CFA8FB99B426 /* AppIcon.icns */; };
 		0C0C88EFEFE09AB2F8E76E6A /* WaveformEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD22CDAAAFCAA75250F212C /* WaveformEditor.swift */; };
 		0D0845CAA656BD44AD612CDC /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B571B387E6E1537E463DC59 /* WatchBridge.swift */; };
+		0E0C3DA69F1569714F10CDE7 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6811464FBB0579B5D3138D9F /* DemoData.swift */; };
 		11D3EED47DDCDD90B969781B /* AppReviewHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */; };
 		121C5291FEC1D1EBB48B7CAA /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11E8D94AB6BBB65E664A6A8 /* AppServices.swift */; };
 		13BDE644FFFC9B94E349022A /* DeviceSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */; };
@@ -101,6 +102,7 @@
 		9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3F57503ED931886E9F66B4 /* CloudSync.swift */; };
 		9C25C1EA1740ADA01F398C8F /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
 		9D73E9D8DD69DB63F43E682E /* RecordingWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DB6DB7E51BBB79FC393BD4 /* RecordingWatchApp.swift */; };
+		9DA21DD25CA588FA104CB015 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6811464FBB0579B5D3138D9F /* DemoData.swift */; };
 		9DEA753D07B7BEB3B2707E09 /* RecordingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */; };
 		9EA5AADAD74F304E0102D537 /* RecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4847BAC055A9143D901DCCFA /* RecordingStore.swift */; };
 		A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */; };
@@ -275,6 +277,7 @@
 		5DB1E1037D59ACE9F76E0604 /* VideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoExporter.swift; sourceTree = "<group>"; };
 		6194D1B48F020CD6DBD6EEE1 /* RecordingWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingWidget.entitlements; sourceTree = "<group>"; };
 		65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSelector.swift; sourceTree = "<group>"; };
+		6811464FBB0579B5D3138D9F /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		6950A62BB930C139448537F7 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyle.swift; sourceTree = "<group>"; };
 		6EBE7CAA1CF249DD1968917D /* LocalASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalASR.swift; sourceTree = "<group>"; };
 		6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStatePublisher.swift; sourceTree = "<group>"; };
@@ -448,6 +451,7 @@
 				29D8A32E24600360076CC461 /* CryptoBox.swift */,
 				E512CB613F238F28224C2D05 /* CustomASR.swift */,
 				4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */,
+				6811464FBB0579B5D3138D9F /* DemoData.swift */,
 				65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */,
 				964E5C10E67EA261BB515ED0 /* DigestNotifier.swift */,
 				4E26EDDCFC6F73EC6935FE04 /* DocumentExporter.swift */,
@@ -721,6 +725,7 @@
 				35BFDC96890C7EF4E778BF20 /* CryptoBox.swift in Sources */,
 				29CD6560685AE37F7E439E12 /* CustomASR.swift in Sources */,
 				E21FD08E14AA94DBEDBF488D /* CustomTemplates.swift in Sources */,
+				9DA21DD25CA588FA104CB015 /* DemoData.swift in Sources */,
 				13BDE644FFFC9B94E349022A /* DeviceSelector.swift in Sources */,
 				5FC4DD38A3F7FA571A2F5D9D /* DigestNotifier.swift in Sources */,
 				451EC2ECFACC18758488D20E /* DocumentExporter.swift in Sources */,
@@ -805,6 +810,7 @@
 				B984FB4C8B3E964165CC33AD /* CryptoBox.swift in Sources */,
 				BB0D754245272243038777DD /* CustomASR.swift in Sources */,
 				7B94EFC0083C460CF9BB723F /* CustomTemplates.swift in Sources */,
+				0E0C3DA69F1569714F10CDE7 /* DemoData.swift in Sources */,
 				D070E2059AF388D8F07C155D /* DeviceSelector.swift in Sources */,
 				1BC52399C2D61AC8FDD5A89B /* DigestNotifier.swift in Sources */,
 				764ADBE978BD7DBB009C5FAF /* DocumentExporter.swift in Sources */,

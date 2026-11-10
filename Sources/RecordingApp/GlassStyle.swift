@@ -6,6 +6,15 @@ import UIKit
 // MARK: - 液态玻璃卡片（原生 Liquid Glass / 水滴效果）
 // macOS 26 / iOS 26+ 使用系统原生 glassEffect（真·水滴折射 + 按压形变）；
 // 低版本回落手搓毛玻璃。
+// 注意：ImageRenderer（离屏预览）与原生 glassEffect/glassEffectUnion 不兼容，
+// 离屏渲染时统一退回手搓玻璃，保证开发预览工具稳定可用。
+
+enum GlassRuntime {
+    /// 是否处于离屏预览模式
+    static var isOffscreenPreview: Bool {
+        CommandLine.arguments.contains("--render-preview")
+    }
+}
 
 struct GlassPanel: ViewModifier {
     var radius: CGFloat = 18
@@ -13,10 +22,18 @@ struct GlassPanel: ViewModifier {
     var stroke: Double = 0.35
     var shadowOpacity: Double = 0.35
     var tint: Color = .white
+    /// Liquid Glass 融合组内的元素标识（配合容器上的 glassEffectUnion）
+    var unionID: String? = nil
+    var namespace: Namespace.ID? = nil
 
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: radius))
+        if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
+            let g = content.glassEffect(.regular, in: .rect(cornerRadius: radius))
+            if let unionID, let namespace {
+                g.glassEffectID(unionID, in: namespace)
+            } else {
+                g
+            }
         } else {
             content
                 .background(
@@ -37,9 +54,12 @@ extension View {
     func glass(radius: CGFloat = 18,
                highlight: Double = 0.9,
                stroke: Double = 0.35,
-               shadowOpacity: Double = 0.35) -> some View {
+               shadowOpacity: Double = 0.35,
+               unionID: String? = nil,
+               namespace: Namespace.ID? = nil) -> some View {
         modifier(GlassPanel(radius: radius, highlight: highlight,
-                            stroke: stroke, shadowOpacity: shadowOpacity))
+                            stroke: stroke, shadowOpacity: shadowOpacity,
+                            unionID: unionID, namespace: namespace))
     }
 }
 
@@ -164,7 +184,7 @@ struct GlassButtonStyle: ButtonStyle {
     var padding: CGFloat = 9
 
     func makeBody(configuration: Configuration) -> some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
             configuration.label
                 .padding(.horizontal, padding)
                 .padding(.vertical, padding * 0.8)
@@ -191,7 +211,7 @@ struct GlassButtonStyle: ButtonStyle {
 /// 液态玻璃胶囊（设备选择器等）
 struct GlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
             content
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -212,5 +232,43 @@ struct GlassCapsule: ViewModifier {
 extension View {
     func glassCapsule() -> some View {
         modifier(GlassCapsule())
+    }
+}
+
+// MARK: - Liquid Glass 融合组
+// 容器上调用：内部相邻的玻璃元素（带 glassEffectID）会融合成一整片玻璃。
+
+struct GlassGroupModifier: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID
+
+    /// 离屏渲染器（ImageRenderer）与 glassEffectUnion 不兼容，离屏预览时禁用融合
+    private var isOffscreenPreview: Bool {
+        CommandLine.arguments.contains("--render-preview")
+    }
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, iOS 26.0, *), !isOffscreenPreview {
+            content.glassEffectUnion(id: id, namespace: namespace)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func glassGroup(id: String, namespace: Namespace.ID) -> some View {
+        modifier(GlassGroupModifier(id: id, namespace: namespace))
+    }
+
+    /// 融合元素标记：离屏预览时完全不调用 glassEffectID
+    /// （ImageRenderer 下即使传 nil id 仍会建立 namespace 绑定，导致渲染挂起）。
+    @ViewBuilder
+    func glassTag(_ id: String, in namespace: Namespace.ID) -> some View {
+        if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
+            glassEffectID(id, in: namespace)
+        } else {
+            self
+        }
     }
 }
