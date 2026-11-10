@@ -371,13 +371,11 @@ struct PlayerView: View {
     private var playButton: some View {
         Button { togglePlay() } label: {
             ZStack {
-                Circle().fill(Color.pink.opacity(0.18)).frame(width: 74, height: 74)
+                Circle().fill(theme.accent.opacity(0.18)).frame(width: 74, height: 74)
                 Circle()
-                    .fill(LinearGradient(colors: [Color(red: 1.0, green: 0.32, blue: 0.58),
-                                                  Color(red: 0.55, green: 0.30, blue: 0.95)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(theme.gradient)
                     .frame(width: 60, height: 60)
-                    .shadow(color: .purple.opacity(0.5), radius: 14, y: 4)
+                    .shadow(color: theme.accent2.opacity(0.5), radius: 14, y: 4)
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.text())
@@ -540,7 +538,7 @@ struct PlayerView: View {
                             .foregroundStyle(.pink)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color.pink.opacity(0.12), in: Capsule())
+                            .background(theme.accent.opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -672,12 +670,12 @@ struct PlayerView: View {
                             .font(.system(size: 18))
                             .frame(width: 34, height: 34)
                             .background(
-                                mood == emoji ? Color.pink.opacity(0.25) : Theme.surface(0.06),
+                                mood == emoji ? theme.accent.opacity(0.25) : Theme.surface(0.06),
                                 in: Circle()
                             )
                             .overlay(
                                 Circle().strokeBorder(
-                                    mood == emoji ? Color.pink.opacity(0.6) : Color.clear,
+                                    mood == emoji ? theme.accent.opacity(0.6) : Color.clear,
                                     lineWidth: 1
                                 )
                             )
@@ -960,7 +958,7 @@ struct PlayerView: View {
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.pink)
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Color.pink.opacity(0.12), in: Capsule())
+                    .background(theme.accent.opacity(0.12), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { abLoop.toggle() } label: {
@@ -1751,10 +1749,10 @@ struct PlayerView: View {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold))
             Text(text).font(.system(size: 11, weight: .semibold))
         }
-        .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.65))
+        .foregroundStyle(highlighted ? theme.accent : Theme.surface(0.65))
         .padding(.horizontal, 11)
         .padding(.vertical, 6)
-        .background(Capsule().fill(highlighted ? Color.pink.opacity(0.16) : Theme.surface(0.07)))
+        .background(Capsule().fill(highlighted ? theme.accent.opacity(0.16) : Theme.surface(0.07)))
         .overlay(Capsule().strokeBorder(Theme.surface(0.08), lineWidth: 1))
     }
 
@@ -1764,7 +1762,7 @@ struct PlayerView: View {
                 Image(systemName: icon).font(.system(size: 13, weight: .medium))
                 Text(title).font(.system(size: 12, weight: .medium))
             }
-            .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.8))
+            .foregroundStyle(highlighted ? theme.accent : Theme.surface(0.8))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
@@ -1772,7 +1770,7 @@ struct PlayerView: View {
                 .fill(LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(highlighted ? Color.pink.opacity(0.5) : Theme.surface(0.2), lineWidth: 1))
+                .strokeBorder(highlighted ? theme.accent.opacity(0.5) : Theme.surface(0.2), lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
         }
         .buttonStyle(.plain)

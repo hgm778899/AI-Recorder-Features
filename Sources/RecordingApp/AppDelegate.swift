@@ -26,7 +26,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(store)
             .environmentObject(systemAudio)
             .preferredColorScheme(.dark)
-            .tint(.pink)
+            .tint(Theme.shared.accent)
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 620, height: 720),

@@ -4,6 +4,7 @@ import MapKit
 /// 地图回顾：在地图上显示带位置标签的录音。
 struct RecordingsMapView: View {
     @EnvironmentObject var store: RecordingStore
+    @ObservedObject private var theme = Theme.shared
 
     private var located: [RecordingStore.Recording] {
         store.recordings.filter { $0.locationLat != nil && $0.locationLon != nil }
@@ -15,7 +16,7 @@ struct RecordingsMapView: View {
                 Marker(rec.title, systemImage: "mic.fill",
                        coordinate: CLLocationCoordinate2D(latitude: rec.locationLat ?? 0,
                                                           longitude: rec.locationLon ?? 0))
-                .tint(.pink)
+                .tint(theme.accent)
             }
         }
         .overlay(alignment: .top) {

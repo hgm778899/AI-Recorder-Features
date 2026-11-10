@@ -17,17 +17,41 @@ func lerpRGB(_ r1: Double, _ g1: Double, _ b1: Double,
     )
 }
 
-// 波形渐变色：青 → 粉 → 紫
-let waveColorLow = Color(red: 0.13, green: 0.75, blue: 0.88)
-let waveColorMid = Color(red: 0.92, green: 0.30, blue: 0.52)
-let waveColorHigh = Color(red: 0.60, green: 0.30, blue: 0.85)
+// 波形渐变：跟随主题色（accent2 → accent → accent2），各主题下保持协调
+var waveColorLow: Color { Theme.shared.accent2.opacity(0.9) }
+var waveColorMid: Color { Theme.shared.accent }
+var waveColorHigh: Color { Theme.shared.accent2 }
+
+/// 跨平台线性混色
+func blendColor(_ c1: Color, _ c2: Color, _ amount: Double) -> Color {
+    let a = max(0, min(1, amount))
+    #if canImport(UIKit) && !os(tvOS)
+    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, al1: CGFloat = 0
+    var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, al2: CGFloat = 0
+    UIColor(c1).getRed(&r1, green: &g1, blue: &b1, alpha: &al1)
+    UIColor(c2).getRed(&r2, green: &g2, blue: &b2, alpha: &al2)
+    return Color(red: r1 + (r2 - r1) * a,
+                 green: g1 + (g2 - g1) * a,
+                 blue: b1 + (b2 - b1) * a,
+                 opacity: al1 + (al2 - al1) * a)
+    #else
+    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, al1: CGFloat = 0
+    var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, al2: CGFloat = 0
+    NSColor(c1).usingColorSpace(.sRGB)?.getRed(&r1, green: &g1, blue: &b1, alpha: &al1)
+    NSColor(c2).usingColorSpace(.sRGB)?.getRed(&r2, green: &g2, blue: &b2, alpha: &al2)
+    return Color(red: r1 + (r2 - r1) * a,
+                 green: g1 + (g2 - g1) * a,
+                 blue: b1 + (b2 - b1) * a,
+                 opacity: al1 + (al2 - al1) * a)
+    #endif
+}
 
 func waveColor(t: Double) -> Color {
     let t = max(0, min(1, t))
     if t < 0.5 {
-        return lerpRGB(0.13, 0.75, 0.88, 0.92, 0.30, 0.52, by: t / 0.5)
+        return blendColor(waveColorLow, waveColorMid, t / 0.5)
     }
-    return lerpRGB(0.92, 0.30, 0.52, 0.60, 0.30, 0.85, by: (t - 0.5) / 0.5)
+    return blendColor(waveColorMid, waveColorHigh, (t - 0.5) / 0.5)
 }
 
 /// 实时波形可视化：居中对称条形，带渐变辉光

@@ -335,8 +335,7 @@ struct WaveformEditorView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(
-                            LinearGradient(colors: [Color(red: 1.0, green: 0.34, blue: 0.6),
-                                                     Color(red: 0.55, green: 0.3, blue: 0.95)],
+                            LinearGradient(colors: [Theme.shared.accent, Theme.shared.accent2],
                                              startPoint: .leading, endPoint: .trailing),
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                         )

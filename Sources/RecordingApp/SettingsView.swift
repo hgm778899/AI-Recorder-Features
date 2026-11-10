@@ -168,19 +168,19 @@ struct SettingsView: View {
             settingsRow("录音时显示波形", icon: "waveform") {
                 Toggle("", isOn: $showWaveform)
                     .labelsHidden()
-                    .tint(.pink)
+                    .tint(theme.accent)
                     .accessibilityLabel("录音时显示波形")
             }
             settingsRow("录完自动转写", icon: "text.quote") {
                 Toggle("", isOn: $autoTranscribe)
                     .labelsHidden()
-                    .tint(.pink)
+                    .tint(theme.accent)
                     .accessibilityLabel("录完自动转写")
             }
             settingsRow("录完自动智能处理", icon: "sparkles") {
                 Toggle("", isOn: $autoSmart)
                     .labelsHidden()
-                    .tint(.pink)
+                    .tint(theme.accent)
                     .accessibilityLabel("录完自动智能处理")
             }
             Text("智能处理 = 转写 + 纪要 + 自动命名 + 标签 + 情绪，一键完成。")
@@ -221,7 +221,7 @@ struct SettingsView: View {
             settingsRow("启用隐私锁", icon: "faceid") {
                 Toggle("", isOn: $privacy.enabled)
                     .labelsHidden()
-                    .tint(.pink)
+                    .tint(theme.accent)
                     .accessibilityLabel("启用隐私锁")
             }
             Text("开启后每次打开 App 需 \(privacy.biometryName) 解锁。")
@@ -340,13 +340,13 @@ struct SettingsView: View {
                             Text(localASR.isDownloading ? "下载中 \(Int(localASR.downloadProgress * 100))%" : (localASR.isReady ? "重新下载" : "下载模型"))
                                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text())
                                 .padding(.horizontal, 12).padding(.vertical, 6)
-                                .background(Color.pink.opacity(0.7), in: Capsule())
+                                .background(theme.accent.opacity(0.7), in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(localASR.isDownloading)
                     }
                     if localASR.isDownloading {
-                        ProgressView(value: localASR.downloadProgress).tint(.pink)
+                        ProgressView(value: localASR.downloadProgress).tint(theme.accent)
                     }
                     Text("SenseVoice-Small 端侧离线（约230MB，ANE加速）。普通话/粤语很好；黄山话等徽语精度有限。音频不出设备。")
                         .font(.system(size: 11)).foregroundStyle(Theme.text(0.35))
@@ -479,7 +479,7 @@ struct SettingsView: View {
                 } label: {
                     Text("添加模板").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text())
                         .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Color.pink.opacity(0.7), in: Capsule())
+                        .background(theme.accent.opacity(0.7), in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -531,7 +531,7 @@ struct SettingsView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Theme.text())
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Color.pink.opacity(0.7), in: Capsule())
+                            .background(theme.accent.opacity(0.7), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(webdav.isSyncing)
@@ -562,7 +562,7 @@ struct SettingsView: View {
                     Toggle("每周报告推送", isOn: $digestEnabled)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text(0.8))
-                        .tint(.pink)
+                        .tint(theme.accent)
                         .onChange(of: digestEnabled) { _, v in
                             if v { Task { await DigestNotifier.scheduleWeekly(store: store) } }
                         }
@@ -583,7 +583,7 @@ struct SettingsView: View {
         settingsSection("同步加密", icon: "lock.icloud") {
             VStack(spacing: 8) {
                 Toggle("上传前端到端加密", isOn: Binding(get: { CryptoBox.enabled }, set: { CryptoBox.enabled = $0 }))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text(0.8)).tint(.pink)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text(0.8)).tint(theme.accent)
                 SecureField("加密口令", text: Binding(get: { CryptoBox.passphrase }, set: { CryptoBox.passphrase = $0 }))
                     .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
                     .padding(8).background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))

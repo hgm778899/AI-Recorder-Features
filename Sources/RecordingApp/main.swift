@@ -60,7 +60,7 @@ func renderPreviewIfRequested() -> Bool {
 
     let content = base
         .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-        .tint(.pink)
+        .tint(Theme.shared.accent)
         .frame(width: 620, height: 786)
 
     let renderer = ImageRenderer(content: content)
@@ -122,7 +122,7 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
 
         let content = base
             .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-            .tint(.pink)
+            .tint(Theme.shared.accent)
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 620, height: 786),

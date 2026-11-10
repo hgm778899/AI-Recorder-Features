@@ -325,6 +325,7 @@ struct RecorderView: View {
 struct LiveCaptionToggle: View {
     @Binding var showLiveCaptions: Bool
     let liveTranscriber: LiveTranscriber
+    @ObservedObject private var theme = Theme.shared
 
     var body: some View {
         VStack(spacing: 8) {
@@ -353,7 +354,7 @@ struct LiveCaptionToggle: View {
                 )
                 .overlay(
                     Capsule().strokeBorder(
-                        showLiveCaptions ? Color.pink.opacity(0.6) : Theme.surface(0.2),
+                        showLiveCaptions ? theme.accent.opacity(0.6) : Theme.surface(0.2),
                         lineWidth: 1
                     )
                 )
@@ -380,7 +381,7 @@ struct LiveCaptionToggle: View {
                                     .overlay(
                                         Capsule().strokeBorder(
                                             liveTranscriber.selectedLanguage == lang
-                                            ? Color.pink.opacity(0.6)
+                                            ? theme.accent.opacity(0.6)
                                             : Color.clear,
                                             lineWidth: 1
                                         )

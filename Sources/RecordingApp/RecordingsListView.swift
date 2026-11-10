@@ -16,6 +16,7 @@ private enum SortOrder: String, CaseIterable, Identifiable {
 /// 录音列表
 struct RecordingsListView: View {
     @EnvironmentObject var store: RecordingStore
+    @ObservedObject private var theme = Theme.shared
     @StateObject private var transcriber = SpeechTranscriber()
 
     @State private var selected: RecordingStore.Recording?
@@ -224,7 +225,7 @@ struct RecordingsListView: View {
             } label: {
                 Image(systemName: semanticMode ? "sparkles" : "text.magnifyingglass")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(semanticMode ? Color.pink : Theme.surface(0.35))
+                    .foregroundStyle(semanticMode ? theme.accent : Theme.surface(0.35))
             }
             .buttonStyle(.plain)
             .help(semanticMode ? "语义检索（自然语言，匹配含义）" : "切换到语义检索")
@@ -248,7 +249,7 @@ struct RecordingsListView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(highlighted ? Color.pink : Theme.surface(0.75))
+                .foregroundStyle(highlighted ? theme.accent : Theme.surface(0.75))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.ultraThinMaterial))
                 .overlay(
@@ -261,7 +262,7 @@ struct RecordingsListView: View {
                 )
                 .overlay(
                     Circle().strokeBorder(
-                        highlighted ? Color.pink.opacity(0.6) : Theme.surface(0.22),
+                        highlighted ? theme.accent.opacity(0.6) : Theme.surface(0.22),
                         lineWidth: 1
                     )
                 )
@@ -442,7 +443,7 @@ struct RecordingsListView: View {
                 .foregroundStyle(selected ? .white : Theme.surface(0.6))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(selected ? Color.pink.opacity(0.85) : Theme.surface(0.08)))
+                .background(Capsule().fill(selected ? theme.accent.opacity(0.85) : Theme.surface(0.08)))
         }
         .buttonStyle(.plain)
     }
@@ -770,8 +771,8 @@ struct RecordingsListView: View {
 
     private var dropOverlay: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(Color.pink.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-            .background(Color.pink.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            .strokeBorder(theme.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
             .overlay(
                 VStack(spacing: 8) {
                     Image(systemName: "arrow.down.doc.fill")
@@ -1049,7 +1050,7 @@ private struct RecordingRow: View {
             if selectMode {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
-                    .foregroundStyle(isSelected ? Color.pink : Theme.surface(0.3))
+                    .foregroundStyle(isSelected ? theme.accent : Theme.surface(0.3))
             }
 
             // 渐变缩略图块
@@ -1133,7 +1134,7 @@ private struct RecordingRow: View {
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
-                    isSelected ? Color.pink.opacity(0.7)
+                    isSelected ? theme.accent.opacity(0.7)
                                : (hovering ? Theme.surface(0.35) : Color.clear),
                     lineWidth: 1.5
                 )
@@ -1239,6 +1240,7 @@ private struct MiniWaveform: View {
 // MARK: - 标签编辑弹窗
 
 struct TagEditorView: View {
+    @ObservedObject private var theme = Theme.shared
     let recording: RecordingStore.Recording
     @EnvironmentObject var store: RecordingStore
     @Environment(\.dismiss) private var dismiss
@@ -1279,7 +1281,7 @@ struct TagEditorView: View {
                         .foregroundStyle(Theme.text())
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .background(Color.pink.opacity(0.8), in: Capsule())
+                        .background(theme.accent.opacity(0.8), in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -1299,7 +1301,7 @@ struct TagEditorView: View {
                         }
                         .foregroundStyle(Theme.text())
                         .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(Capsule().fill(Color.pink.opacity(0.3)))
+                        .background(Capsule().fill(theme.accent.opacity(0.3)))
                     }
                 }
             }
