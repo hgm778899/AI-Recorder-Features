@@ -46,7 +46,7 @@ struct RecordingsListView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.07, green: 0.08, blue: 0.12).ignoresSafeArea()
+            AuroraBackground()
 
             VStack(spacing: 0) {
                 header
@@ -1331,7 +1331,7 @@ struct TagEditorView: View {
         }
         .padding(20)
         .frame(width: 380, height: 340)
-        .background(Color(red: 0.07, green: 0.08, blue: 0.12))
+        .background(AuroraBackground())
     }
 
     private func addCurrent() {

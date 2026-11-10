@@ -68,7 +68,7 @@ struct SettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.07, green: 0.08, blue: 0.12))
+        .background(AuroraBackground())
     }
 
     // MARK: - 分类切换

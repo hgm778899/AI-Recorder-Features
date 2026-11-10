@@ -58,7 +58,6 @@ struct RootView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.07, green: 0.08, blue: 0.12))
         .overlay {
             if privacy.isLocked { lockScreen }
         }
@@ -70,7 +69,7 @@ struct RootView: View {
 
     private var lockScreen: some View {
         ZStack {
-            Color(red: 0.07, green: 0.08, blue: 0.12).ignoresSafeArea()
+            AuroraBackground()
             VStack(spacing: 18) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 52))
@@ -181,10 +180,10 @@ struct RootView: View {
         }
         .padding(5)
         .background(
-            Capsule().fill(Color(red: 0.13, green: 0.14, blue: 0.20))
+            Capsule().fill(.ultraThinMaterial)
         )
         .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+            Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .frame(maxWidth: .infinity, alignment: .center)

@@ -67,7 +67,7 @@ struct PlayerView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.07, green: 0.08, blue: 0.12).ignoresSafeArea()
+            AuroraBackground()
 
             VStack(spacing: 0) {
                 topBar
