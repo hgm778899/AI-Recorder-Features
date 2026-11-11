@@ -9,12 +9,15 @@ struct RecorderView: View {
     @EnvironmentObject var systemAudio: SystemAudioRecorder
     @StateObject private var liveTranscriber = LiveTranscriber()
     @StateObject private var voiceCommander = VoiceCommander()
+    @StateObject private var keywordWatcher = KeywordMarkerWatcher()
     @State private var showLiveCaptions = false
     @State private var showTeleprompter = false
     @State private var showLiveSummary = false
     @State private var showTimerPanel = false
     @State private var countdownRemaining = 0
     @State private var cancellables = Set<AnyCancellable>()
+    /// 最近命中的关键词（用于录音时提示）
+    @State private var lastKeywordHit: String? = nil
 
     var body: some View {
         ZStack {
@@ -83,6 +86,24 @@ struct RecorderView: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 4)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                // 关键词命中提示（录音时自动打点）
+                if recorder.isRecording, let hit = lastKeywordHit {
+                    KeywordHitBanner(keyword: hit)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .id(hit + String(Int(recorder.durationSeconds)))
+                        .onAppear {
+                            // 2.5 秒后自动淡出
+                            Task {
+                                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                                if lastKeywordHit == hit {
+                                    withAnimation(.easeOut(duration: 0.3)) { lastKeywordHit = nil }
+                                }
+                            }
+                        }
                 }
 
                 RecordButton(showLiveCaptions: $showLiveCaptions, liveTranscriber: liveTranscriber)
@@ -225,6 +246,35 @@ struct RecorderView: View {
                     recorder.segmentBySilence = false
                     recorder.willStopAt = nil
                 }
+            }
+        }
+        .onChange(of: recorder.isRecording) { _, isRecording in
+            if isRecording {
+                keywordWatcher.reload()
+                keywordWatcher.reset()
+            } else {
+                keywordWatcher.reset()
+            }
+        }
+        // 关键词自动打点：实时转写出现关键词时，在当前时刻打标记
+        .onChange(of: liveTranscriber.finalText) { _, newText in
+            guard recorder.isRecording else { return }
+            keywordWatcher.check(finalText: newText,
+                                 partialText: liveTranscriber.partialText,
+                                 now: recorder.durationSeconds) { keyword in
+                recorder.addMarkerNow()
+                Haptics.impact()
+                lastKeywordHit = keyword
+            }
+        }
+        .onChange(of: liveTranscriber.partialText) { _, newText in
+            guard recorder.isRecording else { return }
+            keywordWatcher.check(finalText: liveTranscriber.finalText,
+                                 partialText: newText,
+                                 now: recorder.durationSeconds) { keyword in
+                recorder.addMarkerNow()
+                Haptics.impact()
+                lastKeywordHit = keyword
             }
         }
     }

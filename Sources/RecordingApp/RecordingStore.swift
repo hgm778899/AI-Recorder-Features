@@ -7,7 +7,7 @@ import AVFoundation
 struct TranscriptSegment: Codable, Equatable, Identifiable {
     var id: String { "\(time)" }
     let time: Double
-    let text: String
+    var text: String
     var speaker: String? = nil
 }
 

@@ -29,8 +29,9 @@ struct RecordingAppApp: App {
                 TeleprompterDemo()
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
                     .tint(Theme.shared.accent)
-            } else if args.contains("--demo-list") {
-                DemoListView()
+            } else if args.contains("--demo-transcript") {
+                TranscriptPanelDemo()
+            } else if args.contains("--demo-list") {                DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)

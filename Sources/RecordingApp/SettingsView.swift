@@ -20,6 +20,9 @@ struct SettingsView: View {
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
     @State private var category = 0
+    @State private var keywordInput = ""
+    @State private var markerKeywords: [String] = KeywordMarkerPrefs.keywords
+    @State private var markerCooldown: Double = KeywordMarkerPrefs.cooldown
 
     @AppStorage("settings.themeAccent") private var themeAccent = "pink"
     @AppStorage("settings.autoTranscribe") private var autoTranscribe = false
@@ -190,6 +193,11 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
+        }
+
+        // 关键词自动打点
+        settingsSection("关键词自动打点", icon: "bookmark.fill") {
+            keywordMarkerEditor
         }
 
         // 存储
@@ -628,8 +636,139 @@ struct SettingsView: View {
         .glass(radius: 16)
     }
 
-    private func appearanceButton(_ title: String, icon: String, light: Bool) -> some View {
-        Button {
+    // MARK: - 关键词自动打点
+
+    private var keywordMarkerEditor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("录音时说出这些词，会自动在当前时刻打标记，方便事后回听定位。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.38))
+                .padding(.horizontal, 14)
+
+            // 已有关键词
+            if !markerKeywords.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                    ForEach(markerKeywords, id: \.self) { kw in
+                        HStack(spacing: 4) {
+                            Text(kw)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(theme.accent)
+                            Button {
+                                withAnimation(.easeOut(duration: 0.15)) {
+                                    markerKeywords.removeAll { $0 == kw }
+                                    KeywordMarkerPrefs.keywords = markerKeywords
+                                }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Theme.surface(0.35))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(theme.accent.opacity(0.12), in: Capsule())
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+
+            // 添加
+            HStack(spacing: 8) {
+                TextField("添加关键词，如「重点」", text: $keywordInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Theme.surface(0.05), in: Capsule())
+                    .onSubmit { addKeyword() }
+                Button { addKeyword() } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(keywordInput.trimmingCharacters(in: .whitespaces).isEmpty
+                                         ? Theme.surface(0.3) : theme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(keywordInput.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 14)
+
+            // 冷却时间
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("重复冷却")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.text(0.65))
+                    Spacer()
+                    Text("\(Int(markerCooldown)) 秒")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.45))
+                }
+                Slider(value: $markerCooldown, in: 2...60, step: 1) { editing in
+                    if !editing { KeywordMarkerPrefs.cooldown = markerCooldown }
+                }
+                .tint(theme.accent)
+                Text("同一关键词在该时间内不会重复打点")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.32))
+            }
+            .padding(.horizontal, 14)
+
+            // 快捷预设
+            HStack(spacing: 6) {
+                Text("推荐")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text(0.35))
+                ForEach(["重点", "决定", "风险", "待办"], id: \.self) { kw in
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            if !markerKeywords.contains(kw) { markerKeywords.append(kw) }
+                            KeywordMarkerPrefs.keywords = markerKeywords
+                        }
+                    } label: {
+                        Text(kw)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(markerKeywords.contains(kw) ? theme.accent : Theme.text(0.55))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                markerKeywords.contains(kw) ? theme.accent.opacity(0.14) : Theme.surface(0.06),
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        markerKeywords = []
+                        KeywordMarkerPrefs.keywords = []
+                    }
+                } label: {
+                    Text("清空")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.surface(0.4))
+                }
+                .buttonStyle(.plain)
+                .disabled(markerKeywords.isEmpty)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func addKeyword() {
+        let kw = keywordInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !kw.isEmpty else { return }
+        withAnimation(.easeOut(duration: 0.15)) {
+            if !markerKeywords.contains(kw) { markerKeywords.append(kw) }
+            KeywordMarkerPrefs.keywords = markerKeywords
+        }
+        keywordInput = ""
+    }
+
+    private func appearanceButton(_ title: String, icon: String, light: Bool) -> some View {        Button {
             withAnimation(.easeInOut(duration: 0.25)) { theme.isLight = light }
         } label: {
             HStack(spacing: 6) {

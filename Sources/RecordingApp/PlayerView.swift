@@ -45,6 +45,10 @@ struct PlayerView: View {
     @State private var editingTranscript = false
     @State private var renameTarget: String? = nil
     @State private var renameText = ""
+    /// 正在内联编辑的分段 id（nil = 未编辑）
+    @State private var editingSegmentID: String? = nil
+    /// 聚焦中的分段 id
+    @FocusState private var focusedSegmentID: String?
     @State private var notes = ""
     @State private var playerSection = 0   // 0转写 1AI 2详情 3工具
     @State private var videoStyle: VideoExporter.Style = VideoExporter.Style.current
@@ -627,52 +631,7 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(segments) { seg in
-                        HStack(alignment: .top, spacing: 8) {
-                            Text(formatDuration(seg.time))
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(.pink.opacity(0.9))
-                                .frame(width: 38, alignment: .leading)
-                                .padding(.top, 1)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(seg.text)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.text(0.85))
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Button {
-                                    cycleSpeaker(seg)
-                                } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "person.crop.circle")
-                                            .font(.system(size: 8))
-                                        Text(seg.speaker ?? "标个说话人")
-                                            .font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundStyle(seg.speaker.map { speakerColor($0) } ?? Theme.surface(0.4))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        (seg.speaker.map { speakerColor($0).opacity(0.16) } ?? Theme.surface(0.06)),
-                                        in: Capsule()
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .onLongPressGesture {
-                                    if let name = seg.speaker {
-                                        renameTarget = name
-                                        renameText = name
-                                    }
-                                }
-                                .help(String(localized: "点按切换说话人，长按重命名"))
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0)
-                        }
-
+                        segmentRow(seg)
                         if seg.id != segments.last?.id {
                             Divider().overlay(Theme.surface(0.05))
                         }
@@ -683,6 +642,145 @@ struct PlayerView: View {
             }
         }
         .padding(.horizontal, 20)
+    }
+
+    /// 单条转写分段行：内联编辑 + 重听定位 + 播放高亮
+    private func segmentRow(_ seg: TranscriptSegment) -> some View {
+        let isActive = activeSegmentID == seg.id
+        let isEditing = editingSegmentID == seg.id
+
+        return HStack(alignment: .top, spacing: 8) {
+            // 时间戳：点击 = 重听定位（跳到该段播放）
+            Button {
+                seekToSegment(seg)
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 7, weight: .bold))
+                    Text(formatDuration(seg.time))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .foregroundStyle(isActive ? theme.accent : Theme.shadeBase.opacity(0.9))
+                .frame(width: 56, alignment: .leading)
+                .padding(.top, 1)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "从这里重听"))
+
+            VStack(alignment: .leading, spacing: 5) {
+                if isEditing {
+                    // 内联编辑：单段直接改，改完自动同步全文
+                    TextField("", text: Binding(
+                        get: { seg.text },
+                        set: { newValue in
+                            guard let i = segments.firstIndex(where: { $0.id == seg.id }) else { return }
+                            segments[i].text = newValue
+                            syncTranscriptFromSegments()
+                        }
+                    ), axis: .vertical)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text(0.9))
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...8)
+                    .padding(6)
+                    .background(theme.accent.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(theme.accent.opacity(0.35), lineWidth: 1)
+                    )
+                    .focused($focusedSegmentID, equals: seg.id)
+                    .onSubmit { endSegmentEdit() }
+                } else {
+                    Text(seg.text)
+                        .font(.system(size: 12))
+                        .foregroundStyle(isActive ? Theme.text() : Theme.text(0.85))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                HStack(spacing: 6) {
+                    Button {
+                        cycleSpeaker(seg)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "person.crop.circle")
+                                .font(.system(size: 8))
+                            Text(seg.speaker ?? "标个说话人")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(seg.speaker.map { speakerColor($0) } ?? Theme.surface(0.4))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(
+                            (seg.speaker.map { speakerColor($0).opacity(0.16) } ?? Theme.surface(0.06)),
+                            in: Capsule()
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .onLongPressGesture {
+                        if let name = seg.speaker {
+                            renameTarget = name
+                            renameText = name
+                        }
+                    }
+                    .help(String(localized: "点按切换说话人，长按重命名"))
+
+                    // 内联编辑入口
+                    Button {
+                        editingSegmentID = isEditing ? nil : seg.id
+                        focusedSegmentID = isEditing ? nil : seg.id
+                    } label: {
+                        Image(systemName: isEditing ? "checkmark" : "pencil")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(isEditing ? theme.accent : Theme.surface(0.35))
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "编辑这一段"))
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+        .background(isActive ? theme.accent.opacity(0.08) : .clear)
+        .onTapGesture {
+            // 非编辑态点击段落 = 重听定位
+            guard !isEditing else { return }
+            seekToSegment(seg)
+        }
+    }
+
+    /// 重听定位：跳到该段起点并播放
+    private func seekToSegment(_ seg: TranscriptSegment) {
+        seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0)
+        if !engine.isPlaying { togglePlay() }
+    }
+
+    /// 内联编辑结束后保存
+    private func endSegmentEdit() {
+        editingSegmentID = nil
+        focusedSegmentID = nil
+        syncTranscriptFromSegments()
+        store.setTranscript(transcript, segments: segments, for: recording)
+    }
+
+    /// 分段改动后同步全文（按行拼接，与分段一致）
+    private func syncTranscriptFromSegments() {
+        transcript = segments.map(\.text).joined(separator: "\n")
+    }
+
+    /// 当前播放位置对应的分段（用于高亮）
+    private var activeSegmentID: String? {
+        guard !segments.isEmpty else { return nil }
+        var found: TranscriptSegment?
+        for seg in segments where seg.time <= currentTime + 0.05 {
+            found = seg
+        }
+        return found?.id
     }
 
     private var moodRow: some View {
@@ -1112,6 +1210,8 @@ struct PlayerView: View {
                 Button("Word 文档") { exportWordDoc() }
                 Button("发送到 Notion") { sendNotion() }
                 Button("发送到飞书") { sendFeishu() }
+                Button("导出 Notion 格式") { exportNotionFile() }
+                Button("导出飞书格式") { exportFeishuFile() }
                 Button("导出到 Obsidian") { exportObsidian() }
             } label: {
                 Image(systemName: "square.and.arrow.up.on.square")
@@ -1254,17 +1354,54 @@ struct PlayerView: View {
     private func sendNotion() {
         let md = currentMarkdown()
         Task {
-            do { try await Integrations.shared.sendNotion(title: recording.title, markdown: md); showToast(String(localized: "已发送到 Notion")) }
-            catch { errorText = error.localizedDescription }
+            do {
+                try await Integrations.shared.sendNotion(title: recording.title,
+                                                          markdown: md,
+                                                          summary: summary,
+                                                          segments: segments,
+                                                          duration: totalDuration,
+                                                          createdAt: recording.createdAt)
+                showToast(String(localized: "已发送到 Notion"))
+            } catch { errorText = error.localizedDescription }
         }
     }
 
     private func sendFeishu() {
         let text = summaryText.isEmpty ? transcript : summaryText
         Task {
-            do { try await Integrations.shared.sendFeishu(title: recording.title, text: text); showToast(String(localized: "已发送到飞书")) }
-            catch { errorText = error.localizedDescription }
+            do {
+                try await Integrations.shared.sendFeishu(title: recording.title,
+                                                          text: text,
+                                                          summary: summary,
+                                                          segments: segments,
+                                                          duration: totalDuration)
+                showToast(String(localized: "已发送到飞书"))
+            } catch { errorText = error.localizedDescription }
         }
+    }
+
+    /// 导出 Notion 格式文件（复制到 Notion / 粘贴到任意 Markdown 编辑器）
+    private func exportNotionFile() {
+        let md = DocumentExporter.notion(title: recording.title, createdAt: recording.createdAt,
+                                         duration: totalDuration, transcript: transcript,
+                                         summary: summary, segments: segments)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(recording.baseName + "-notion.md")
+        try? md.write(to: url, atomically: true, encoding: .utf8)
+        shareFile(url)
+        showToast(String(localized: "已导出 Notion 格式"))
+    }
+
+    /// 导出飞书格式文件
+    private func exportFeishuFile() {
+        let md = DocumentExporter.feishu(title: recording.title, createdAt: recording.createdAt,
+                                         duration: totalDuration, transcript: transcript,
+                                         summary: summary, segments: segments)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(recording.baseName + "-feishu.md")
+        try? md.write(to: url, atomically: true, encoding: .utf8)
+        shareFile(url)
+        showToast(String(localized: "已导出飞书格式"))
     }
 
     private func exportObsidian() {

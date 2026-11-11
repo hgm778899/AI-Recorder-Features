@@ -36,6 +36,107 @@ enum DocumentExporter {
         try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
+    // MARK: - Notion 格式
+    // Notion 支持 Markdown 粘贴；callout 用 "> [!NOTE]" 语法。
+    static func notion(title: String,
+                       createdAt: Date,
+                       duration: Double,
+                       transcript: String,
+                       summary: MeetingSummary?,
+                       segments: [TranscriptSegment] = []) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        var out = "# \(title)\n\n"
+        out += "> [!INFO] 录制于 \(f.string(from: createdAt)) · 时长 \(formatDuration(duration))\n\n"
+        if let s = summary {
+            if !s.headline.isEmpty {
+                out += "## 📌 概要\n\n> [!TIP] \(s.headline)\n\n"
+            }
+            if !s.keyPoints.isEmpty {
+                out += "## 💡 要点\n\n" + s.keyPoints.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+            }
+            if !s.decisions.isEmpty {
+                out += "## ✅ 结论\n\n" + s.decisions.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+            }
+            if !s.actionItems.isEmpty {
+                out += "## ☐ 待办\n\n" + s.actionItems.map { item -> String in
+                    let ts = " <sub>\(formatDuration(item.time))</sub>"
+                    return "- [ ] \(item.text)\(ts)"
+                }.joined(separator: "\n") + "\n\n"
+            }
+            if !s.keywords.isEmpty {
+                out += "## 🏷 关键词\n\n" + s.keywords.map { "`\($0)`" }.joined(separator: " ") + "\n\n"
+            }
+        }
+        // 转写（带时间戳，便于回听定位）
+        out += "## 📝 转写全文\n\n"
+        if segments.isEmpty {
+            out += transcript + "\n"
+        } else {
+            for (i, seg) in segments.enumerated() {
+                let end = (i + 1 < segments.count) ? segments[i + 1].time : duration
+                let dur = max(0, end - seg.time)
+                let spk = seg.speaker.map { "**\($0)**：" } ?? ""
+                out += "\(formatDuration(seg.time)) - \(formatDuration(dur)) \(spk)\(seg.text)\n\n"
+            }
+        }
+        out += "---\n\n<sub>由「AI录音」生成 · \(f.string(from: createdAt))</sub>\n"
+        return out
+    }
+
+    // MARK: - 飞书格式
+    // 飞书云文档支持 Markdown 粘贴；标题用 #，引用用 >，勾选项用 - [ ]。
+    static func feishu(title: String,
+                       createdAt: Date,
+                       duration: Double,
+                       transcript: String,
+                       summary: MeetingSummary?,
+                       segments: [TranscriptSegment] = []) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        var out = "# \(title)\n\n"
+        out += "> 录制于 \(f.string(from: createdAt)) · 时长 \(formatDuration(duration))\n\n"
+
+        if let s = summary {
+            if !s.headline.isEmpty {
+                out += "## 概要\n\n**\(s.headline)**\n\n"
+            }
+            if !s.keyPoints.isEmpty {
+                out += "## 要点\n\n" + s.keyPoints.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+            }
+            if !s.decisions.isEmpty {
+                out += "## 结论\n\n" + s.decisions.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+            }
+            if !s.actionItems.isEmpty {
+                out += "## 待办\n\n" + s.actionItems.map { item in
+                    "- [ ] \(item.text) `\(formatDuration(item.time))`"
+                }.joined(separator: "\n") + "\n\n"
+            }
+        }
+
+        out += "## 转写全文\n\n"
+        if segments.isEmpty {
+            out += transcript + "\n"
+        } else {
+            // 飞书里按说话人分组更易读
+            var currentSpeaker: String?
+            for seg in segments {
+                let spk = seg.speaker ?? ""
+                if spk != currentSpeaker {
+                    if currentSpeaker != nil { out += "\n" }
+                    out += "**\(spk.isEmpty ? "转写" : spk)**\n"
+                    currentSpeaker = spk
+                }
+                out += "`\(formatDuration(seg.time))` \(seg.text)\n"
+            }
+            out += "\n"
+        }
+        out += "---\n\n*由「AI录音」生成*\n"
+        return out
+    }
+
     /// 导出 Word（macOS .docx / iOS .rtf，均可被 Word/WPS 打开）
     static func exportWord(title: String, lines: [String], to url: URL) throws {
         let text = title + "\n\n" + lines.joined(separator: "\n")

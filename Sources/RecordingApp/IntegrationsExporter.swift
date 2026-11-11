@@ -17,7 +17,13 @@ final class Integrations: ObservableObject {
     }
 
     // MARK: Notion
-    func sendNotion(title: String, markdown: String) async throws {
+    /// 结构化导出：把纪要/转写拆成 Notion Block（标题、列表、待办勾选框），
+    /// 而不是把整篇 Markdown 塞进一个段落（那样会丢掉所有层级）。
+    func sendNotion(title: String, markdown: String,
+                    summary: MeetingSummary? = nil,
+                    segments: [TranscriptSegment] = [],
+                    duration: Double = 0,
+                    createdAt: Date = Date()) async throws {
         guard !notionToken.isEmpty, !notionPage.isEmpty else {
             throw NSError(domain: "Integrations", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "请先填 Notion Token 和页面 ID")])
         }
@@ -27,13 +33,18 @@ final class Integrations: ObservableObject {
         req.setValue("Bearer \(notionToken)", forHTTPHeaderField: "Authorization")
         req.setValue("2022-06-28", forHTTPHeaderField: "Notion-Version")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        var children = Self.notionBlocks(summary: summary, segments: segments,
+                                         duration: duration, createdAt: createdAt)
+        // Notion 单次请求最多 100 个 block，超出则只发摘要部分
+        if children.isEmpty {
+            children = [Self.notionParagraph(String(markdown.prefix(1800)))]
+        }
+
         let body: [String: Any] = [
             "parent": ["page_id": notionPage],
             "properties": ["title": ["title": [["text": ["content": title]]]]],
-            "children": [[
-                "object": "block", "type": "paragraph",
-                "paragraph": ["rich_text": [["type": "text", "text": ["content": String(markdown.prefix(1900))]]]]
-            ]]
+            "children": children
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -44,21 +55,163 @@ final class Integrations: ObservableObject {
         }
     }
 
+    // MARK: - Notion Block 构造
+
+    private static func notionRichText(_ content: String, bold: Bool = false) -> [[String: Any]] {
+        var text: [String: Any] = ["content": content]
+        if bold { text["annotations"] = ["bold": true] }
+        return [["type": "text", "text": text]]
+    }
+
+    private static func notionParagraph(_ content: String, bold: Bool = false) -> [String: Any] {
+        ["object": "block", "type": "paragraph",
+         "paragraph": ["rich_text": notionRichText(content, bold: bold)]]
+    }
+
+    private static func notionHeading(_ content: String) -> [String: Any] {
+        ["object": "block", "type": "heading_2",
+         "heading_2": ["rich_text": notionRichText(content)]]
+    }
+
+    private static func notionBulleted(_ content: String) -> [String: Any] {
+        ["object": "block", "type": "bulleted_list_item",
+         "bulleted_list_item": ["rich_text": notionRichText(content)]]
+    }
+
+    private static func notionTodo(_ content: String, checked: Bool = false) -> [String: Any] {
+        ["object": "block", "type": "to_do",
+         "to_do": ["rich_text": notionRichText(content), "checked": checked]]
+    }
+
+    private static func notionCallout(_ content: String, emoji: String) -> [String: Any] {
+        ["object": "block", "type": "callout",
+         "callout": ["rich_text": notionRichText(content), "icon": ["type": "emoji", "emoji": emoji]]]
+    }
+
+    private static func notionBlocks(summary: MeetingSummary?,
+                                     segments: [TranscriptSegment],
+                                     duration: Double,
+                                     createdAt: Date) -> [[String: Any]] {
+        var blocks: [[String: Any]] = []
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        blocks.append(notionCallout("录制于 \(f.string(from: createdAt)) · 时长 \(formatDuration(duration))", emoji: "🎙️"))
+
+        if let s = summary {
+            if !s.headline.isEmpty {
+                blocks.append(notionCallout(s.headline, emoji: "📌"))
+            }
+            if !s.keyPoints.isEmpty {
+                blocks.append(notionHeading("💡 要点"))
+                blocks.append(contentsOf: s.keyPoints.map { notionBulleted($0) })
+            }
+            if !s.decisions.isEmpty {
+                blocks.append(notionHeading("✅ 结论"))
+                blocks.append(contentsOf: s.decisions.map { notionBulleted($0) })
+            }
+            if !s.actionItems.isEmpty {
+                blocks.append(notionHeading("☐ 待办"))
+                for item in s.actionItems {
+                    blocks.append(notionTodo(item.text))
+                }
+            }
+        }
+
+        if !segments.isEmpty {
+            blocks.append(notionHeading("📝 转写全文"))
+            for (i, seg) in segments.enumerated() {
+                let end = (i + 1 < segments.count) ? segments[i + 1].time : duration
+                let dur = max(0, end - seg.time)
+                let spk = seg.speaker.map { "\($0)：" } ?? ""
+                let line = "\(formatDuration(seg.time)) (\(formatDuration(dur))) \(spk)\(seg.text)"
+                blocks.append(notionParagraph(line))
+                if blocks.count >= 95 { break }  // 留出余量给 API 限制
+            }
+        }
+        return blocks
+    }
+
     // MARK: 飞书
-    func sendFeishu(title: String, text: String) async throws {
+    /// 发送飞书富文本卡片（interactive 消息），保留标题/要点/待办层级
+    func sendFeishu(title: String, text: String,
+                    summary: MeetingSummary? = nil,
+                    segments: [TranscriptSegment] = [],
+                    duration: Double = 0) async throws {
         guard let url = URL(string: feishuWebhook), !feishuWebhook.isEmpty else {
             throw NSError(domain: "Integrations", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "请先填飞书机器人 Webhook")])
         }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
-            "msg_type": "text", "content": ["text": title + "\n" + String(text.prefix(1500))]
-        ])
+
+        let card = Self.feishuCard(title: title, summary: summary, segments: segments,
+                                   duration: duration, fallback: text)
+        req.httpBody = try JSONSerialization.data(withJSONObject: card)
         let (_, resp) = try await URLSession.shared.data(for: req)
         guard (200...299).contains((resp as? HTTPURLResponse)?.statusCode ?? 0) else {
             throw NSError(domain: "Integrations", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "飞书发送失败")])
         }
+    }
+
+    private static func feishuCard(title: String, summary: MeetingSummary?,
+                                   segments: [TranscriptSegment], duration: Double,
+                                   fallback: String) -> [String: Any] {
+        var elements: [[String: Any]] = []
+
+        func md(_ s: String) -> [String: Any] { ["tag": "markdown", "content": s] }
+
+        elements.append(md("**\(title)**"))
+        elements.append(md("> 时长 \(formatDuration(duration))"))
+
+        if let s = summary {
+            if !s.headline.isEmpty { elements.append(md("**📌 \(s.headline)**")) }
+            if !s.keyPoints.isEmpty {
+                elements.append(md("**💡 要点**"))
+                elements.append(md(s.keyPoints.map { "· \($0)" }.joined(separator: "\n")))
+            }
+            if !s.decisions.isEmpty {
+                elements.append(md("**✅ 结论**"))
+                elements.append(md(s.decisions.map { "· \($0)" }.joined(separator: "\n")))
+            }
+            if !s.actionItems.isEmpty {
+                elements.append(md("**☐ 待办**"))
+                elements.append(md(s.actionItems.map { "☐ \($0.text)" }.joined(separator: "\n")))
+            }
+        }
+
+        if !segments.isEmpty {
+            elements.append(md("**📝 转写全文**"))
+            var currentSpeaker: String?
+            var lines: [String] = []
+            for seg in segments {
+                let spk = seg.speaker ?? ""
+                if spk != currentSpeaker {
+                    if currentSpeaker != nil {
+                        elements.append(md(lines.joined(separator: "\n")))
+                        lines = []
+                    }
+                    lines.append("**\(spk.isEmpty ? "转写" : spk)**")
+                    currentSpeaker = spk
+                }
+                lines.append("`\(formatDuration(seg.time))` \(seg.text)")
+            }
+            if !lines.isEmpty { elements.append(md(lines.joined(separator: "\n"))) }
+        } else if !fallback.isEmpty {
+            elements.append(md(String(fallback.prefix(1500))))
+        }
+
+        return [
+            "msg_type": "interactive",
+            "card": [
+                "config": ["wide_screen_mode": true],
+                "header": [
+                    "title": ["tag": "plain_text", "content": title],
+                    "template": "blue"
+                ],
+                "elements": elements
+            ]
+        ]
     }
 
     // MARK: Obsidian（写入仓库文件夹）
