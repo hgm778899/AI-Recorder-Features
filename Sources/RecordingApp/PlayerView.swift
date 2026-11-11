@@ -11,6 +11,16 @@ import UIKit
 struct PlayerView: View {
     let recording: RecordingStore.Recording
 
+    init(recording: RecordingStore.Recording) {
+        self.recording = recording
+        // 开发预览：--demo-ai / --demo-details / --demo-tools 直接进入对应分区
+        let args = ProcessInfo.processInfo.arguments
+        let section = args.contains("--demo-ai") ? 1
+            : args.contains("--demo-details") ? 2
+            : args.contains("--demo-tools") ? 3 : 0
+        _playerSection = State(initialValue: section)
+    }
+
     @StateObject private var analyzer = WaveformAnalyzer()
     @StateObject private var transcriber = SpeechTranscriber()
 
@@ -66,6 +76,7 @@ struct PlayerView: View {
     @State private var errorText: String?
     @StateObject private var waveformEditorModel = WaveformEditorModel()
     @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var templateStore = SummaryTemplateStore.shared
     @Namespace private var glassNS
 
     @EnvironmentObject var store: RecordingStore
@@ -79,6 +90,7 @@ struct PlayerView: View {
 
             VStack(spacing: 0) {
                 topBar
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 16) {
                         titleBlock
@@ -107,18 +119,20 @@ struct PlayerView: View {
                                 .padding(.horizontal, 24)
                         }
                         sectionPicker
+                            .id("sectionPicker")
                         switch playerSection {
                         case 0: // 转写
                             VStack(spacing: 10) {
                                 languageRow
                                 if !markers.isEmpty { markerChips }
                                 if !transcript.isEmpty { transcriptPanel }
-                                if !transcript.isEmpty { findPanel }
+                                if !transcript.isEmpty { findPanel.id("findPanel") }
                             }
                             .glassGroup(id: "pgTranscript", namespace: glassNS)
                         case 1: // AI
                             VStack(spacing: 10) {
                                 moodRow
+                                summaryTemplateBar
                                 if summary != nil { summaryPanel }
                                 if !transcript.isEmpty { aiQAPanel }
                                 aiExtraRow
@@ -144,6 +158,25 @@ struct PlayerView: View {
                     }
                     .padding(.bottom, 24)
                 }
+                .onAppear {
+                    // 开发预览：进入非转写分区时自动滚到分区选择器
+                    if playerSection > 0 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                proxy.scrollTo("sectionPicker", anchor: .top)
+                            }
+                        }
+                    }
+                    // 开发预览：--demo-find 直接滚到搜索面板
+                    if CommandLine.arguments.contains("--demo-find") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                proxy.scrollTo("findPanel", anchor: .top)
+                            }
+                        }
+                    }
+                }
+                }
             }
         }
         .onAppear {
@@ -154,6 +187,15 @@ struct PlayerView: View {
             analyzer.analyze(url: recording.url)
             setupPlayer()
             analyzeQuality()
+            // 开发预览：预填一份纪要，便于验证模板化面板与导出分区
+            if DemoData.isDemo, summary == nil, !transcript.isEmpty {
+                summary = SummaryEngine.summarize(text: transcript,
+                                                  duration: totalDuration > 0 ? totalDuration : recording.duration)
+            }
+            // 开发预览：--demo-find 预填搜索词，验证全文搜索面板
+            if CommandLine.arguments.contains("--demo-find") {
+                findQuery = "方言"
+            }
         }
         .onReceive(engine.$currentTime) { t in
             currentTime = t
@@ -561,7 +603,7 @@ struct PlayerView: View {
                     } label: {
                         Text(formatDuration(time))
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.pink)
+                            .foregroundStyle(theme.accent)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(theme.accent.opacity(0.12), in: Capsule())
@@ -591,7 +633,7 @@ struct PlayerView: View {
                 } label: {
                     Label(editingTranscript ? "完成" : "编辑", systemImage: editingTranscript ? "checkmark" : "pencil")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.cyan.opacity(0.8))
+                        .foregroundStyle(theme.accent.opacity(0.9))
                 }
                 .buttonStyle(.plain)
                 Button {
@@ -965,7 +1007,7 @@ struct PlayerView: View {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "sparkles")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.yellow.opacity(0.8))
+                                .foregroundStyle(Theme.shadeBright)
                             Text("金句：「\(stats.goldLine)」")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.text(0.75))
@@ -1074,7 +1116,7 @@ struct PlayerView: View {
         Task {
             defer { busyText = nil }
             do {
-                let result = try await aiEngine.generateSummary(
+                let result = try await templateStore.generateSummary(
                     transcript: text,
                     duration: totalDuration > 0 ? totalDuration : recording.duration
                 )
@@ -1083,6 +1125,30 @@ struct PlayerView: View {
                 errorText = error.localizedDescription
             }
         }
+    }
+
+    /// 当前模板下「要点」分区的标题
+    private var pointsSectionTitle: String {
+        templateStore.current.sections.first { section in
+            if case .keyPoints = section { return true }
+            return false
+        }?.title ?? String(localized: "要点")
+    }
+
+    /// 当前模板下「决策/结论」分区的标题
+    private var decisionsSectionTitle: String {
+        templateStore.current.sections.first { section in
+            if case .decisions = section { return true }
+            return false
+        }?.title ?? String(localized: "决策 / 结论")
+    }
+
+    /// 当前模板下「待办」分区的标题
+    private var actionsSectionTitle: String {
+        templateStore.current.sections.first { section in
+            if case .actions = section { return true }
+            return false
+        }?.title ?? String(localized: "待办")
     }
 
     private func askAI() {
@@ -1132,7 +1198,7 @@ struct PlayerView: View {
                 Button { askAI() } label: {
                     Image(systemName: aiBusy ? "hourglass" : "arrow.up.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(aiBusy ? Theme.surface(0.3) : .purple)
+                        .foregroundStyle(aiBusy ? Theme.surface(0.3) : theme.accent)
                 }
                 .buttonStyle(.plain)
                 .disabled(aiBusy || aiQuestion.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -1203,7 +1269,7 @@ struct PlayerView: View {
             Button { abB = currentTime } label: {
                 Text(abB.map { "B \(formatDuration($0))" } ?? "设 B")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(theme.accent)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(theme.accent.opacity(0.12), in: Capsule())
             }
@@ -1284,7 +1350,8 @@ struct PlayerView: View {
 
     private func exportMarkdownDoc() {
         let md = DocumentExporter.markdown(title: recording.title, createdAt: recording.createdAt,
-                                           duration: totalDuration, transcript: transcript, summary: summary)
+                                           duration: totalDuration, transcript: transcript, summary: summary,
+                                           template: templateStore.current)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".md")
         try? DocumentExporter.exportMarkdown(md, to: url)
         shareFile(url)
@@ -1364,10 +1431,13 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
-    private var findMatches: [TranscriptSegment] {
-        let q = findQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return [] }
-        return segments.filter { $0.text.lowercased().contains(q) }
+    private var findMatches: [TranscriptSearch.Hit] {
+        TranscriptSearch.search(query: findQuery, segments: segments, fallbackText: transcript)
+    }
+
+    /// 跨段命中的提示（关键词被切在两段之间）
+    private var crossSegmentHits: [(Int, Int, String)] {
+        TranscriptSearch.crossSegmentMatches(query: findQuery, segments: segments)
     }
 
     private var findPanel: some View {
@@ -1376,26 +1446,132 @@ struct PlayerView: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.text(0.4))
                 TextField("在转写中查找，点击跳转…", text: $findQuery)
                     .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.text())
+                    .onSubmit { jumpToNextHit() }
+                if !findQuery.isEmpty {
+                    // 命中计数 + 上下跳转
+                    if !findMatches.isEmpty {
+                        Text("\(currentHitIndex + 1)/\(findMatches.count)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.45))
+                        Button { jumpToPrevHit() } label: {
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Theme.text(0.55))
+                        }
+                        .buttonStyle(.plain)
+                        .help(String(localized: "上一个"))
+                        Button { jumpToNextHit() } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Theme.text(0.55))
+                        }
+                        .buttonStyle(.plain)
+                        .help(String(localized: "下一个"))
+                    }
+                    Button { findQuery = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.35))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Theme.surface(0.06), in: Capsule())
+
             if !findQuery.isEmpty {
-                ForEach(Array(findMatches.prefix(20))) { seg in
-                    Button { seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0) } label: {
+                if findMatches.isEmpty && crossSegmentHits.isEmpty {
+                    Text("无匹配").font(.system(size: 12)).foregroundStyle(Theme.text(0.3))
+                }
+                // 跨段命中提示
+                ForEach(Array(crossSegmentHits.enumerated()), id: \.offset) { _, item in
+                    Button {
+                        if let seg = segments[safe: item.0] {
+                            seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0)
+                            if !engine.isPlaying { togglePlay() }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.left.arrow.right")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(String(localized: "跨段匹配"))
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(item.2)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(theme.accent.opacity(0.10), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                // 命中列表
+                ForEach(Array(findMatches.prefix(30))) { hit in
+                    Button {
+                        jumpToHit(hit)
+                    } label: {
                         HStack(spacing: 6) {
-                            Text(formatDuration(seg.time)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.pink)
-                            Text(seg.text).font(.system(size: 11)).foregroundStyle(Theme.text(0.8)).lineLimit(1)
+                            Text(formatDuration(hit.time))
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(theme.accent)
+                            Text(hit.context)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.text(0.8))
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            if hit.ordinal - 1 == currentHitIndex {
+                                Image(systemName: "location.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(theme.accent)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
                 }
-                if findMatches.isEmpty {
-                    Text("无匹配").font(.system(size: 12)).foregroundStyle(Theme.text(0.3))
+                if findMatches.count > 30 {
+                    Text(String(localized: "还有 \(findMatches.count - 30) 条…"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.text(0.32))
                 }
             }
         }
         .padding(.horizontal, 24)
         .glass(radius: 18, unionID: "findPanel", namespace: glassNS)
+    }
+
+    /// 当前高亮的命中序号
+    private var currentHitIndex: Int {
+        let hits = findMatches
+        guard !hits.isEmpty else { return 0 }
+        // 找最接近当前播放位置的命中
+        var best = 0
+        var bestDelta = Double.greatestFiniteMagnitude
+        for (i, h) in hits.enumerated() {
+            let delta = abs(h.time - currentTime)
+            if delta < bestDelta { bestDelta = delta; best = i }
+        }
+        return best
+    }
+
+    private func jumpToHit(_ hit: TranscriptSearch.Hit) {
+        seek(toFraction: totalDuration > 0 ? hit.time / totalDuration : 0)
+        if !engine.isPlaying { togglePlay() }
+    }
+
+    private func jumpToNextHit() {
+        let hits = findMatches
+        guard !hits.isEmpty else { return }
+        let next = (currentHitIndex + 1) % hits.count
+        jumpToHit(hits[next])
+    }
+
+    private func jumpToPrevHit() {
+        let hits = findMatches
+        guard !hits.isEmpty else { return }
+        let prev = (currentHitIndex - 1 + hits.count) % hits.count
+        jumpToHit(hits[prev])
     }
 
     private func linkCalendar() {
@@ -1468,7 +1644,8 @@ struct PlayerView: View {
 
     private func currentMarkdown() -> String {
         DocumentExporter.markdown(title: recording.title, createdAt: recording.createdAt,
-                                  duration: totalDuration, transcript: transcript, summary: summary)
+                                  duration: totalDuration, transcript: transcript, summary: summary,
+                                  template: templateStore.current)
     }
 
     private func sendNotion() {
@@ -1633,7 +1810,7 @@ struct PlayerView: View {
                 } label: {
                     Label("保存", systemImage: "checkmark")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.cyan.opacity(0.8))
+                        .foregroundStyle(theme.accent.opacity(0.9))
                 }
                 .buttonStyle(.plain)
             }
@@ -1874,6 +2051,48 @@ struct PlayerView: View {
         .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    /// 纪要模板选择条：不依赖是否已生成纪要，随时可切换
+    private var summaryTemplateBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.text(0.4))
+            Text(String(localized: "纪要模板"))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.text(0.45))
+            Spacer(minLength: 6)
+            HStack(spacing: 4) {
+                ForEach(SummaryTemplateStore.Template.allCases) { t in
+                    let on = templateStore.current == t
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) { templateStore.current = t }
+                        Haptics.impact()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: t.icon)
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(t.title)
+                                .font(.system(size: 11, weight: on ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? Color.white : Theme.text(0.6))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background {
+                            Capsule().fill(on ? theme.accent : Theme.surface(0.07))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t.title)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .glass(radius: 16, unionID: "summaryTemplateBar", namespace: glassNS)
+        .padding(.horizontal, 20)
+    }
+
     private var summaryPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -1898,10 +2117,10 @@ struct PlayerView: View {
                 }
                 if !s.keyPoints.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("要点").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
+                        Text(pointsSectionTitle).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { _, p in
                             HStack(alignment: .top, spacing: 6) {
-                                Text("•").foregroundStyle(.pink.opacity(0.8))
+                                Text("•").foregroundStyle(theme.accent.opacity(0.8))
                                 Text(p).font(.system(size: 11)).foregroundStyle(Theme.text(0.8))
                             }
                         }
@@ -1909,10 +2128,10 @@ struct PlayerView: View {
                 }
                 if !s.decisions.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("决策 / 结论").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
+                        Text(decisionsSectionTitle).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(Array(s.decisions.enumerated()), id: \.offset) { _, d in
                             HStack(alignment: .top, spacing: 6) {
-                                Text("✓").foregroundStyle(.green.opacity(0.8))
+                                Text("✓").foregroundStyle(theme.accent.opacity(0.85))
                                 Text(d).font(.system(size: 11)).foregroundStyle(Theme.text(0.75))
                             }
                         }
@@ -1923,7 +2142,7 @@ struct PlayerView: View {
                         ForEach(s.keywords, id: \.self) { kw in
                             Text(kw)
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.cyan.opacity(0.85))
+                                .foregroundStyle(theme.accent.opacity(0.9))
                                 .padding(.horizontal, 7).padding(.vertical, 3)
                                 .background(Theme.shadeBright.opacity(0.12), in: Capsule())
                         }
@@ -1931,12 +2150,12 @@ struct PlayerView: View {
                 }
                 if !s.actionItems.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("待办").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
+                        Text(actionsSectionTitle).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.4))
                         ForEach(s.actionItems) { item in
                             HStack(alignment: .top, spacing: 6) {
                                 Text(formatDuration(item.time))
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(.orange.opacity(0.8))
+                                    .foregroundStyle(Theme.shadeDeep)
                                     .frame(width: 34, alignment: .leading)
                                     .padding(.top, 2)
                                 Text(item.text)
@@ -2038,7 +2257,7 @@ struct PlayerView: View {
                 Button { aiChapterTitles() } label: {
                     Label("AI标题", systemImage: "sparkles")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.purple.opacity(0.8))
+                        .foregroundStyle(theme.accent.opacity(0.9))
                 }
                 .buttonStyle(.plain)
                 Button { chapters = [] } label: {
@@ -2360,6 +2579,8 @@ struct WaveformProgressView: View {
     var selection: ClosedRange<Double>?
     var onSeek: ((Double) -> Void)?
 
+    @ObservedObject private var theme = Theme.shared
+
     var body: some View {
         GeometryReader { geo in
             Canvas { context, size in
@@ -2374,7 +2595,7 @@ struct WaveformProgressView: View {
                     let x = CGFloat(i) * slot + (slot - barWidth) / 2
                     let h = max(3.0, CGFloat(min(1, max(0, value))) * maxH)
                     let rect = CGRect(x: x, y: midY - h / 2, width: barWidth, height: h)
-                    let played = Double(i) / Double(max(1, count - 1)) <= progress
+                    let played = progress > 0 && Double(i) / Double(max(1, count - 1)) <= progress
 
                     let color: Color = played
                         ? waveColor(t: Double(min(1, value)))
@@ -2391,16 +2612,23 @@ struct WaveformProgressView: View {
                     let x0 = CGFloat(selection.lowerBound) * size.width
                     let x1 = CGFloat(selection.upperBound) * size.width
                     let rect = CGRect(x: x0, y: 0, width: max(1, x1 - x0), height: size.height)
-                    context.fill(Path(rect), with: .color(.pink.opacity(0.12)))
-                    context.stroke(Path(rect), with: .color(.pink.opacity(0.55)), lineWidth: 1)
+                    context.fill(Path(rect), with: .color(theme.accent.opacity(0.12)))
+                    context.stroke(Path(rect), with: .color(theme.accent.opacity(0.55)), lineWidth: 1)
                 }
 
                 // 标记
                 if duration > 0 {
-                    for m in markers {
+                    for (i, m) in markers.enumerated() {
                         let x = CGFloat(min(1, max(0, m / duration))) * size.width
                         let rect = CGRect(x: x - 0.75, y: 0, width: 1.5, height: size.height)
-                        context.fill(Path(rect), with: .color(.pink.opacity(0.75)))
+                        let color: Color = {
+                            switch i % 3 {
+                            case 0: return Theme.shadeBase
+                            case 1: return Theme.shadeBright
+                            default: return Theme.shadeDeep
+                            }
+                        }()
+                        context.fill(Path(rect), with: .color(color.opacity(0.85)))
                     }
                 }
 

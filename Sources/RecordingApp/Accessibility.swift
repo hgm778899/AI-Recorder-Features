@@ -26,3 +26,11 @@ extension View {
             .accessibilityAddTraits(.isButton)
     }
 }
+
+// MARK: - 安全的数组下标
+extension Array {
+    /// 越界时返回 nil，避免崩溃
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

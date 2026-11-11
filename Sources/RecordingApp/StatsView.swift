@@ -54,7 +54,7 @@ struct StatsView: View {
 
         return VStack(spacing: 10) {
             HStack(spacing: 10) {
-                statCard(icon: "mic.fill", color: .pink,
+                statCard(icon: "mic.fill", color: Theme.shared.accent,
                          value: "\(store.recordings.count)", unit: "条录音")
                 statCard(icon: "clock.fill", color: .cyan,
                          value: formatDuration(totalDur), unit: "总时长")
@@ -107,7 +107,7 @@ struct StatsView: View {
                         y: .value("条数", item.count)
                     )
                     .foregroundStyle(
-                        LinearGradient(colors: [.pink, .purple],
+                        LinearGradient(colors: [Theme.shared.accent, Theme.shared.accent2],
                                        startPoint: .bottom, endPoint: .top)
                     )
                     .cornerRadius(3)
@@ -182,7 +182,7 @@ struct StatsView: View {
                                 .lineLimit(1)
                             GeometryReader { geo in
                                 Capsule()
-                                    .fill(LinearGradient(colors: [.cyan.opacity(0.7), .pink.opacity(0.7)],
+                                    .fill(LinearGradient(colors: [Theme.shared.accent2.opacity(0.7), Theme.shared.accent.opacity(0.7)],
                                                          startPoint: .leading, endPoint: .trailing))
                                     .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
                             }

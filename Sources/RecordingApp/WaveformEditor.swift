@@ -219,11 +219,11 @@ struct WaveformEditorView: View {
                     p.move(to: CGPoint(x: x, y: 0))
                     p.addLine(to: CGPoint(x: x, y: size.height))
                 },
-                with: .color(.pink.opacity(0.7)), lineWidth: 2
+                with: .color(Theme.shared.accent.opacity(0.7)), lineWidth: 2
             )
             let handleW = 12.0, handleH = 36.0
             let rect = CGRect(x: x - handleW / 2, y: (size.height - handleH) / 2, width: handleW, height: handleH)
-            context.fill(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(.pink.opacity(0.9)))
+            context.fill(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(Theme.shared.accent.opacity(0.9)))
             context.stroke(RoundedRectangle(cornerRadius: 6).path(in: rect), with: .color(Theme.surface(0.5)), lineWidth: 1)
         }
 

@@ -26,7 +26,8 @@ final class BatchPipeline: ObservableObject {
             let summary = SummaryEngine.summarize(text: transcript, duration: rec.duration)
             if let dir = exportDir {
                 let md = DocumentExporter.markdown(title: rec.title, createdAt: rec.createdAt,
-                                                   duration: rec.duration, transcript: transcript, summary: summary)
+                                                   duration: rec.duration, transcript: transcript, summary: summary,
+                                                   template: SummaryTemplateStore.shared.current)
                 try? DocumentExporter.exportMarkdown(md, to: dir.appendingPathComponent(rec.baseName + ".md"))
             }
             done += 1

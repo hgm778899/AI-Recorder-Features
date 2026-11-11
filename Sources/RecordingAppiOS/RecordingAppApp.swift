@@ -12,7 +12,9 @@ struct RecordingAppApp: App {
     var body: some Scene {
         WindowGroup {
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("--demo-player") {
+            if args.contains("--demo-player") || args.contains("--demo-ai")
+                || args.contains("--demo-details") || args.contains("--demo-tools")
+                || args.contains("--demo-find") {
                 PlayerView(recording: DemoData.recording())
                     .environmentObject(recorder)
                     .environmentObject(store)

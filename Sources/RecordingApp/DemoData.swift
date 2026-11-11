@@ -1,11 +1,18 @@
 import Foundation
+import AVFoundation
 
 /// 开发用演示数据：离屏渲染 / 调试入口共用。
 enum DemoData {
+    /// 是否处于任一开发预览模式（--demo-*），用于跳过权限请求等。
+    static var isDemo: Bool {
+        let args = CommandLine.arguments
+        return args.contains { $0.hasPrefix("--demo-") }
+    }
+
     static func recording() -> RecordingStore.Recording {
         RecordingStore.Recording(
             id: UUID(),
-            url: URL(fileURLWithPath: "/tmp/demo.m4a"),
+            url: demoAudioURL(),
             title: "产品评审会议记录",
             createdAt: Date(),
             duration: 312,
@@ -27,5 +34,59 @@ enum DemoData {
             tags: ["方言识别", "产品评审"],
             notes: "待跟进：黄山话准确率实测"
         )
+    }
+
+    /// 生成一段合成的「类语音」音频（带起伏包络），
+    /// 这样演示模式下波形、时长、标记轨道都有真实数据可渲染。
+    private static func demoAudioURL() -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-v2.m4a")
+        if FileManager.default.fileExists(atPath: url.path),
+           let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int,
+           size > 10_000 {
+            return url
+        }
+
+        let sampleRate = 16_000.0
+        let seconds = 312.0
+        let total = Int(sampleRate * seconds)
+        let chunk = 32_768
+
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let file = try? AVAudioFile(forWriting: url,
+                                          settings: [AVFormatIDKey: kAudioFormatMPEG4AAC,
+                                                     AVSampleRateKey: sampleRate,
+                                                     AVNumberOfChannelsKey: 1,
+                                                     AVEncoderBitRateKey: 32_000],
+                                          commonFormat: .pcmFormatFloat32,
+                                          interleaved: false),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format,
+                                            frameCapacity: AVAudioFrameCount(chunk)) else {
+            return url
+        }
+
+        // 分块写入，避免一次性分配整段 PCM
+        var offset = 0
+        while offset < total {
+            let n = min(chunk, total - offset)
+            guard let channel = buffer.floatChannelData?[0] else { break }
+            for i in 0..<n {
+                let t = Double(offset + i) / sampleRate
+                // 每 3.2s 一个「语句」，其中前 2.7s 说话、后 0.5s 静音
+                let phrase = fmod(t, 3.2)
+                let speaking = phrase < 2.7
+                // 音节级起伏：快速包络 + 句内渐弱，制造真实的强弱差
+                let syllable = 0.35 + 0.65 * abs(sin(t * 2 * .pi * 2.3))
+                let decay = max(0, 1 - phrase / 2.7)
+                // 跨语句的宏观音量起伏，避免所有句段一样高
+                let macro = 0.45 + 0.55 * abs(sin(t * 0.31))
+                let env = speaking ? syllable * decay * macro : 0.015
+                let carrier = sin(t * 2 * .pi * 180) * 0.6 + sin(t * 2 * .pi * 320) * 0.25
+                channel[i] = Float(carrier * env * 0.5)
+            }
+            buffer.frameLength = AVAudioFrameCount(n)
+            try? file.write(from: buffer)
+            offset += n
+        }
+        return url
     }
 }

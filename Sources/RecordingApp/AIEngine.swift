@@ -6,6 +6,8 @@ import FoundationModels
 /// 不可用时自动降级到 SummaryEngine 抽取式摘要。
 @MainActor
 final class AIEngine: ObservableObject {
+    static let shared = AIEngine()
+
     @Published var isGenerating = false
     @Published var isAvailable = false
     @Published var statusText = ""

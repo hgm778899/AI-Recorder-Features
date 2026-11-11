@@ -58,6 +58,14 @@ func waveColor(t: Double) -> Color {
 struct WaveformView: View {
     @ObservedObject var meter: MeterModel
     let active: Bool
+    /// 已录时长（秒），用于把标记换算成位置
+    var duration: Double = 0
+    /// 标记时刻（秒）
+    var markers: [Double] = []
+    /// 点击波形时的回调（比例 0~1）
+    var onTap: ((Double) -> Void)?
+    /// 标记点被点击（时间秒）
+    var onMarkerTap: ((Double) -> Void)?
 
     private let barCount = 72
 
@@ -67,6 +75,9 @@ struct WaveformView: View {
             let slot = size.width / CGFloat(barCount)
             let barWidth = max(2.0, slot * 0.55)
             let radius = barWidth / 2
+            // 标记轨道高度
+            let trackH: CGFloat = markers.isEmpty ? 0 : 12
+            let waveH = maxHeight - trackH
 
             // 先把所有条形算成矩形，再一次性裁剪 + 一次渐变填充
             var rects = [CGRect]()
@@ -74,8 +85,8 @@ struct WaveformView: View {
             for i in 0..<barCount {
                 let value = level(at: i)
                 let x = CGFloat(i) * slot + (slot - barWidth) / 2
-                let h = max(3.0, CGFloat(min(1, value)) * (maxHeight - 8))
-                let y = (maxHeight - h) / 2
+                let h = max(3.0, CGFloat(min(1, value)) * (waveH - 8))
+                let y = (waveH - h) / 2
                 rects.append(CGRect(x: x, y: y, width: barWidth, height: h))
             }
 
@@ -101,15 +112,73 @@ struct WaveformView: View {
                     cg.setAlpha(alpha)
                     cg.drawLinearGradient(
                         gradient,
-                        start: CGPoint(x: 0, y: size.height / 2),
-                        end: CGPoint(x: size.width, y: size.height / 2),
+                        start: CGPoint(x: 0, y: waveH / 2),
+                        end: CGPoint(x: size.width, y: waveH / 2),
                         options: []
                     )
                 }
             }
+
+            // 标记轨道：底部一条细线 + 每个标记一个三角旗
+            if !markers.isEmpty, duration > 0 {
+                let trackY = waveH + trackH / 2
+                // 底线
+                let base = CGRect(x: 0, y: trackY - 0.5, width: size.width, height: 1)
+                context.fill(Path(base), with: .color(Theme.surface(0.18)))
+
+                for (i, m) in markers.enumerated() {
+                    let frac = min(1, max(0, m / duration))
+                    let x = CGFloat(frac) * size.width
+                    // 交替使用主题色阶，避免所有标记同色
+                    let color: Color = {
+                        switch i % 3 {
+                        case 0: return Theme.shadeBase
+                        case 1: return Theme.shadeBright
+                        default: return Theme.shadeDeep
+                        }
+                    }()
+                    // 竖线
+                    let line = CGRect(x: x - 0.75, y: waveH, width: 1.5, height: trackH)
+                    context.fill(Path(line), with: .color(color.opacity(0.85)))
+                    // 顶部小三角
+                    var tri = Path()
+                    tri.move(to: CGPoint(x: x - 3.5, y: waveH - 1))
+                    tri.addLine(to: CGPoint(x: x + 3.5, y: waveH - 1))
+                    tri.addLine(to: CGPoint(x: x, y: waveH + 4))
+                    tri.closeSubpath()
+                    context.fill(tri, with: .color(color))
+                }
+            }
         }
         .frame(height: 132)
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture()
+                .onEnded { value in
+                    // 先判断是否点在标记上（点击标记优先）
+                    if !markers.isEmpty, duration > 0 {
+                        let x = value.location.x
+                        let w = value.location.x > 0 ? max(1, geometryWidth) : 1
+                        for m in markers {
+                            let mx = CGFloat(min(1, max(0, m / duration))) * w
+                            if abs(mx - x) < 10 {
+                                onMarkerTap?(m)
+                                return
+                            }
+                        }
+                    }
+                    let w = max(1, geometryWidth)
+                    onTap?(min(1, max(0, Double(value.location.x / w))))
+                }
+        )
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newValue in
+            geometryWidth = newValue
+        }
     }
+
+    @State private var geometryWidth: CGFloat = 1
 
     /// 录音时用真实数据；待机时给一条安静的静态波纹
     private func level(at index: Int) -> Float {

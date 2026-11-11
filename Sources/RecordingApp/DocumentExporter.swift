@@ -10,22 +10,37 @@ enum DocumentExporter {
                          createdAt: Date,
                          duration: Double,
                          transcript: String,
-                         summary: MeetingSummary?) -> String {
+                         summary: MeetingSummary?,
+                         template: SummaryTemplateStore.Template = .meeting) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "yyyy-MM-dd HH:mm"
         var out = "# \(title)\n\n"
         out += "> 录制于 \(f.string(from: createdAt)) · 时长 \(formatDuration(duration))\n\n"
         if let s = summary {
-            if !s.headline.isEmpty { out += "## 概要\n\n\(s.headline)\n\n" }
-            if !s.keyPoints.isEmpty {
-                out += "## 要点\n\n" + s.keyPoints.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
-            }
-            if !s.actionItems.isEmpty {
-                out += "## 待办\n\n" + s.actionItems.map { "- [ ] \($0.text)" }.joined(separator: "\n") + "\n\n"
-            }
-            if !s.decisions.isEmpty {
-                out += "## 结论\n\n" + s.decisions.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+            // 按模板分区标题输出
+            let sections = template.sections
+            for section in sections {
+                switch section {
+                case .summary:
+                    if !s.headline.isEmpty { out += "## \(section.title)\n\n\(s.headline)\n\n" }
+                case .keyPoints:
+                    if !s.keyPoints.isEmpty {
+                        out += "## \(section.title)\n\n" + s.keyPoints.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+                    }
+                case .decisions:
+                    if !s.decisions.isEmpty {
+                        out += "## \(section.title)\n\n" + s.decisions.map { "- \($0)" }.joined(separator: "\n") + "\n\n"
+                    }
+                case .actions:
+                    if !s.actionItems.isEmpty {
+                        out += "## \(section.title)\n\n" + s.actionItems.map { "- [ ] \($0.text)" }.joined(separator: "\n") + "\n\n"
+                    }
+                case .quotes:
+                    if !s.decisions.isEmpty {
+                        out += "## \(section.title)\n\n" + s.decisions.map { "> \($0)" }.joined(separator: "\n\n") + "\n\n"
+                    }
+                }
             }
         }
         out += "## 转写全文\n\n\(transcript)\n"

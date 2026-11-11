@@ -13,6 +13,7 @@ struct SettingsView: View {
     @ObservedObject private var customTemplates = CustomTemplates.shared
     @ObservedObject private var xf = XFYunASR.shared
     @ObservedObject private var customASR = CustomASR.shared
+    @ObservedObject private var templateStore = SummaryTemplateStore.shared
     @ObservedObject private var localASR = LocalASR.shared
     @State private var tplName = ""
     @State private var tplInstruction = ""
@@ -383,6 +384,61 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
+        }
+
+        // 纪要模板
+        settingsSection("纪要模板", icon: "doc.text.magnifyingglass") {
+            Text("不同场景用不同的纪要结构：会议看决议与待办，访谈看对方观点与原话，复盘看改进项与下一步。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.horizontal, 14)
+
+            HStack(spacing: 8) {
+                ForEach(SummaryTemplateStore.Template.allCases) { t in
+                    let on = templateStore.current == t
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) { templateStore.current = t }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: t.icon)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(on ? Color.white : theme.accent)
+                                .frame(width: 34, height: 34)
+                                .background(Circle().fill(on ? theme.accent : theme.accent.opacity(0.12)))
+                            Text(t.title)
+                                .font(.system(size: 11, weight: on ? .semibold : .regular))
+                                .foregroundStyle(on ? theme.accent : Theme.text(0.55))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+                }
+            }
+            .padding(.horizontal, 14)
+
+            // 当前模板的分区预览
+            VStack(alignment: .leading, spacing: 4) {
+                Text("包含分区")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.45))
+                FlowRow(spacing: 6) {
+                    ForEach(templateStore.current.sections) { s in
+                        HStack(spacing: 3) {
+                            Image(systemName: s.icon)
+                                .font(.system(size: 8))
+                            Text(s.title)
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(theme.accent.opacity(0.10), in: Capsule())
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
         }
 
         // 大模型

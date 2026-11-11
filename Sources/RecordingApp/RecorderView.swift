@@ -57,7 +57,9 @@ struct RecorderView: View {
                 // 玻璃面板：波形 + 电平
                 VStack(spacing: 12) {
                     WaveformView(meter: recorder.meter,
-                                 active: recorder.isRecording && !recorder.isPaused)
+                                 active: recorder.isRecording && !recorder.isPaused,
+                                 duration: recorder.durationSeconds,
+                                 markers: recorder.markers)
                     LevelMeterView(meter: recorder.meter, isRecording: recorder.isRecording)
                 }
                 .padding(.vertical, 20)
@@ -219,11 +221,8 @@ struct RecorderView: View {
             }
         }
         .onAppear {
-            // 开发预览模式（--demo-player/--demo-settings/--demo-teleprompter）不请求麦克风权限，避免弹窗遮挡
-            let isDemo = CommandLine.arguments.contains("--demo-player")
-                || CommandLine.arguments.contains("--demo-settings")
-                || CommandLine.arguments.contains("--demo-teleprompter")
-            if !isDemo {
+            // 开发预览模式（--demo-*）不请求麦克风权限，避免弹窗遮挡
+            if !DemoData.isDemo {
                 Task { await recorder.requestPermission() }
                 Task { await liveTranscriber.requestPermission() }
             }
@@ -534,7 +533,7 @@ struct LiveCaptionCard: View {
             HStack(spacing: 5) {
                 Image(systemName: "captions.bubble")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(Theme.shared.accent)
                 Text("实时字幕")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text(0.7))
@@ -1015,15 +1014,15 @@ struct TimerStatusBar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Image(systemName: "scissors")
                         .font(.system(size: 12))
-                        .foregroundStyle(.cyan.opacity(0.8))
+                        .foregroundStyle(Theme.shadeBase)
                     if recorder.segmentEvery != nil {
                         Text("分段 \(formatDuration(recorder.nextSegmentIn))")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.cyan.opacity(0.9))
+                            .foregroundStyle(Theme.shadeDeep)
                     } else {
                         Text("静音分段")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.cyan.opacity(0.9))
+                            .foregroundStyle(Theme.shadeDeep)
                     }
                 }
                 Divider().frame(height: 24).overlay(Theme.surface(0.1))
@@ -1034,10 +1033,10 @@ struct TimerStatusBar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Image(systemName: "layer.stack")
                         .font(.system(size: 12))
-                        .foregroundStyle(.orange.opacity(0.8))
+                        .foregroundStyle(Theme.shadeBright)
                     Text("已分段 \(recorder.segmentsSaved)")
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.orange.opacity(0.9))
+                        .foregroundStyle(Theme.shadeDeep)
                 }
             }
 
@@ -1215,7 +1214,7 @@ struct LiveSummaryPanel: View {
             if let s = summary, !s.keyPoints.isEmpty {
                 ForEach(Array(s.keyPoints.prefix(4).enumerated()), id: \.offset) { _, p in
                     HStack(alignment: .top, spacing: 5) {
-                        Text("•").foregroundStyle(.purple.opacity(0.8))
+                        Text("•").foregroundStyle(Theme.shared.accent.opacity(0.85))
                         Text(p).font(.system(size: 13)).foregroundStyle(Theme.text(0.85))
                     }
                 }

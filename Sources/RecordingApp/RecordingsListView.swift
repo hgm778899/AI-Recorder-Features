@@ -1067,7 +1067,8 @@ struct RecordingsListView: View {
                     guard let t = rec.transcript, !t.isEmpty else { continue }
                     let s = SummaryEngine.summarize(text: t, duration: rec.duration)
                     let md = DocumentExporter.markdown(title: rec.title, createdAt: rec.createdAt,
-                                                       duration: rec.duration, transcript: t, summary: s)
+                                                       duration: rec.duration, transcript: t, summary: s,
+                                                       template: SummaryTemplateStore.shared.current)
                     try? DocumentExporter.exportMarkdown(md, to: dir.appendingPathComponent(rec.baseName + ".md"))
                 }
             }
@@ -1210,7 +1211,7 @@ private struct RecordingRow: View {
                     if recording.pinned {
                         Image(systemName: "pin.fill")
                             .font(.system(size: 9))
-                            .foregroundStyle(.orange.opacity(0.9))
+                            .foregroundStyle(Theme.shadeDeep)
                     }
                     Text(recording.title)
                         .font(.scaled(13, weight: .semibold))
@@ -1223,12 +1224,12 @@ private struct RecordingRow: View {
                     if recording.transcript?.isEmpty == false {
                         Image(systemName: "text.quote")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.cyan.opacity(0.8))
+                            .foregroundStyle(Theme.shadeBase)
                     }
                     if !recording.markers.isEmpty {
                         Image(systemName: "bookmark.fill")
                             .font(.system(size: 9))
-                            .foregroundStyle(.pink.opacity(0.8))
+                            .foregroundStyle(Theme.shared.accent.opacity(0.8))
                     }
                 }
                 HStack(spacing: 5) {

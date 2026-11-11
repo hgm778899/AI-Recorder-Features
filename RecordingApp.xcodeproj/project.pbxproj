@@ -11,6 +11,7 @@
 		00692DA1E845E6F678E522E1 /* VideoAudioExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */; };
 		01D804D965F8B5FA37184633 /* AppReviewHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */; };
 		0511EC0EF67009311A85CED4 /* IOSPolish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */; };
+		066E248512623A74E750D440 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */; };
 		069001A69C10E5316A07F20A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6CF24E58A4640B88D802B28F /* InfoPlist.strings */; };
 		074856CA034F31CEC68963D9 /* ExportHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 483372A616F6F49B7E68D7AE /* ExportHelper.swift */; };
 		08F2C9C648D6182E33849FBE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9507F3236F2E3AF3FE76C44 /* SettingsView.swift */; };
@@ -84,6 +85,7 @@
 		6A5096E3993498ABD2486A0C /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
 		6C03AA0B4BFC537A84907430 /* RecordingShared.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		6D973D40F6446C3A70A0D7CA /* SubtitleFormatSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 528715F0ED0EF1899DE0A189 /* SubtitleFormatSheet.swift */; };
+		6FC3B97B6BA855D301152963 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */; };
 		708F8AA7372A47F815A0DDA4 /* GlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6950A62BB930C139448537F7 /* GlassStyle.swift */; };
 		722B538EB429683B6898F97A /* RecordingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7A7763D216EE931FA4DD14 /* RecordingWidget.swift */; };
 		726E80BE421731F257C204C6 /* SmartPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */; };
@@ -106,6 +108,7 @@
 		960562D3DF9D6545C51DDDEE /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19EF5E8C29FFC1B602CDA367 /* Theme.swift */; };
 		96CDD75A716A4C68059F0D94 /* ASRRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC15A5E4998C50C66E22438 /* ASRRouter.swift */; };
 		97E591A996A8F7545C2A8A13 /* Voiceprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CF4FE60A4FE73D2FFFC7557 /* Voiceprint.swift */; };
+		9819C17237071FDD4CE50649 /* SummaryTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C449FC18E58943677C1DEF9 /* SummaryTemplateStore.swift */; };
 		999A0ED2F7AB8C71C2F2907A /* TranslationHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D8713957C296046713A4F1 /* TranslationHelper.swift */; };
 		99DA56EBD2FF92DB85BEA8D7 /* WebDAVSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E63EE66DDB2DFA50EC8AA6 /* WebDAVSync.swift */; };
 		9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3F57503ED931886E9F66B4 /* CloudSync.swift */; };
@@ -137,6 +140,7 @@
 		BE55630E125AF6F17D04A25F /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */; };
 		C26E6043678CA5FF0491558B /* ReminderIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0933027A9C7181BB972737F4 /* ReminderIntegration.swift */; };
 		C38764CD05E04498218011CA /* RecordingsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE22FE886A60637E7C5A5ED6 /* RecordingsListView.swift */; };
+		C42AD23C4F87F8FDA23450A3 /* SummaryTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C449FC18E58943677C1DEF9 /* SummaryTemplateStore.swift */; };
 		C50F0674918264B1205603B4 /* WebDAVSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E63EE66DDB2DFA50EC8AA6 /* WebDAVSync.swift */; };
 		C5335427B0327F54DD4AB7A9 /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABFBFB10F71EC72C9FC7BE4 /* AudioRecorder.swift */; };
 		C566B261297DAF9DA074B1D2 /* FormatExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB8071D638FA08BC38E0E11 /* FormatExporter.swift */; };
@@ -297,6 +301,7 @@
 		6194D1B48F020CD6DBD6EEE1 /* RecordingWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingWidget.entitlements; sourceTree = "<group>"; };
 		65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSelector.swift; sourceTree = "<group>"; };
 		6811464FBB0579B5D3138D9F /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
+		6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptSearch.swift; sourceTree = "<group>"; };
 		6950A62BB930C139448537F7 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyle.swift; sourceTree = "<group>"; };
 		6EBE7CAA1CF249DD1968917D /* LocalASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalASR.swift; sourceTree = "<group>"; };
 		6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStatePublisher.swift; sourceTree = "<group>"; };
@@ -312,6 +317,7 @@
 		86C42CF3CB61FCC06299B094 /* RecordingShared.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = RecordingShared.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		886D8CCEAA3B4B25CE00C534 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		89D8713957C296046713A4F1 /* TranslationHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationHelper.swift; sourceTree = "<group>"; };
+		8C449FC18E58943677C1DEF9 /* SummaryTemplateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryTemplateStore.swift; sourceTree = "<group>"; };
 		8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPolish.swift; sourceTree = "<group>"; };
 		901E67812A34760428B3987C /* SemanticSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SemanticSearch.swift; sourceTree = "<group>"; };
 		95BDC7C101EBB35B55C52FCE /* TranscriptPanelDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptPanelDemo.swift; sourceTree = "<group>"; };
@@ -529,11 +535,13 @@
 				BA6421A3A46B8BD1BC4E0FF4 /* StatusBarController.swift */,
 				528715F0ED0EF1899DE0A189 /* SubtitleFormatSheet.swift */,
 				9638123F327B1698CFD2DE11 /* SummaryEngine.swift */,
+				8C449FC18E58943677C1DEF9 /* SummaryTemplateStore.swift */,
 				7BEB0C4599F4B158E157ACCE /* SystemAudioRecorder.swift */,
 				2EB9193C7C251ECBACF16D14 /* TableCSVExporter.swift */,
 				01951D0B2E6905AB54FE6CCB /* TeleprompterView.swift */,
 				19EF5E8C29FFC1B602CDA367 /* Theme.swift */,
 				CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */,
+				6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */,
 				D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */,
 				89D8713957C296046713A4F1 /* TranslationHelper.swift */,
 				4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */,
@@ -808,6 +816,7 @@
 				AD4767F21D9D643B738841DB /* StatusBarController.swift in Sources */,
 				6D973D40F6446C3A70A0D7CA /* SubtitleFormatSheet.swift in Sources */,
 				52A20CA9712E12D8A8D63896 /* SummaryEngine.swift in Sources */,
+				C42AD23C4F87F8FDA23450A3 /* SummaryTemplateStore.swift in Sources */,
 				FB1F5A85D460DCD19918059B /* SystemAudioRecorder.swift in Sources */,
 				BE37FD84C982C7CD1769F452 /* TableCSVExporter.swift in Sources */,
 				1ADCE6CF0FAB5FC2FCBAA963 /* TeleprompterDemo.swift in Sources */,
@@ -815,6 +824,7 @@
 				960562D3DF9D6545C51DDDEE /* Theme.swift in Sources */,
 				6937DA984D5B194CA3F69498 /* TopicClusterer.swift in Sources */,
 				8CC595AE79EF5C2A1FED10C1 /* TranscriptPanelDemo.swift in Sources */,
+				066E248512623A74E750D440 /* TranscriptSearch.swift in Sources */,
 				CD91E96866A3DDC022EA4335 /* TranscriptTools.swift in Sources */,
 				999A0ED2F7AB8C71C2F2907A /* TranslationHelper.swift in Sources */,
 				D7F5A91825E539A4EADF2DE5 /* VideoAudioExtractor.swift in Sources */,
@@ -901,11 +911,13 @@
 				1E99985AF37043F340BA7BCD /* StatusBarController.swift in Sources */,
 				FF51B83C4122E707FC543D66 /* SubtitleFormatSheet.swift in Sources */,
 				3DA94697FC601812BECC5141 /* SummaryEngine.swift in Sources */,
+				9819C17237071FDD4CE50649 /* SummaryTemplateStore.swift in Sources */,
 				7599637BFBF1F54A94E7669D /* SystemAudioRecorder.swift in Sources */,
 				3BC3AD5161D768A7F32ACEC7 /* TableCSVExporter.swift in Sources */,
 				768D33502AE27D23330706F4 /* TeleprompterView.swift in Sources */,
 				280DB1CB40905D689C23F9D8 /* Theme.swift in Sources */,
 				778413FED1DEC2ABA34EC5FA /* TopicClusterer.swift in Sources */,
+				6FC3B97B6BA855D301152963 /* TranscriptSearch.swift in Sources */,
 				BE55630E125AF6F17D04A25F /* TranscriptTools.swift in Sources */,
 				F7F3F9E9549942DC3C5F490A /* TranslationHelper.swift in Sources */,
 				00692DA1E845E6F678E522E1 /* VideoAudioExtractor.swift in Sources */,
