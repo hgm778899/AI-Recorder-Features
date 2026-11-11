@@ -10,6 +10,7 @@ struct RecorderView: View {
     @StateObject private var liveTranscriber = LiveTranscriber()
     @StateObject private var voiceCommander = VoiceCommander()
     @StateObject private var keywordWatcher = KeywordMarkerWatcher()
+    @StateObject private var liveNotes = LiveNotesCollector()
     @State private var showLiveCaptions = false
     @State private var showTeleprompter = false
     @State private var showLiveSummary = false
@@ -18,6 +19,8 @@ struct RecorderView: View {
     @State private var cancellables = Set<AnyCancellable>()
     /// 最近命中的关键词（用于录音时提示）
     @State private var lastKeywordHit: String? = nil
+    /// 最近一次语音结构化指令（用于录音时提示）
+    @State private var lastVoiceCommand: String? = nil
 
     var body: some View {
         ZStack {
@@ -80,6 +83,14 @@ struct RecorderView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
+                // 语音收集的要点/待办/结论（录音时实时累积）
+                if recorder.isRecording, !liveNotes.notes.isEmpty {
+                    LiveNotesPanel(collector: liveNotes)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+
                 // 定时录音状态栏（录音时显示自动停止/分段倒计时）
                 if recorder.isRecording && (recorder.autoStopAfter != nil || recorder.segmentEvery != nil || recorder.segmentBySilence) {
                     TimerStatusBar()
@@ -106,7 +117,8 @@ struct RecorderView: View {
                         }
                 }
 
-                RecordButton(showLiveCaptions: $showLiveCaptions, liveTranscriber: liveTranscriber)
+                RecordButton(showLiveCaptions: $showLiveCaptions, liveTranscriber: liveTranscriber,
+                                      liveNotes: liveNotes)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 16) {
@@ -252,8 +264,31 @@ struct RecorderView: View {
             if isRecording {
                 keywordWatcher.reload()
                 keywordWatcher.reset()
+                liveNotes.clear()
             } else {
                 keywordWatcher.reset()
+            }
+        }
+        // 语音结构化指令：打标记 / 收集要点 / 待办 / 结论
+        .onReceive(NotificationCenter.default.publisher(for: .voiceStructureCommand)) { note in
+            guard recorder.isRecording, let cmd = note.object as? VoiceCommand else { return }
+            switch cmd {
+            case .marker:
+                recorder.addMarkerNow()
+                Haptics.impact()
+                lastVoiceCommand = String(localized: "已打标记")
+            case .keyPoint(let text):
+                liveNotes.add(kind: .keyPoint, text: text, time: recorder.durationSeconds)
+                Haptics.impact()
+                lastVoiceCommand = String(localized: "要点：\(text)")
+            case .actionItem(let text):
+                liveNotes.add(kind: .actionItem, text: text, time: recorder.durationSeconds)
+                Haptics.impact()
+                lastVoiceCommand = String(localized: "待办：\(text)")
+            case .decision(let text):
+                liveNotes.add(kind: .decision, text: text, time: recorder.durationSeconds)
+                Haptics.impact()
+                lastVoiceCommand = String(localized: "结论：\(text)")
             }
         }
         // 关键词自动打点：实时转写出现关键词时，在当前时刻打标记
@@ -630,6 +665,8 @@ struct RecordButton: View {
     @ObservedObject private var theme = Theme.shared
     @Binding var showLiveCaptions: Bool
     let liveTranscriber: LiveTranscriber
+    /// 语音收集的要点/待办/结论（录音结束写进备注）
+    @ObservedObject var liveNotes: LiveNotesCollector
 
     @State private var pulse = false
     @State private var showSaved = false
@@ -875,6 +912,16 @@ struct RecordButton: View {
             store.save(url: url, transcript: finalText, segments: finalSegments)
             Haptics.success()
             withAnimation(.easeOut(duration: 0.2)) { showSaved = true }
+
+            // 语音收集的要点/待办/结论：写进录音备注（不依赖 AI，录音时就说完了）
+            if !liveNotes.notes.isEmpty, let rec = store.recordings.first {
+                let lines = liveNotes.notes.map { "[\($0.kind.rawValue)] \($0.text)" }
+                let existing = rec.notes ?? ""
+                let merged = existing.isEmpty ? lines.joined(separator: "\n")
+                                             : existing + "\n" + lines.joined(separator: "\n")
+                store.setNotes(rec, notes: merged)
+            }
+            liveNotes.clear()
 
             // v3.0 录完自动处理：智能全流程 或 仅转写
             let autoSmart = UserDefaults.standard.bool(forKey: "settings.autoSmart")

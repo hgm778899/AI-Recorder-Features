@@ -108,6 +108,33 @@ struct TranscriptDemoScroll: View {
                             .foregroundStyle(isEditing ? theme.accent : Theme.surface(0.35))
                     }
                     .buttonStyle(.plain)
+                    Menu {
+                        Button {
+                            mergeNext(seg)
+                        } label: {
+                            Label(String(localized: "与下一段合并"), systemImage: "arrow.down.merge")
+                        }
+                        Button {
+                            splitSeg(seg)
+                        } label: {
+                            Label(String(localized: "按标点拆分"), systemImage: "scissors")
+                        }
+                        Divider()
+                        Button(role: .destructive) {
+                            if let i = segments.firstIndex(where: { $0.id == seg.id }) {
+                                segments.remove(at: i)
+                            }
+                        } label: {
+                            Label(String(localized: "删除这一段"), systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.surface(0.35))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                 }
             }
         }
@@ -120,6 +147,29 @@ struct TranscriptDemoScroll: View {
         var found: TranscriptSegment?
         for seg in segments where seg.time <= currentTime + 0.05 { found = seg }
         return found?.id
+    }
+
+    private func mergeNext(_ seg: TranscriptSegment) {
+        guard let i = segments.firstIndex(where: { $0.id == seg.id }), i + 1 < segments.count else { return }
+        let next = segments[i + 1]
+        segments[i] = TranscriptSegment(time: seg.time,
+                                       text: seg.text + " " + next.text,
+                                       speaker: seg.speaker)
+        segments.remove(at: i + 1)
+    }
+
+    private func splitSeg(_ seg: TranscriptSegment) {
+        guard let i = segments.firstIndex(where: { $0.id == seg.id }) else { return }
+        let parts = PlayerView.splitByPunctuation(seg.text)
+        guard parts.count > 1 else { return }
+        var newSegs: [TranscriptSegment] = []
+        var offset = 0
+        for part in parts {
+            let t = seg.time + Double(offset) * 0.25
+            newSegs.append(TranscriptSegment(time: t, text: part, speaker: seg.speaker))
+            offset += part.count
+        }
+        segments.replaceSubrange(i...i, with: newSegs)
     }
 
     private func formatDuration(_ seconds: Double) -> String {

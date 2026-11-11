@@ -575,6 +575,9 @@ struct RecordingsListView: View {
             batchButton("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
                 batchExport()
             }
+            batchButton("表格", icon: "tablecells", disabled: selection.isEmpty) {
+                batchExportCSV()
+            }
             batchButton("智能", icon: "sparkles", disabled: selection.isEmpty) {
                 runPipeline()
             }
@@ -917,6 +920,45 @@ struct RecordingsListView: View {
             }
         }
         showToast(String(localized: "已导出 \(count) 个文件到所选文件夹"))
+        #endif
+    }
+
+    /// iOS 分享文件（macOS 直接在访达中显示）
+    private func shareFile(_ url: URL) {
+        #if os(iOS)
+        let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+            .rootViewController?.present(vc, animated: true)
+        #else
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        #endif
+    }
+
+    /// 批量导出「多维表格 CSV」：一行一条录音，列对应字段
+    private func batchExportCSV() {        let targets = store.recordings.filter { selection.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        #if os(macOS)
+        guard let dir = ExportHelper.askFolder() else { return }
+        let dest = uniqueURL(dir.appendingPathComponent("会议纪要台账.csv"))
+        do {
+            try TableCSVExporter.write(records: targets, to: dest)
+            showToast(String(localized: "已导出 \(targets.count) 条到表格"))
+            ExportHelper.reveal(dest)
+        } catch {
+            showToast(error.localizedDescription)
+        }
+        #else
+        // iOS：生成到临时目录后走分享面板
+        let dest = FileManager.default.temporaryDirectory
+            .appendingPathComponent("会议纪要台账.csv")
+        do {
+            try TableCSVExporter.write(records: targets, to: dest)
+            shareFile(dest)
+            showToast(String(localized: "已导出 \(targets.count) 条到表格"))
+        } catch {
+            showToast(error.localizedDescription)
+        }
         #endif
     }
 

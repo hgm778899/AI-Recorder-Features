@@ -740,6 +740,47 @@ struct PlayerView: View {
                     }
                     .buttonStyle(.plain)
                     .help(String(localized: "编辑这一段"))
+
+                    // 段落结构操作：合并下一段 / 拆分 / 删除
+                    Menu {
+                        Button {
+                            mergeWithNext(seg)
+                        } label: {
+                            Label(String(localized: "与下一段合并"), systemImage: "arrow.down.merge")
+                        }
+                        .disabled(!hasNextAfter(seg))
+
+                        Button {
+                            splitSegment(seg)
+                        } label: {
+                            Label(String(localized: "按标点拆分"), systemImage: "scissors")
+                        }
+
+                        if let name = seg.speaker {
+                            Button {
+                                renameTarget = name
+                                renameText = name
+                            } label: {
+                                Label(String(localized: "重命名说话人"), systemImage: "person.text.rectangle")
+                            }
+                        }
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            deleteSegment(seg)
+                        } label: {
+                            Label(String(localized: "删除这一段"), systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.surface(0.35))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help(String(localized: "段落操作"))
                 }
             }
         }
@@ -758,6 +799,85 @@ struct PlayerView: View {
     private func seekToSegment(_ seg: TranscriptSegment) {
         seek(toFraction: totalDuration > 0 ? seg.time / totalDuration : 0)
         if !engine.isPlaying { togglePlay() }
+    }
+
+    // MARK: - 段落合并 / 拆分 / 删除
+
+    private func indexOf(_ seg: TranscriptSegment) -> Int? {
+        segments.firstIndex(where: { $0.id == seg.id })
+    }
+
+    private func hasNextAfter(_ seg: TranscriptSegment) -> Bool {
+        guard let i = indexOf(seg) else { return false }
+        return i + 1 < segments.count
+    }
+
+    /// 与下一段合并（时间戳取当前段，文本拼接，说话人保持当前段）
+    private func mergeWithNext(_ seg: TranscriptSegment) {
+        guard let i = indexOf(seg), i + 1 < segments.count else { return }
+        let next = segments[i + 1]
+        // 用空格连接，避免两段结尾/开头没有分隔导致粘连
+        let merged = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            + " "
+            + next.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        segments[i] = TranscriptSegment(time: seg.time, text: merged, speaker: seg.speaker)
+        segments.remove(at: i + 1)
+        afterSegmentChange()
+    }
+
+    /// 按标点拆分：把长句按逗号/句号等切开，时间戳按字符比例分配
+    private func splitSegment(_ seg: TranscriptSegment) {
+        guard let i = indexOf(seg) else { return }
+        let parts = Self.splitByPunctuation(seg.text)
+        guard parts.count > 1 else {
+            showToast(String(localized: "这一段没有可拆分的标点"))
+            return
+        }
+        // 该段时长：到下一段开始，或按字数估算
+        let end = (i + 1 < segments.count) ? segments[i + 1].time : seg.time + Double(seg.text.count) * 0.25
+        let span = max(0.5, end - seg.time)
+        let totalChars = max(1, seg.text.count)
+
+        var newSegments: [TranscriptSegment] = []
+        var offset = 0
+        for part in parts {
+            let t = seg.time + span * (Double(offset) / Double(totalChars))
+            newSegments.append(TranscriptSegment(time: t, text: part, speaker: seg.speaker))
+            offset += part.count
+        }
+        segments.replaceSubrange(i...i, with: newSegments)
+        afterSegmentChange()
+        showToast(String(localized: "已拆分为 \(parts.count) 段"))
+    }
+
+    private func deleteSegment(_ seg: TranscriptSegment) {
+        guard let i = indexOf(seg) else { return }
+        segments.remove(at: i)
+        afterSegmentChange()
+    }
+
+    /// 段落变更后：同步全文 + 持久化
+    private func afterSegmentChange() {
+        syncTranscriptFromSegments()
+        store.setTranscript(transcript, segments: segments, for: recording)
+    }
+
+    /// 按中文标点拆分（保留标点），并去掉空段
+    static func splitByPunctuation(_ text: String) -> [String] {        let separators: Set<Character> = [",", "，", "。", "！", "？", "；", ";", "、", "\n"]
+        var parts: [String] = []
+        var current = ""
+        for ch in text {
+            current.append(ch)
+            if separators.contains(ch) {
+                let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { parts.append(trimmed) }
+                current = ""
+            }
+        }
+        let tail = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty { parts.append(tail) }
+        // 只有一段说明没得拆
+        return parts.count >= 1 ? parts : [text]
     }
 
     /// 内联编辑结束后保存
