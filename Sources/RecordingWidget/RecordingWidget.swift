@@ -9,6 +9,29 @@ enum WidgetShared {
     static let suite = "group.com.nick.recordingapp"
     static let urlSchemeRecord = "recordingapp://record"
     static let urlSchemeOpen = "recordingapp://open"
+
+    /// 主 App 里选择的主题色名（与 Theme 的 key 一致）
+    private static let accentKey = "settings.themeAccent"
+
+    /// 从 App Group 读取主题主色；读不到时回落到默认粉紫
+    static var accent: Color {
+        let name = UserDefaults(suiteName: suite)?.string(forKey: accentKey)
+            ?? UserDefaults.standard.string(forKey: accentKey)
+            ?? "pink"
+        switch name {
+        case "rose":     return Color(red: 0.96, green: 0.44, blue: 0.58)
+        case "peach":    return Color(red: 1.00, green: 0.64, blue: 0.54)
+        case "sunset":   return Color(red: 1.00, green: 0.46, blue: 0.30)
+        case "lemon":    return Color(red: 0.93, green: 0.85, blue: 0.28)
+        case "mint":     return Color(red: 0.30, green: 0.86, blue: 0.70)
+        case "teal":     return Color(red: 0.12, green: 0.76, blue: 0.72)
+        case "azure":    return Color(red: 0.20, green: 0.62, blue: 0.96)
+        case "indigo":   return Color(red: 0.38, green: 0.36, blue: 0.92)
+        case "lavender": return Color(red: 0.70, green: 0.56, blue: 0.99)
+        case "slate":    return Color(red: 0.40, green: 0.51, blue: 0.76)
+        default:         return Color(red: 1.0, green: 0.34, blue: 0.60)
+        }
+    }
 }
 
 struct RecordingWidgetEntry: TimelineEntry {
@@ -50,7 +73,7 @@ struct RecordingWidgetView: View {
             HStack {
                 Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform.and.mic")
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(entry.isRecording ? Color.red : Color.pink)
+                    .foregroundStyle(entry.isRecording ? Color.red : WidgetShared.accent)
                 Spacer()
                 Text("\(entry.recordingCount) 条")
                     .font(.caption2)
@@ -73,7 +96,7 @@ struct RecordingWidgetView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
-                    .background((entry.isRecording ? Color.white.opacity(0.15) : Color.pink.opacity(0.85)), in: Capsule())
+                    .background((entry.isRecording ? Color.white.opacity(0.15) : WidgetShared.accent.opacity(0.85)), in: Capsule())
             }
         }
         .containerBackground(for: .widget) {

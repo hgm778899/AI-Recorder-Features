@@ -25,7 +25,7 @@ struct SettingsView: View {
     @State private var markerKeywords: [String] = KeywordMarkerPrefs.keywords
     @State private var markerCooldown: Double = KeywordMarkerPrefs.cooldown
 
-    @AppStorage("settings.themeAccent") private var themeAccent = "pink"
+    @AppStorage("settings.themeAccent") private var themeAccent = "pink"   // 仅用于读取当前值，写入统一走 Theme.shared
     @AppStorage("settings.autoTranscribe") private var autoTranscribe = false
     @AppStorage("settings.autoSmart") private var autoSmart = false
     @AppStorage("settings.showWaveform") private var showWaveform = true

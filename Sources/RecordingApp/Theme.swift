@@ -5,9 +5,14 @@ import SwiftUI
 final class Theme: ObservableObject {
     static let shared = Theme()
     private static let key = "settings.themeAccent"
+    /// 与 Widget / Watch 共享的 App Group 域，主题色需同步写入
+    private static let suite = "group.com.nick.recordingapp"
 
     @Published var accentName: String {
-        didSet { UserDefaults.standard.set(accentName, forKey: Self.key) }
+        didSet {
+            UserDefaults.standard.set(accentName, forKey: Self.key)
+            UserDefaults(suiteName: Self.suite)?.set(accentName, forKey: Self.key)
+        }
     }
 
     /// 是否浅色外观
