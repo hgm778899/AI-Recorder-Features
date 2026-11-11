@@ -4,7 +4,7 @@ import AVFoundation
 
 /// 实时字幕引擎：录音时实时识别语音，显示在悬浮卡片上
 /// 录音结束后把最终文本和时间戳段落写入录音元数据
-final class LiveTranscriber: ObservableObject, @unchecked Sendable {
+final class LiveTranscriber: ObservableObject, @unchecked Sendable, TeleprompterSource {
 
     enum Language: String, CaseIterable, Identifiable {
         case chinese = "zh-CN"

@@ -116,6 +116,9 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
             } else {
                 base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
             }
+        case "demo-player":
+            base = AnyView(PlayerView(recording: DemoData.recording())
+                .environmentObject(store).environmentObject(recorder).environmentObject(systemAudio))
         default:
             base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
         }

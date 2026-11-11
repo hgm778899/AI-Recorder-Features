@@ -43,6 +43,8 @@ struct PlayerView: View {
     @State private var showVoiceprintAlert = false
     @State private var voiceprintName = ""
     @State private var editingTranscript = false
+    @State private var renameTarget: String? = nil
+    @State private var renameText = ""
     @State private var notes = ""
     @State private var playerSection = 0   // 0转写 1AI 2详情 3工具
     @State private var videoStyle: VideoExporter.Style = VideoExporter.Style.current
@@ -76,6 +78,11 @@ struct PlayerView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         titleBlock
+                        // 说话人概览（顶部常驻，不用滚动就能看到并改名）
+                        if !segments.isEmpty && speakerList.count > 1 {
+                            speakerOverview
+                                .padding(.horizontal, 24)
+                        }
                         waveformBlock
                         if !chapters.isEmpty { chapterBar }
                         timeRow
@@ -166,6 +173,21 @@ struct PlayerView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("用当前录音作为该说话人的声纹样本")
+        }
+        .alert("重命名说话人", isPresented: Binding(
+            get: { renameTarget != nil },
+            set: { if !$0 { renameTarget = nil } }
+        )) {
+            TextField("名字", text: $renameText)
+            Button("保存") {
+                if let old = renameTarget {
+                    renameSpeaker(from: old, to: renameText)
+                }
+                renameTarget = nil
+            }
+            Button("取消", role: .cancel) { renameTarget = nil }
+        } message: {
+            Text("同一条录音里所有这个说话人的段落都会一起改名")
         }
         .overlay(alignment: .bottom) {
             if let toast {
@@ -635,6 +657,13 @@ struct PlayerView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .onLongPressGesture {
+                                    if let name = seg.speaker {
+                                        renameTarget = name
+                                        renameText = name
+                                    }
+                                }
+                                .help(String(localized: "点按切换说话人，长按重命名"))
                             }
                         }
                         .padding(.horizontal, 10)
@@ -1474,9 +1503,118 @@ struct PlayerView: View {
         store.setTranscript(transcript, segments: segments, for: recording)
     }
 
+    // MARK: - 说话人重命名（全局生效：改一个名字，同一录音里所有同说话人的段落一起改）
+
+    /// 本录音中出现过的说话人（按首次出现顺序）
+    private var speakerList: [String] {
+        var seen: [String] = []
+        for s in segments {
+            if let name = s.speaker, !name.isEmpty, !seen.contains(name) {
+                seen.append(name)
+            }
+        }
+        return seen
+    }
+
+    /// 重命名：oldName → newName，本录音内所有同说话人段落一起改
+    private func renameSpeaker(from oldName: String, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != oldName else { return }
+        var updated = segments
+        for i in updated.indices {
+            if updated[i].speaker == oldName { updated[i].speaker = trimmed }
+        }
+        segments = updated
+        // 转写全文里也替换「[旧名]」前缀，保持与分段一致
+        let newTranscript = transcript.replacingOccurrences(of: "[\(oldName)]", with: "[\(trimmed)]")
+        transcript = newTranscript
+        store.setTranscript(newTranscript, segments: segments, for: recording)
+        showToast(String(localized: "已重命名为「\(trimmed)」"))
+    }
+
+    /// 说话人时长统计（秒）
+    private func speakerDurations() -> [(name: String, seconds: Double)] {
+        var dict: [String: Double] = [:]
+        for (i, seg) in segments.enumerated() {
+            guard let name = seg.speaker, !name.isEmpty else { continue }
+            let end = (i + 1 < segments.count) ? segments[i + 1].time : totalDuration
+            dict[name, default: 0] += max(0, end - seg.time)
+        }
+        return dict
+            .map { (name: $0.key, seconds: $0.value) }
+            .sorted { $0.seconds > $1.seconds }
+    }
+
+    /// 说话人配色：按在 speakerList 中的序号取主题色阶，保证同一人颜色稳定
     private func speakerColor(_ name: String) -> Color {
-        let palette: [Color] = [.cyan, .orange, .green, .pink, .yellow, .mint]
-        return palette[abs(name.hashValue) % palette.count]
+        let idx = speakerList.firstIndex(of: name) ?? 0
+        switch idx % 3 {
+        case 0: return Theme.shadeBase
+        case 1: return Theme.shadeBright
+        default: return Theme.shadeDeep
+        }
+    }
+
+    /// 说话人概览条：头像 + 名字 + 说话时长占比，点按改名
+    private var speakerOverview: some View {
+        let durations = speakerDurations()
+        let total = durations.reduce(0) { $0 + $1.seconds }
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("说话人")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Text("长按标签或点这里改名")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.35))
+            }
+            .foregroundStyle(Theme.text(0.5))
+
+            ForEach(durations, id: \.name) { item in
+                let ratio = total > 0 ? item.seconds / total : 0
+                Button {
+                    renameTarget = item.name
+                    renameText = item.name
+                } label: {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(speakerColor(item.name))
+                            .frame(width: 8, height: 8)
+                        Text(item.name)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.text(0.85))
+                            .lineLimit(1)
+                        Text(formatDuration(item.seconds))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.4))
+                        // 占比条
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Theme.surface(0.08))
+                                Capsule()
+                                    .fill(speakerColor(item.name).opacity(0.85))
+                                    .frame(width: max(3, geo.size.width * ratio))
+                            }
+                        }
+                        .frame(height: 4)
+                        Text("\(Int((ratio * 100).rounded()))%")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Theme.text(0.45))
+                            .frame(width: 30, alignment: .trailing)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Theme.surface(0.04), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "重命名「\(item.name)」"))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var summaryPanel: some View {

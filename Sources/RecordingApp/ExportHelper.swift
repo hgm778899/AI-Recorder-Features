@@ -7,7 +7,8 @@ import AppKit
 enum ExportHelper {
 
     // MARK: - 字幕文本
-    static func srt(from segments: [TranscriptSegment], fallbackDuration: Double = 0) -> String {
+    static func srt(from segments: [TranscriptSegment], fallbackDuration: Double = 0,
+                    includeSpeaker: Bool = true) -> String {
         guard !segments.isEmpty else { return "" }
         var out = ""
         for (i, seg) in segments.enumerated() {
@@ -20,10 +21,58 @@ enum ExportHelper {
             }
             out += "\(i + 1)\n"
             out += "\(timestamp(start)) --> \(timestamp(end))\n"
-            let speakerPrefix = seg.speaker.map { "[\($0)] " } ?? ""
+            let speakerPrefix = (includeSpeaker ? seg.speaker.map { "[\($0)] " } : nil) ?? ""
             out += "\(speakerPrefix)\(seg.text)\n\n"
         }
         return out
+    }
+
+    /// WebVTT 字幕（HTML5 播放器通用）
+    static func vtt(from segments: [TranscriptSegment], fallbackDuration: Double = 0,
+                    includeSpeaker: Bool = true) -> String {
+        guard !segments.isEmpty else { return "" }
+        var out = "WEBVTT\n\n"
+        for (i, seg) in segments.enumerated() {
+            let start = seg.time
+            let end: Double
+            if i + 1 < segments.count {
+                end = max(start + 0.6, segments[i + 1].time)
+            } else {
+                end = max(start + 0.6, fallbackDuration > start ? fallbackDuration : start + 2.0)
+            }
+            out += "\(i + 1)\n"
+            out += "\(vttTimestamp(start)) --> \(vttTimestamp(end))\n"
+            let speakerPrefix = (includeSpeaker ? seg.speaker.map { "[\($0)] " } : nil) ?? ""
+            out += "\(speakerPrefix)\(seg.text)\n\n"
+        }
+        return out
+    }
+
+    /// 按说话人分组的纯文本（会议记录格式）
+    static func groupedText(from segments: [TranscriptSegment],
+                            includeTimestamp: Bool = true) -> String {
+        guard !segments.isEmpty else { return "" }
+        var out = ""
+        var currentSpeaker: String?
+        for seg in segments {
+            let spk = seg.speaker ?? ""
+            if spk != currentSpeaker {
+                if currentSpeaker != nil { out += "\n" }
+                out += spk.isEmpty ? "未标注\n" : "\(spk)\n"
+                currentSpeaker = spk
+            }
+            let ts = includeTimestamp ? "[\(formatClock(seg.time))] " : ""
+            out += "\(ts)\(seg.text)\n"
+        }
+        return out
+    }
+
+    private static func formatClock(_ seconds: Double) -> String {
+        let total = Int(max(0, seconds).rounded())
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
     }
 
     private static func timestamp(_ seconds: Double) -> String {
@@ -33,6 +82,15 @@ enum ExportHelper {
         let s = (ms % 60_000) / 1000
         let milli = ms % 1000
         return String(format: "%02d:%02d:%02d,%03d", h, m, s, milli)
+    }
+
+    private static func vttTimestamp(_ seconds: Double) -> String {
+        let ms = Int((max(0, seconds) * 1000).rounded())
+        let h = ms / 3_600_000
+        let m = (ms % 3_600_000) / 60_000
+        let s = (ms % 60_000) / 1000
+        let milli = ms % 1000
+        return String(format: "%02d:%02d:%02d.%03d", h, m, s, milli)
     }
 
     // MARK: - 保存面板
@@ -98,7 +156,7 @@ enum ExportHelper {
         }
     }
 
-    /// 导出字幕（有分段导出 SRT，否则导出 TXT）
+    /// 导出字幕（有分段导出 SRT/VTT，否则导出 TXT）
     @discardableResult
     static func exportSubtitle(recording: RecordingStore.Recording, to destination: URL) throws -> String {
         let text: String
@@ -106,6 +164,11 @@ enum ExportHelper {
         if ext == "srt" {
             guard !recording.segments.isEmpty else { throw ExportError.noTranscript }
             text = srt(from: recording.segments, fallbackDuration: recording.duration)
+        } else if ext == "vtt" {
+            guard !recording.segments.isEmpty else { throw ExportError.noTranscript }
+            text = vtt(from: recording.segments, fallbackDuration: recording.duration)
+        } else if ext == "txt" && !recording.segments.isEmpty {
+            text = groupedText(from: recording.segments)
         } else {
             guard let t = recording.transcript, !t.isEmpty else { throw ExportError.noTranscript }
             text = t

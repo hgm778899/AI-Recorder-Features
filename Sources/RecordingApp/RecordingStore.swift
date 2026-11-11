@@ -512,10 +512,32 @@ final class RecordingStore: ObservableObject {
     func filtered(_ query: String) -> [Recording] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return recordings }
-        return recordings.filter {
-            $0.title.lowercased().contains(q) ||
-            ($0.transcript?.lowercased().contains(q) ?? false)
+        // 支持空格分隔的多关键词（AND 匹配）
+        let keys = q.split(separator: " ").map(String.init)
+        return recordings.filter { rec in
+            let title = rec.title.lowercased()
+            let transcript = (rec.transcript ?? "").lowercased()
+            let notes = (rec.notes ?? "").lowercased()
+            let tags = rec.tags.map { $0.lowercased() }.joined(separator: " ")
+            let speakers = rec.segments.compactMap { $0.speaker }.joined(separator: " ").lowercased()
+            let haystack = [title, transcript, notes, tags, speakers]
+            return keys.allSatisfy { key in
+                haystack.contains { $0.contains(key) }
+            }
         }
+    }
+
+    /// 全部出现过的说话人（跨录音，去重，按频次降序）
+    var allSpeakers: [String] {
+        var counts: [String: Int] = [:]
+        for rec in recordings {
+            for seg in rec.segments {
+                if let name = seg.speaker, !name.isEmpty {
+                    counts[name, default: 0] += 1
+                }
+            }
+        }
+        return counts.sorted { $0.value > $1.value }.map(\.key)
     }
 
     // MARK: - 元数据加载

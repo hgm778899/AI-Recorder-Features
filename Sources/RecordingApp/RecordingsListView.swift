@@ -37,6 +37,8 @@ struct RecordingsListView: View {
     @State private var toast: String?
     @State private var sortOrder: SortOrder = .date
     @State private var filterTag: String? = nil
+    @State private var filterSpeaker: String? = nil
+    @State private var subtitleFormatTarget: RecordingStore.Recording? = nil
     @State private var semanticMode = false
     @State private var semanticScores: [UUID: Double] = [:]
     @State private var semanticBusy = false
@@ -130,6 +132,11 @@ struct RecordingsListView: View {
         .sheet(isPresented: $showKnowledge) {
             KnowledgeQAView().environmentObject(store)
         }
+        .sheet(item: $subtitleFormatTarget) { rec in
+            SubtitleFormatSheet(recording: rec) { fmt in
+                exportSubtitle(rec, format: fmt)
+            }
+        }
         .onChange(of: pipeline.progress) { _, p in
             batchBusy = p.isEmpty ? nil : p
         }
@@ -188,6 +195,9 @@ struct RecordingsListView: View {
 
             if !showingTrash && !store.recordings.isEmpty && !selectMode {
                 searchField
+                if !store.allSpeakers.isEmpty {
+                    speakerFilterBar
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -213,7 +223,7 @@ struct RecordingsListView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.text(0.4))
-            TextField("搜索标题或转写内容", text: $query)
+            TextField("搜索标题、转写、标签、笔记", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text())
@@ -241,6 +251,55 @@ struct RecordingsListView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .glassCapsule()
+    }
+
+    /// 说话人筛选条（横向 chip，点按切换筛选）
+    private var speakerFilterBar: some View {
+        let speakers = store.allSpeakers
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(speakers.prefix(12), id: \.self) { name in
+                    let on = filterSpeaker == name
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            filterSpeaker = on ? nil : name
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(on ? Color.white.opacity(0.9) : speakerTint(name))
+                                .frame(width: 6, height: 6)
+                            Text(name)
+                                .font(.system(size: 11, weight: on ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? Color.white : Theme.text(0.75))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule().fill(on ? theme.accent : Theme.surface(0.08))
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(on ? Color.clear : Theme.surface(0.12), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(name)")
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 2)
+        }
+    }
+
+    /// 说话人配色：按在全局列表中的序号取主题色阶
+    private func speakerTint(_ name: String) -> Color {
+        let idx = store.allSpeakers.firstIndex(of: name) ?? 0
+        switch idx % 3 {
+        case 0: return Theme.shadeBase
+        case 1: return Theme.shadeBright
+        default: return Theme.shadeDeep
+        }
     }
 
     private func iconButton(_ icon: String, help: String,
@@ -625,7 +684,7 @@ struct RecordingsListView: View {
         } onExportAudio: {
             exportAudio(rec)
         } onExportSubtitle: {
-            exportSubtitle(rec)
+            exportSubtitleWithFormat(rec)
         } onAddTag: {
             tagTarget = rec
         }
@@ -648,6 +707,12 @@ struct RecordingsListView: View {
 
         if let tag = filterTag {
             items = items.filter { $0.tags.contains(tag) }
+        }
+
+        if let spk = filterSpeaker {
+            items = items.filter { rec in
+                rec.segments.contains { $0.speaker == spk }
+            }
         }
 
         if semanticMode && !q.isEmpty { return items }
@@ -1004,6 +1069,7 @@ struct RecordingsListView: View {
             showToast(String(localized: "这条录音还没有转写内容"))
             return
         }
+        // 有分段才能导出字幕类格式
         let ext = rec.segments.isEmpty ? "txt" : "srt"
         guard let dest = ExportHelper.askSubtitleDestination(defaultName: rec.baseName, ext: ext) else { return }
         do {
@@ -1013,6 +1079,40 @@ struct RecordingsListView: View {
         } catch {
             showToast(error.localizedDescription)
         }
+        #endif
+    }
+
+    /// 按指定格式导出字幕
+    private func exportSubtitle(_ rec: RecordingStore.Recording, format: SubtitleFormat) {
+        #if os(macOS)
+        guard let dest = ExportHelper.askSubtitleDestination(defaultName: rec.baseName, ext: format.ext) else { return }
+        do {
+            switch format {
+            case .srt:
+                try ExportHelper.exportSubtitle(recording: rec, to: dest)
+            case .vtt:
+                try ExportHelper.exportSubtitle(recording: rec, to: dest)
+            case .groupedText:
+                let text = ExportHelper.groupedText(from: rec.segments)
+                guard !text.isEmpty else { throw ExportHelper.ExportError.noTranscript }
+                try text.write(to: dest, atomically: true, encoding: .utf8)
+            }
+            showToast(String(localized: "已导出 \(format.label)"))
+            ExportHelper.reveal(dest)
+        } catch {
+            showToast(error.localizedDescription)
+        }
+        #endif
+    }
+
+    /// 字幕格式选择（macOS）：SRT / VTT / 按说话人分组文本
+    private func exportSubtitleWithFormat(_ rec: RecordingStore.Recording) {
+        #if os(macOS)
+        guard !rec.segments.isEmpty else {
+            exportSubtitle(rec)
+            return
+        }
+        subtitleFormatTarget = rec
         #endif
     }
 

@@ -10,6 +10,7 @@ struct RecorderView: View {
     @StateObject private var liveTranscriber = LiveTranscriber()
     @StateObject private var voiceCommander = VoiceCommander()
     @State private var showLiveCaptions = false
+    @State private var showTeleprompter = false
     @State private var showLiveSummary = false
     @State private var showTimerPanel = false
     @State private var countdownRemaining = 0
@@ -60,8 +61,8 @@ struct RecorderView: View {
 
                 Spacer(minLength: 14)
 
-                // 实时字幕卡片（录音时显示）
-                if recorder.isRecording && showLiveCaptions {
+                // 实时字幕卡片（录音时显示；提词镜模式下由全屏层代替）
+                if recorder.isRecording && showLiveCaptions && !showTeleprompter {
                     LiveCaptionCard(liveTranscriber: liveTranscriber)
                         .padding(.horizontal, 24)
                         .padding(.top, 4)
@@ -110,6 +111,27 @@ struct RecorderView: View {
                             .tint(Theme.shadeDeep)
                             .fixedSize()
                             .help("会议实时纪要")
+                        Button {
+                            showTeleprompter.toggle()
+                            if showTeleprompter {
+                                showLiveCaptions = true
+                                // 录音中立刻启动字幕引擎，保证提词镜有内容
+                                if recorder.isRecording && !liveTranscriber.isActive {
+                                    Task {
+                                        _ = await liveTranscriber.requestPermission()
+                                        await liveTranscriber.start()
+                                        recorder.liveTranscriber = liveTranscriber
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label("提词", systemImage: "text.book.closed")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(showTeleprompter ? Theme.shadeBase : Theme.surface(0.35))
+                        .fixedSize()
+                        .help("全屏大字提词镜")
                     }
                     .padding(.horizontal, 24)
                 }
@@ -125,6 +147,18 @@ struct RecorderView: View {
                 if countdownRemaining == 0 {
                     startRecordingFromCountdown()
                 }
+            }
+        }
+        // 提词镜内的关闭按钮
+        .onReceive(NotificationCenter.default.publisher(for: .closeTeleprompter)) { _ in
+            showTeleprompter = false
+        }
+        // 提词镜：全屏覆盖
+        .overlay {
+            if recorder.isRecording && showTeleprompter {
+                TeleprompterView(liveTranscriber: liveTranscriber)
+                    .transition(.opacity)
+                    .zIndex(20)
             }
         }
         .overlay(alignment: .center) {
@@ -152,8 +186,14 @@ struct RecorderView: View {
             }
         }
         .onAppear {
-            Task { await recorder.requestPermission() }
-            Task { await liveTranscriber.requestPermission() }
+            // 开发预览模式（--demo-player/--demo-settings/--demo-teleprompter）不请求麦克风权限，避免弹窗遮挡
+            let isDemo = CommandLine.arguments.contains("--demo-player")
+                || CommandLine.arguments.contains("--demo-settings")
+                || CommandLine.arguments.contains("--demo-teleprompter")
+            if !isDemo {
+                Task { await recorder.requestPermission() }
+                Task { await liveTranscriber.requestPermission() }
+            }
 
             // 自动分段回调：停止→保存→重启
             recorder.onAutoSegment = {

@@ -31,6 +31,12 @@ final class SpeechTranscriber: ObservableObject {
     }
 
     static func requestPermission() async -> Bool {
+        // 开发预览模式（--demo-*）不请求语音识别权限，避免弹窗遮挡 UI 验证
+        let args = CommandLine.arguments
+        if args.contains("--demo-player") || args.contains("--demo-settings")
+            || args.contains("--demo-teleprompter") {
+            return false
+        }
         switch SFSpeechRecognizer.authorizationStatus() {
         case .authorized: return true
         case .notDetermined:

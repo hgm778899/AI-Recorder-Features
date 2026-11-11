@@ -18,20 +18,31 @@ struct RecordingAppApp: App {
                     .environmentObject(store)
                     .environmentObject(systemAudio)
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-                    .tint(.pink)
+                    .tint(Theme.shared.accent)
             } else if args.contains("--demo-settings") {
                 SettingsView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-                    .tint(.pink)
+                    .tint(Theme.shared.accent)
+            } else if args.contains("--demo-teleprompter") {
+                TeleprompterDemo()
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(Theme.shared.accent)
+            } else if args.contains("--demo-list") {
+                DemoListView()
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .environmentObject(systemAudio)
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(Theme.shared.accent)
             } else {
                 RootView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
-                    .tint(.pink)
+                    .tint(Theme.shared.accent)
                     .onAppear { AppReviewHelper.onLaunch() }
             }
         }

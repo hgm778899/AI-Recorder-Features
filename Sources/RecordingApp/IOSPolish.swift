@@ -76,6 +76,10 @@ struct SwipeRow<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            // 未滑动时完全隐藏操作按钮：
+            // 卡片是半透明玻璃，按钮若始终存在会透过卡片显形（彩色涂抹）。
+            // 用 offset 让按钮随内容一起滑出，仅在滑动时露出。
+            .offset(x: offset + actionWidth * 2)
 
             content
                 .offset(x: offset)
