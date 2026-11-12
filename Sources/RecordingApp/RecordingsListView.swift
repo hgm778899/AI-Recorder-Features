@@ -49,6 +49,8 @@ struct RecordingsListView: View {
     @State private var globalGroups: [GlobalSearch.Group] = []
     @State private var globalBusy = false
     @State private var globalJumpTarget: GlobalSearch.Result?
+    /// 全局搜索的来源筛选（只看某条录音）
+    @State private var globalSourceFilter: UUID?
     @State private var tagTarget: RecordingStore.Recording?
     @State private var showMap = false
     @State private var showKnowledge = false
@@ -729,6 +731,17 @@ struct RecordingsListView: View {
                             Label(f.title, systemImage: f.icon)
                         }
                     }
+                    Divider()
+                    Button {
+                        sendGlobalToNotion()
+                    } label: {
+                        Label(String(localized: "发送到 Notion"), systemImage: "square.and.arrow.up.right")
+                    }
+                    Button {
+                        sendGlobalToFeishu()
+                    } label: {
+                        Label(String(localized: "发送到飞书"), systemImage: "paperplane")
+                    }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 11, weight: .semibold))
@@ -765,7 +778,34 @@ struct RecordingsListView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(globalGroups) { group in
+                        // 统计图
+                        SearchStatsView(groups: globalGroups, query: query) { recordingID in
+                            // 点击来源排行 → 只看该录音的命中
+                            globalSourceFilter = (globalSourceFilter == recordingID) ? nil : recordingID
+                        }
+
+                        // 按来源筛选提示
+                        if let rid = globalSourceFilter,
+                           let g = globalGroups.first(where: { $0.recordingID == rid }) {
+                            HStack(spacing: 6) {
+                                Text(String(localized: "只看「\(g.recordingTitle)」"))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(theme.accent)
+                                Button {
+                                    globalSourceFilter = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.text(0.4))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(theme.accent.opacity(0.12), in: Capsule())
+                        }
+
+                        ForEach(filteredGlobalGroups) { group in
                             globalGroupView(group)
                         }
                     }
@@ -838,6 +878,34 @@ struct RecordingsListView: View {
         .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    /// 发送全局搜索结果到 Notion
+    private func sendGlobalToNotion() {
+        guard !globalGroups.isEmpty else { return }
+        Task {
+            do {
+                try await Integrations.shared.sendSearchResultsToNotion(groups: globalGroups,
+                                                                        query: query)
+                showToast(String(localized: "已发送到 Notion"))
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    /// 发送全局搜索结果到飞书
+    private func sendGlobalToFeishu() {
+        guard !globalGroups.isEmpty else { return }
+        Task {
+            do {
+                try await Integrations.shared.sendSearchResultsToFeishu(groups: globalGroups,
+                                                                        query: query)
+                showToast(String(localized: "已发送到飞书"))
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
     /// 导出全局搜索结果
     private func exportGlobalResults(_ format: SearchResultExporter.Format) {
         do {
@@ -849,6 +917,12 @@ struct RecordingsListView: View {
         } catch {
             showToast(error.localizedDescription)
         }
+    }
+
+    /// 按来源筛选后的全局搜索分组
+    private var filteredGlobalGroups: [GlobalSearch.Group] {
+        guard let rid = globalSourceFilter else { return globalGroups }
+        return globalGroups.filter { $0.recordingID == rid }
     }
 
     /// 全局搜索计算（后台线程，避免卡顿）

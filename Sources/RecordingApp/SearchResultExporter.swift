@@ -83,6 +83,11 @@ enum SearchResultExporter {
         var out = "# 搜索结果：「\(query)」\n\n"
         out += "> 共 \(total) 处命中，来自 \(groups.count) 条录音\n\n"
 
+        // 统计摘要
+        out += "## 统计概览\n\n```\n"
+        out += SearchAggregation.summaryText(groups: groups, query: query)
+        out += "\n```\n\n"
+
         for group in groups {
             out += "## \(group.recordingTitle)\n\n"
             out += "| 时间 | 片段 | 上下文 |\n"
@@ -113,7 +118,18 @@ enum SearchResultExporter {
         let exportedAt: Date
         let totalHits: Int
         let recordingCount: Int
+        let stats: Stats
         let entries: [ExportEntry]
+    }
+
+    /// 统计摘要（JSON 友好）
+    private struct Stats: Codable {
+        let averagePerRecording: Double
+        let timeSpanSeconds: Double
+        let topSourceTitle: String?
+        let topSourceCount: Int
+        let byHour: [Int: Int]
+        let bySource: [String: Int]
     }
 
     /// 生成 JSON
@@ -129,10 +145,22 @@ enum SearchResultExporter {
                             score: r.score)
             }
         }
+        let overview = SearchAggregation.overview(groups: groups)
+        let byHour = SearchAggregation.byTime(groups: groups, granularity: .hour)
+            .reduce(into: [Int: Int]()) { $0[$1.id] = $1.count }
+        let bySource = SearchAggregation.bySource(groups: groups, limit: 100)
+            .reduce(into: [String: Int]()) { $0[$1.title] = $1.count }
+
         let bundle = ExportBundle(query: query,
                                   exportedAt: Date(),
                                   totalHits: entries.count,
                                   recordingCount: groups.count,
+                                  stats: Stats(averagePerRecording: overview.averagePerRecording,
+                                               timeSpanSeconds: overview.timeSpan,
+                                               topSourceTitle: overview.topSource?.title,
+                                               topSourceCount: overview.topSource?.count ?? 0,
+                                               byHour: byHour,
+                                               bySource: bySource),
                                   entries: entries)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

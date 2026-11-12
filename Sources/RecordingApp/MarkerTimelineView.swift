@@ -8,8 +8,17 @@ struct MarkerTimelineView: View {
     let currentTime: Double
     var onSeek: ((Double) -> Void)?
     var onSelect: ((RecordingMarker) -> Void)?
+    /// 拖拽移动标记后的回调（时间 + 新位置）
+    var onMove: ((RecordingMarker, Double) -> Void)?
     /// 玻璃 union 的命名空间（与播放器其他面板共享）
     var glassNamespace: Namespace.ID? = nil
+
+    /// 正在拖拽的标记 id
+    @State private var draggingID: String?
+    /// 拖拽中的临时位置（秒）
+    @State private var dragTime: Double = 0
+    /// 拖拽是否生效（超过阈值才认为是拖拽，避免与点击冲突）
+    @State private var dragMoved = false
 
     @ObservedObject private var groupStore = MarkerGroupStore.shared
     @ObservedObject private var theme = Theme.shared
@@ -79,36 +88,96 @@ struct MarkerTimelineView: View {
 
                     // 标记点
                     ForEach(buckets) { bucket in
-                        let x = w * fraction(bucket.time)
                         let count = bucket.markers.count
+                        let isDragging = count == 1 && draggingID == bucket.markers[0].id
+                        // 拖拽中的点用临时位置，其余用原位置
+                        let posTime = isDragging ? dragTime : bucket.time
+                        let px = w * fraction(posTime)
                         let color = color(for: bucket.markers[0])
 
                         // 竖线
                         Capsule()
-                            .fill(color.opacity(0.5))
+                            .fill(color.opacity(isDragging ? 0.9 : 0.5))
                             .frame(width: 1.5)
                             .frame(maxHeight: .infinity)
-                            .offset(x: x - 0.75)
+                            .offset(x: px - 0.75)
 
-                        // 圆点（多标记叠成大点）
+                        // 圆点（多标记叠成大点；拖拽中放大高亮）
                         Circle()
                             .fill(color)
-                            .frame(width: count > 1 ? 11 : 8, height: count > 1 ? 11 : 8)
+                            .frame(width: isDragging ? 14 : (count > 1 ? 11 : 8),
+                                   height: isDragging ? 14 : (count > 1 ? 11 : 8))
                             .overlay {
-                                if count > 1 {
+                                if count > 1 && !isDragging {
                                     Text("\(count)")
                                         .font(.system(size: 6, weight: .bold))
                                         .foregroundStyle(.white)
                                 }
                             }
-                            .offset(x: x - (count > 1 ? 5.5 : 4))
+                            .overlay {
+                                if isDragging {
+                                    Circle()
+                                        .strokeBorder(color.opacity(0.5), lineWidth: 2)
+                                        .frame(width: 22, height: 22)
+                                }
+                            }
+                            .scaleEffect(isDragging ? 1.12 : 1)
+                            .shadow(color: isDragging ? color.opacity(0.5) : .clear, radius: 6)
+                            .offset(x: px - (isDragging ? 7 : (count > 1 ? 5.5 : 4)))
+                            .contentShape(Circle())
+                            .gesture(
+                                DragGesture(minimumDistance: 2)
+                                    .onChanged { value in
+                                        guard count == 1, let m = bucket.markers.first else { return }
+                                        if draggingID == nil {
+                                            draggingID = m.id
+                                            dragTime = m.time
+                                        }
+                                        dragMoved = true
+                                        let newTime = fraction(value.location.x) * duration
+                                        dragTime = min(max(0, newTime), duration)
+                                    }
+                                    .onEnded { _ in
+                                        guard count == 1, let m = bucket.markers.first else { return }
+                                        let finalTime = min(max(0, dragTime), duration)
+                                        let changed = abs(finalTime - m.time) > 0.2
+                                        draggingID = nil
+                                        if changed {
+                                            onMove?(m, finalTime)
+                                        } else if !dragMoved {
+                                            onSelect?(m)
+                                        }
+                                        dragMoved = false
+                                    }
+                            )
                             .onTapGesture {
+                                // 点按（未拖拽）→ 打开编辑
+                                guard draggingID == nil else { return }
                                 if count == 1, let m = bucket.markers.first {
                                     onSelect?(m)
                                 } else {
                                     onSeek?(bucket.time)
                                 }
                             }
+                    }
+
+                    // 拖拽时的时间气泡
+                    if let did = draggingID,
+                       let m = markers.first(where: { $0.id == did }) {
+                        let bx = w * fraction(dragTime)
+                        VStack(spacing: 2) {
+                            Text(formatDuration(dragTime))
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(color(for: m), in: Capsule())
+                            Image(systemName: "arrowtriangle.down.fill")
+                                .font(.system(size: 6))
+                                .foregroundStyle(color(for: m))
+                        }
+                        .offset(x: min(max(0, bx - 24), w - 48), y: -22)
+                        .allowsHitTesting(false)
                     }
 
                     // 播放头

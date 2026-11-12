@@ -430,6 +430,22 @@ final class RecordingStore: ObservableObject {
         cloudPush(recordings[i])
     }
 
+    /// 移动标记点到新时间（拖拽时间轴用）。
+    ///
+    /// 注意：`RecordingMarker.id` 由 time/name/group 组成，改时间后 id 会变，
+    /// 所以这里用「旧 id 定位 → 写入新时间 → 重排」的方式处理。
+    func moveMarker(_ marker: RecordingMarker, to newTime: Double, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        guard let j = recordings[i].markers.firstIndex(where: { $0.id == marker.id }) else { return }
+        recordings[i].markers[j].time = max(0, newTime)
+        recordings[i].markers.sort { $0.time < $1.time }
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.markers = recordings[i].markers
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
     /// 删除标记点
     func removeMarker(_ marker: RecordingMarker, for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }

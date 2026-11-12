@@ -154,6 +154,12 @@ struct PlayerView: View {
                                         onSelect: { m in
                                             editingMarker = m
                                         },
+                                        onMove: { m, newTime in
+                                            // 拖拽移动标记位置
+                                            store.moveMarker(m, to: newTime, for: recording)
+                                            showToast(String(localized: "标记已移到 \(formatDuration(newTime))"))
+                                            Haptics.impact()
+                                        },
                                         glassNamespace: glassNS
                                     )
                                     .id("markerTimeline")

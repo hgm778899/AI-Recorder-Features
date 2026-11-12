@@ -48,8 +48,17 @@ struct DemoListView: View {
                     TranscriptSegment(time: 0, text: "电流声问题已经解决。", speaker: "说话人1"),
                     TranscriptSegment(time: 3, text: "方言准确率还需要实测。", speaker: "说话人3")
                 ]
+                var d4 = DemoData.recording()
+                d4.title = "方言词库评审"
+                d4.transcript = "方言词库要补充乡镇口语，还要加黄山话老录音样本。"
+                d4.segments = [
+                    TranscriptSegment(time: 0, text: "方言词库要补充乡镇口语。", speaker: "说话人2"),
+                    TranscriptSegment(time: 7200, text: "还要加黄山话老录音样本。", speaker: "说话人1"),
+                    TranscriptSegment(time: 7300, text: "方言的准确率得实测。", speaker: "说话人3")
+                ]
                 store.recordings.append(d2)
                 store.recordings.append(d3)
+                store.recordings.append(d4)
             }
             // 预填全局搜索词
             if CommandLine.arguments.contains("--demo-global") {

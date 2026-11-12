@@ -55,6 +55,122 @@ final class Integrations: ObservableObject {
         }
     }
 
+    // MARK: - 搜索结果 → Notion / 飞书
+
+    /// 把全局搜索结果发送到 Notion。
+    ///
+    /// 结构：标题 → 统计概览 → 按录音分组的命中列表（每条命中一个 bulleted item，
+    /// 附带时间戳，便于回听定位）。
+    func sendSearchResultsToNotion(groups: [GlobalSearch.Group],
+                                   query: String) async throws {
+        guard !notionToken.isEmpty, !notionPage.isEmpty else {
+            throw NSError(domain: "Integrations", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "请先填 Notion Token 和页面 ID")])
+        }
+        guard let url = URL(string: "https://api.notion.com/v1/pages") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(notionToken)", forHTTPHeaderField: "Authorization")
+        req.setValue("2022-06-28", forHTTPHeaderField: "Notion-Version")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        var children: [[String: Any]] = []
+        let overview = SearchAggregation.overview(groups: groups)
+
+        // 概览
+        children.append(Self.notionCallout(
+            String(localized: "共 \(overview.totalHits) 处命中，来自 \(overview.recordingCount) 条录音"),
+            emoji: "🔍"))
+        if let top = overview.topSource {
+            children.append(Self.notionParagraph(
+                String(localized: "最活跃：\(top.title)（\(top.count) 处）")))
+        }
+        children.append(Self.notionParagraph(
+            String(localized: "搜索词：\(query)")))
+
+        // 按录音分组
+        for group in groups {
+            children.append(Self.notionHeading(group.recordingTitle))
+            for r in group.results.prefix(20) {
+                let line = "\(formatDuration(r.time)) · \(r.snippet) — \(r.context)"
+                children.append(Self.notionBulleted(line))
+            }
+            if group.hitCount > 20 {
+                children.append(Self.notionParagraph(
+                    String(localized: "还有 \(group.hitCount - 20) 处未列出")))
+            }
+        }
+
+        // Notion 单次请求最多 100 个 block
+        if children.count > 100 { children = Array(children.prefix(100)) }
+
+        let body: [String: Any] = [
+            "parent": ["page_id": notionPage],
+            "properties": ["title": ["title": [["text": ["content": String(localized: "搜索结果：\(query)")]]]]],
+            "children": children
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(code) else {
+            throw NSError(domain: "Integrations", code: code,
+                          userInfo: [NSLocalizedDescriptionKey: "Notion HTTP \(code): \(String(data: data.prefix(150), encoding: .utf8) ?? "")"])
+        }
+    }
+
+    /// 把全局搜索结果发送到飞书（interactive 卡片）
+    func sendSearchResultsToFeishu(groups: [GlobalSearch.Group],
+                                   query: String) async throws {
+        guard !feishuWebhook.isEmpty else {
+            throw NSError(domain: "Integrations", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "请先填飞书机器人 Webhook")])
+        }
+        guard let url = URL(string: feishuWebhook) else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let overview = SearchAggregation.overview(groups: groups)
+        var elements: [[String: Any]] = []
+
+        func md(_ s: String) -> [String: Any] { ["tag": "markdown", "content": s] }
+
+        elements.append(md("**🔍 搜索结果「\(query)」**"))
+        elements.append(md("> 共 \(overview.totalHits) 处命中，来自 \(overview.recordingCount) 条录音"))
+        if let top = overview.topSource {
+            elements.append(md("**最活跃：** \(top.title)（\(top.count) 处）"))
+        }
+        elements.append(md("---"))
+
+        for group in groups {
+            elements.append(md("**\(group.recordingTitle)** · \(group.hitCount) 处"))
+            for r in group.results.prefix(15) {
+                elements.append(md("· `\(formatDuration(r.time))` \(r.snippet) — \(r.context)"))
+            }
+            if group.hitCount > 15 {
+                elements.append(md("_还有 \(group.hitCount - 15) 处…_"))
+            }
+        }
+
+        let card: [String: Any] = [
+            "msg_type": "interactive",
+            "card": [
+                "config": ["wide_screen_mode": true],
+                "header": [
+                    "template": "blue",
+                    "title": ["tag": "plain_text", "content": String(localized: "搜索结果：\(query)")]
+                ],
+                "elements": elements
+            ]
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: card)
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        guard (200...299).contains((resp as? HTTPURLResponse)?.statusCode ?? 0) else {
+            throw NSError(domain: "Integrations", code: 2,
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "飞书发送失败")])
+        }
+    }
+
     // MARK: - Notion Block 构造
 
     private static func notionRichText(_ content: String, bold: Bool = false) -> [[String: Any]] {
