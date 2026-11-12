@@ -938,8 +938,17 @@ struct PlayerView: View {
                 // 撤销
                 if UndoStack.shared.canUndo {
                     Button {
-                        if let e = UndoStack.shared.pop() {
-                            showToast(String(localized: "已撤销「\(e.title)」"))
+                        if let (title, snapshot) = undoStack.popSnapshot(), !snapshot.isEmpty {
+                            // 还原快照：还在的标记 → 改回原字段；已删的标记 → 重新添加
+                            let currentIDs = Set(markers.map(\.id))
+                            for m in snapshot {
+                                if currentIDs.contains(m.id) {
+                                    store.updateMarker(m, for: recording)
+                                } else {
+                                    store.addMarker(m, for: recording)
+                                }
+                            }
+                            showToast(String(localized: "已撤销「\(title)」"))
                             Haptics.impact()
                         }
                     } label: {
@@ -979,13 +988,7 @@ struct PlayerView: View {
             updated.group = groupName
             store.updateMarker(updated, for: recording)
         }
-        let store = store
-        let rec = recording
-        UndoStack.shared.push(title: String(localized: "批量归组")) {
-            for m in snapshot {
-                store.updateMarker(m, for: rec)
-            }
-        }
+        UndoStack.shared.push(title: String(localized: "批量归组"), markers: snapshot)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已把 \(count) 个标记归入「\(groupName)」"))
@@ -1004,13 +1007,7 @@ struct PlayerView: View {
             updated.colorIndex = colorIndex
             store.updateMarker(updated, for: recording)
         }
-        let store = store
-        let rec = recording
-        UndoStack.shared.push(title: String(localized: "批量改色")) {
-            for m in snapshot {
-                store.updateMarker(m, for: rec)
-            }
-        }
+        UndoStack.shared.push(title: String(localized: "批量改色"), markers: snapshot)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已修改 \(count) 个标记颜色"))
@@ -1027,13 +1024,7 @@ struct PlayerView: View {
         for m in targets {
             store.removeMarker(m, for: recording)
         }
-        let store = store
-        let rec = recording
-        UndoStack.shared.push(title: String(localized: "批量删除")) {
-            for m in snapshot {
-                store.addMarker(m, for: rec)
-            }
-        }
+        UndoStack.shared.push(title: String(localized: "批量删除"), markers: snapshot)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已删除 \(count) 个标记"))

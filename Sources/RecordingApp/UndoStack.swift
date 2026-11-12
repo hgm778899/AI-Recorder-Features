@@ -4,19 +4,52 @@ import Foundation
 ///
 /// 标记批量改组 / 改色 / 删除这类操作一旦执行很难手动恢复，
 /// 这里在执行前保存快照，允许一步撤销回操作前状态。
+///
+/// 跨会话保留：快照以 JSON 落盘到 App Group，App 重启后仍可撤销
+/// （只保留标记相关的轻量数据，不含音频）。
 @MainActor
 final class UndoStack: ObservableObject {
     static let shared = UndoStack()
 
     /// 一个可撤销的操作
-    struct Entry: Identifiable {
-        let id = UUID()
+    struct Entry: Identifiable, Codable {
+        let id: UUID
         /// 操作描述（「批量归组」等）
         let title: String
-        /// 撤销时执行
-        let undo: () -> Void
         /// 时间戳
-        let date = Date()
+        let date: Date
+        /// 快照类型
+        let kind: Kind
+        /// 快照负载
+        let payload: Payload
+
+        init(id: UUID = UUID(), title: String, date: Date = Date(),
+             kind: Kind, payload: Payload) {
+            self.id = id
+            self.title = title
+            self.date = date
+            self.kind = kind
+            self.payload = payload
+        }
+
+        enum Kind: String, Codable {
+            /// 标记集合快照
+            case markers
+        }
+
+        /// 快照负载
+        enum Payload: Codable {
+            /// 标记点（时间 + 名称 + 分组 + 颜色）
+            case markers([MarkerSnapshot])
+
+            /// 标记快照
+            struct MarkerSnapshot: Codable, Equatable {
+                var time: Double
+                var name: String
+                var group: String
+                var colorIndex: Int
+            }
+        }
     }
 
     /// 撤销栈
@@ -25,31 +58,107 @@ final class UndoStack: ObservableObject {
     /// 最大保留条数
     private let limit = 20
 
-    private init() {}
+    /// 落盘位置（App Group，跨 App 共享且重启后保留）
+    private static let fileURL: URL = {
+        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
+            ?? FileManager.default.temporaryDirectory
+        return dir.appendingPathComponent("undo-stack.json")
+    }()
 
-    /// 记录一个可撤销操作
+    private init() {
+        load()
+    }
+
+    // MARK: - 记录
+
+    /// 记录一个可撤销操作（标记快照）
+    func push(title: String, markers: [RecordingMarker]) {
+        let snapshot = markers.map {
+            Entry.Payload.MarkerSnapshot(time: $0.time,
+                                         name: $0.name,
+                                         group: $0.group,
+                                         colorIndex: $0.colorIndex)
+        }
+        entries.append(Entry(title: title, kind: .markers,
+                              payload: .markers(snapshot)))
+        trim()
+        save()
+    }
+
+    /// 记录一个可撤销操作（自定义闭包，仅本次会话有效）
     func push(title: String, undo: @escaping () -> Void) {
-        entries.append(Entry(title: title, undo: undo))
+        // 闭包无法序列化，只能在内存里保留 —— 存一个空快照占位
+        transientUndos.append((title: title, undo: undo))
+        trim()
+    }
+
+    /// 内存态的闭包撤销（不跨会话）
+    private var transientUndos: [(title: String, undo: () -> Void)] = []
+
+    private func trim() {
         if entries.count > limit {
             entries.removeFirst(entries.count - limit)
+        }
+        if transientUndos.count > limit {
+            transientUndos.removeFirst(transientUndos.count - limit)
         }
     }
 
     /// 撤销最近一次
     @discardableResult
     func pop() -> Entry? {
-        guard let e = entries.last else { return nil }
-        entries.removeLast()
-        e.undo()
+        // 优先撤销内存态闭包
+        if let t = transientUndos.popLast() {
+            t.undo()
+            return Entry(title: t.title, kind: .markers, payload: .markers([]))
+        }
+        guard let e = entries.popLast() else { return nil }
+        save()
         return e
     }
 
+    /// 取出最近一条的快照（供调用方回写）
+    func popSnapshot() -> (title: String, markers: [RecordingMarker])? {
+        if !transientUndos.isEmpty {
+            let t = transientUndos.removeLast()
+            t.undo()
+            return (t.title, [])
+        }
+        guard let e = entries.popLast() else { return nil }
+        save()
+        guard case .markers(let list) = e.payload else { return (e.title, []) }
+        let markers = list.map {
+            RecordingMarker(time: $0.time, name: $0.name,
+                            group: $0.group, colorIndex: $0.colorIndex)
+        }
+        return (e.title, markers)
+    }
+
     /// 是否可撤销
-    var canUndo: Bool { !entries.isEmpty }
+    var canUndo: Bool { !entries.isEmpty || !transientUndos.isEmpty }
 
     /// 最近一条的标题
-    var lastTitle: String? { entries.last?.title }
+    var lastTitle: String? {
+        transientUndos.last?.title ?? entries.last?.title
+    }
 
     /// 清空
-    func clear() { entries.removeAll() }
+    func clear() {
+        entries.removeAll()
+        transientUndos.removeAll()
+        save()
+    }
+
+    // MARK: - 持久化
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? data.write(to: Self.fileURL, options: .atomic)
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: Self.fileURL),
+              let decoded = try? JSONDecoder().decode([Entry].self, from: data) else { return }
+        entries = decoded
+    }
 }

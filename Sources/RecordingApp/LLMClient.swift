@@ -17,32 +17,59 @@ enum LLMClient {
     }
 
     static func chat(system: String, user: String, followOutputLanguage: Bool = true) async throws -> String {
+        try await chat(system: system,
+                       messages: [Message(role: .user, content: user)],
+                       followOutputLanguage: followOutputLanguage)
+    }
+
+    /// 一条对话消息
+    struct Message: Codable, Equatable {
+        enum Role: String, Codable {
+            case system, user, assistant
+        }
+        var role: Role
+        var content: String
+    }
+
+    /// 多轮对话
+    ///
+    /// - Parameters:
+    ///   - system: 系统提示
+    ///   - messages: 历史消息（末条应是 user）
+    ///   - followOutputLanguage: 是否追加输出语言指令
+    static func chat(system: String,
+                     messages: [Message],
+                     followOutputLanguage: Bool = true) async throws -> String {
         let s = LLMSettings.shared
         guard s.isConfigured else { throw LLMError.notConfigured }
         let base = s.effectiveBaseURL
         guard !base.isEmpty else { throw LLMError.badURL }
-        let system = followOutputLanguage ? system + "\n\n" + AILanguage.outputDirective : system
+        let sys = followOutputLanguage ? system + "\n\n" + AILanguage.outputDirective : system
 
         switch s.provider.style {
-        case .openai: return try await openai(base: base, key: s.apiKey, model: s.model, system: system, user: user)
-        case .anthropic: return try await anthropic(base: base, key: s.apiKey, model: s.model, system: system, user: user)
-        case .gemini: return try await gemini(base: base, key: s.apiKey, model: s.model, system: system, user: user)
+        case .openai:
+            return try await openai(base: base, key: s.apiKey, model: s.model, system: sys, messages: messages)
+        case .anthropic:
+            return try await anthropic(base: base, key: s.apiKey, model: s.model, system: sys, messages: messages)
+        case .gemini:
+            return try await gemini(base: base, key: s.apiKey, model: s.model, system: sys, messages: messages)
         }
     }
 
     // MARK: OpenAI 兼容
-    private static func openai(base: String, key: String, model: String, system: String, user: String) async throws -> String {
+    private static func openai(base: String, key: String, model: String, system: String, messages: [Message]) async throws -> String {
         guard let url = URL(string: base.hasSuffix("/") ? base + "chat/completions" : base + "/chat/completions") else { throw LLMError.badURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var msgs: [[String: Any]] = [["role": "system", "content": system]]
+        for m in messages {
+            msgs.append(["role": m.role.rawValue, "content": m.content])
+        }
         let body: [String: Any] = [
             "model": model,
-            "messages": [
-                ["role": "system", "content": system],
-                ["role": "user", "content": user]
-            ],
+            "messages": msgs,
             "temperature": 0.7
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -54,18 +81,19 @@ enum LLMClient {
     }
 
     // MARK: Anthropic
-    private static func anthropic(base: String, key: String, model: String, system: String, user: String) async throws -> String {
+    private static func anthropic(base: String, key: String, model: String, system: String, messages: [Message]) async throws -> String {
         guard let url = URL(string: base.hasSuffix("/") ? base + "messages" : base + "/messages") else { throw LLMError.badURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue(key, forHTTPHeaderField: "x-api-key")
         req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let msgs: [[String: Any]] = messages.map { ["role": $0.role.rawValue, "content": $0.content] }
         let body: [String: Any] = [
             "model": model,
             "max_tokens": 4096,
             "system": system,
-            "messages": [["role": "user", "content": user]]
+            "messages": msgs
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let json = try await send(req)
@@ -75,14 +103,20 @@ enum LLMClient {
     }
 
     // MARK: Gemini
-    private static func gemini(base: String, key: String, model: String, system: String, user: String) async throws -> String {
+    private static func gemini(base: String, key: String, model: String, system: String, messages: [Message]) async throws -> String {
         let trimmed = base.hasSuffix("/") ? String(base.dropLast()) : base
         guard let url = URL(string: "\(trimmed)/models/\(model):generateContent?key=\(key)") else { throw LLMError.badURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Gemini 用 contents 数组；system 作为首条 user 内容
+        var contents: [[String: Any]] = [["role": "user", "parts": [["text": system]]]]
+        for m in messages {
+            let role = m.role == .assistant ? "model" : "user"
+            contents.append(["role": role, "parts": [["text": m.content]]])
+        }
         let body: [String: Any] = [
-            "contents": [["parts": [["text": system + "\n\n" + user]]]]
+            "contents": contents
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let json = try await send(req)

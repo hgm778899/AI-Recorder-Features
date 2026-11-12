@@ -9,6 +9,8 @@ struct SpeakerClusterSheet: View {
     /// 增量更新结果（本次新增的说话人）
     @State private var incremental: SpeakerClustering.IncrementalResult?
     @State private var errorText: String?
+    /// 操作成功的提示（如写入通讯录）
+    @State private var exportNote: String?
     @State private var isBusy = false
     @State private var threshold: Double = 0.28
     /// 是否把聚类结果写回所有录音
@@ -71,6 +73,11 @@ struct SpeakerClusterSheet: View {
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.text(0.6))
                     }
+                    if let exportNote {
+                        Label(exportNote, systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.shared.accent)
+                    }
 
                     // 增量信息
                     if let inc = incremental {
@@ -130,6 +137,12 @@ struct SpeakerClusterSheet: View {
                         } label: {
                             Label(String(localized: "导出为 CSV 清单"), systemImage: "tablecells")
                         }
+                        Divider()
+                        Button {
+                            writeToContacts()
+                        } label: {
+                            Label(String(localized: "写入系统通讯录"), systemImage: "person.crop.circle.badge.checkmark")
+                        }
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 14))
@@ -161,17 +174,48 @@ struct SpeakerClusterSheet: View {
                 Text(String(localized: "\(c.recordingCount) 条录音 · \(c.sampleCount) 个样本"))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text(0.4))
+                // 合并：与其它簇合并
+                Menu {
+                    ForEach(Array((result?.clusters ?? []).enumerated()), id: \.element.id) { idx, other in
+                        if other.id != c.id {
+                            Button {
+                                mergeInto(clusterID: c.id, otherID: other.id)
+                            } label: {
+                                Label(String(localized: "并入「\(other.name)」"), systemImage: "arrow.triangle.merge")
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.triangle.merge")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.shared.accent)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(String(localized: "把这个人并入另一个分组"))
             }
 
-            // 该人出现在哪些录音里
+            // 该人出现在哪些录音里（点按可拆出）
             FlowRow(spacing: 5) {
                 ForEach(c.samples.prefix(10), id: \.id) { s in
-                    Text(s.rawSpeaker)
-                        .font(.system(size: 10))
-                        .foregroundStyle(Theme.text(0.6))
+                    Button {
+                        splitOut(sample: s, from: c)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(s.rawSpeaker)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.text(0.6))
+                            Image(systemName: "scissors")
+                                .font(.system(size: 7))
+                                .foregroundStyle(Theme.text(0.35))
+                        }
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Theme.surface(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "把这个说话人拆成单独一组"))
                 }
                 if c.sampleCount > 10 {
                     Text(String(localized: "+\(c.sampleCount - 10)"))
@@ -182,6 +226,52 @@ struct SpeakerClusterSheet: View {
         }
         .padding(11)
         .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    /// 把一个簇并入另一个
+    private func mergeInto(clusterID: UUID, otherID: UUID) {
+        guard let list = result?.clusters,
+              let i = list.firstIndex(where: { $0.id == clusterID }),
+              let j = list.firstIndex(where: { $0.id == otherID }) else { return }
+        let merged = mergeClusters(list, intoIndex: j, fromIndex: i)
+        result = SpeakerClustering.Result(clusters: merged, mapping: result?.mapping ?? [:])
+        showLocalNote(String(localized: "已合并分组"))
+    }
+
+    /// 把一个说话人拆出来单独成组
+    private func splitOut(sample: SpeakerClustering.Sample, from c: SpeakerClustering.Cluster) {
+        guard let list = result?.clusters,
+              let idx = list.firstIndex(where: { $0.id == c.id }) else { return }
+        let (newList, newName) = SpeakerClustering.split(clusters: list,
+                                                        clusterIndex: idx,
+                                                        sampleID: sample.id)
+        result = SpeakerClustering.Result(clusters: newList, mapping: result?.mapping ?? [:])
+        showLocalNote(String(localized: "已拆出「\(newName)」"))
+    }
+
+    /// 合并两个簇（就地修改）
+    private func mergeClusters(_ list: [SpeakerClustering.Cluster],
+                               intoIndex: Int,
+                               fromIndex: Int) -> [SpeakerClustering.Cluster] {
+        var clusters = list
+        guard clusters.indices.contains(intoIndex), clusters.indices.contains(fromIndex),
+              intoIndex != fromIndex else { return clusters }
+        let target = clusters[intoIndex]
+        let source = clusters[fromIndex]
+        var merged = target
+        merged.samples = target.samples + source.samples
+        merged.centroid = SpeakerClustering.centroid(of: merged.samples)
+        clusters[intoIndex] = merged
+        clusters.remove(at: fromIndex)
+        return clusters
+    }
+
+    /// 显示本地提示
+    private func showLocalNote(_ text: String) {
+        exportNote = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            if exportNote == text { exportNote = nil }
+        }
     }
 
     /// 执行聚类（增量：只处理未分配的说话人）
@@ -223,6 +313,32 @@ struct SpeakerClusterSheet: View {
             }
         }
         return map
+    }
+
+    /// 写入系统通讯录
+    private func writeToContacts() {
+        guard let r = result else { return }
+        isBusy = true
+        Task {
+            defer { isBusy = false }
+            do {
+                let res = try await ContactsWriter.write(clusters: r.clusters)
+                let msg: String
+                if res.skipped > 0 {
+                    msg = String(localized: "已写入 \(res.written) 人到通讯录，跳过 \(res.skipped) 个已存在")
+                } else {
+                    msg = String(localized: "已写入 \(res.written) 人到通讯录")
+                }
+                await MainActor.run {
+                    self.errorText = nil
+                    self.exportNote = msg
+                }
+            } catch {
+                await MainActor.run {
+                    self.errorText = error.localizedDescription
+                }
+            }
+        }
     }
 
     /// 导出聚类结果为联系人

@@ -217,27 +217,27 @@ enum SearchResultExporter {
 
         // 来源排行
         var sourceRows = ""
-        for s in SearchAggregation.bySource(groups: groups, limit: 20) {
-            let pct = overview.totalHits > 0 ? Int(Double(s.count) / Double(overview.totalHits) * 100) : 0
+        let sources = SearchAggregation.bySource(groups: groups, limit: 20)
+        for s in sources {
+            let pct = overview.totalHits > 0 ? Double(s.count) / Double(overview.totalHits) : 0
             sourceRows += """
             <li><span class="name">\(escapeHTML(s.title))</span>
-                <span class="bar"><i style="width:\(pct)%"></i></span>
+                <span class="bar">\(SVGCharts.miniBar(ratio: pct, accent: theme.accent))</span>
                 <span class="n">\(s.count)</span></li>
             """
         }
 
-        // 时间分布（纯 CSS 条形，无需 JS 图表库）
-        var timeRows = ""
+        // 时间分布（内嵌 SVG 柱状图）
         let buckets = SearchAggregation.byTime(groups: groups, granularity: .hour)
         let maxCount = max(1, buckets.map(\.count).max() ?? 1)
-        for b in buckets where b.count > 0 {
-            let pct = Int(Double(b.count) / Double(maxCount) * 100)
-            timeRows += """
-            <li><span class="name">\(escapeHTML(b.label))</span>
-                <span class="bar"><i style="width:\(pct)%"></i></span>
-                <span class="n">\(b.count)</span></li>
-            """
+        let timeBars = buckets.filter { $0.count > 0 }.map {
+            ($0.label, $0.count)
         }
+        let timeSVG = SVGCharts.barChart(items: timeBars, accent: theme.accent)
+
+        // 分组占比（内嵌 SVG 环形图）
+        let groupStats = groups.map { ($0.recordingTitle, $0.hitCount) }
+        let donutSVG = SVGCharts.donutChart(items: groupStats, accent: theme.accent)
 
         return """
         <!DOCTYPE html>
@@ -266,6 +266,10 @@ enum SearchResultExporter {
           .tile b { display:block; font-size:20px; font-weight:600; }
           .tile span { color:var(--muted); font-size:12px; }
           h2 { font-size:15px; margin:26px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+          .charts { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; margin-bottom:8px; }
+          .charts > * { flex:1 1 320px; min-width:280px; }
+          .chart { display:block; overflow:visible; }
+          .chart text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
           table { width:100%; border-collapse: collapse; font-size:13px; }
           th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
           th { font-weight:600; color:var(--muted); font-size:12px; }
@@ -276,12 +280,11 @@ enum SearchResultExporter {
           ul.bars { list-style:none; margin:0; padding:0; }
           ul.bars li { display:flex; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
           ul.bars .name { width: 160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-          ul.bars .bar { flex:1; height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
-          ul.bars .bar i { display:block; height:100%; background:var(--accent); }
+          ul.bars .bar { flex:1; display:flex; align-items:center; }
           ul.bars .n { width:36px; text-align:right; color:var(--muted); font-variant-numeric: tabular-nums; }
           footer { margin-top:34px; padding-top:14px; border-top:1px solid var(--line);
                    color:var(--muted); font-size:12px; }
-          @media print { body { padding:0; } .tile, table { break-inside: avoid; } }
+          @media print { body { padding:0; } .tile, table, .charts { break-inside: avoid; } }
         </style>
         </head>
         <body><div class="wrap">
@@ -295,6 +298,12 @@ enum SearchResultExporter {
             <div class="tile"><b>\(escapeHTML(formatDuration(overview.timeSpan)))</b><span>时间跨度</span></div>
           </div>
 
+          <h2>图表</h2>
+          <div class="charts">
+            <div>\(timeSVG)</div>
+            <div>\(donutSVG)</div>
+          </div>
+
           <h2>命中明细</h2>
           <table>
             <thead><tr><th>录音</th><th>时间</th><th>片段</th><th>上下文</th></tr></thead>
@@ -303,9 +312,6 @@ enum SearchResultExporter {
 
           <h2>来源排行</h2>
           <ul class="bars">\(sourceRows)</ul>
-
-          <h2>时间分布</h2>
-          <ul class="bars">\(timeRows)</ul>
 
           <footer>由「AI录音」导出 · 全部数据仅存本机</footer>
         </div></body></html>

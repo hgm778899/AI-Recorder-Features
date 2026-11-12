@@ -200,6 +200,61 @@ enum SpeakerClustering {
         return result
     }
 
+    /// 合并两个簇（手动纠错：聚错了，把两个人并成一个）
+    /// - Parameters:
+    ///   - intoIndex: 主簇索引（合并到这个簇）
+    ///   - fromIndex: 被合并的簇索引
+    /// - Returns: 合并后的簇名
+    @discardableResult
+    static func merge(clusters: [Cluster], intoIndex: Int, fromIndex: Int) -> String {
+        guard clusters.indices.contains(intoIndex), clusters.indices.contains(fromIndex),
+              intoIndex != fromIndex else { return "" }
+        var newClusters = clusters
+        let target = newClusters[intoIndex]
+        let source = newClusters[fromIndex]
+        var merged = target
+        merged.samples = target.samples + source.samples
+        merged.centroid = centroid(of: merged.samples)
+        merged.avgDistance = merged.samples.isEmpty ? 0 : merged.samples.reduce(0.0) { sum, s in
+            sum + distance(merged.centroid, normalize(s.feature))
+        } / Double(merged.samples.count)
+        newClusters[intoIndex] = merged
+        newClusters.remove(at: fromIndex)
+        return merged.name
+    }
+
+    /// 拆分簇：把某个说话人从簇里分离出来（聚错了，把一个人拆成两个）
+    ///
+    /// - Parameters:
+    ///   - clusters: 簇列表
+    ///   - clusterIndex: 所在簇
+    ///   - sampleID: 要拆出的样本 id
+    ///   - newName: 新簇的名字（空则自动命名）
+    /// - Returns: (更新后的簇列表, 新簇名)
+    static func split(clusters: [Cluster],
+                      clusterIndex: Int,
+                      sampleID: UUID,
+                      newName: String = "") -> ([Cluster], String) {
+        guard clusters.indices.contains(clusterIndex),
+              let sample = clusters[clusterIndex].samples.first(where: { $0.id == sampleID }) else {
+            return (clusters, "")
+        }
+        var newClusters = clusters
+        // 从原簇移除
+        var remaining = newClusters[clusterIndex].samples
+        remaining.removeAll { $0.id == sampleID }
+        var updated = newClusters[clusterIndex]
+        updated.samples = remaining
+        updated.centroid = centroid(of: remaining)
+        newClusters[clusterIndex] = updated
+
+        // 新建簇
+        let name = newName.isEmpty ? nextName(used: newClusters.map(\.name)) : newName
+        let newCluster = Cluster(name: name, samples: [sample], centroid: normalize(sample.feature))
+        newClusters.append(newCluster)
+        return (newClusters, name)
+    }
+
     /// 完整流程：采样 → 聚类 → 生成映射
     static func analyze(recordings: [RecordingStore.Recording],
                         namedPrints: [String: [Double]] = [:],
@@ -405,7 +460,7 @@ enum SpeakerClustering {
     }
 
     /// 簇质心
-    private static func centroid(of samples: [Sample]) -> [Double] {
+    static func centroid(of samples: [Sample]) -> [Double] {
         guard let first = samples.first else { return [] }
         var sum = [Double](repeating: 0, count: first.feature.count)
         for s in samples {

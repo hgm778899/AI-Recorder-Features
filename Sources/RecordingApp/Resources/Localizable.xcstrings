@@ -12368,6 +12368,198 @@
           }
         }
       }
+    },
+    "并入「{name}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "并入「{name}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge into \"{name}\""
+          }
+        }
+      }
+    },
+    "把这个人并入另一个分组": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把这个人并入另一个分组"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge this person into another group"
+          }
+        }
+      }
+    },
+    "把这个说话人拆成单独一组": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把这个说话人拆成单独一组"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split this speaker into its own group"
+          }
+        }
+      }
+    },
+    "已合并分组": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已合并分组"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups merged"
+          }
+        }
+      }
+    },
+    "已拆出「{name}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拆出「{name}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split out \"{name}\""
+          }
+        }
+      }
+    },
+    "写入系统通讯录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入系统通讯录"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write to Contacts"
+          }
+        }
+      }
+    },
+    "没有通讯录权限，请在系统设置里开启": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有通讯录权限，请在系统设置里开启"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contacts permission — enable it in Settings"
+          }
+        }
+      }
+    },
+    "已写入 {count} 人到通讯录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已写入 {count} 人到通讯录"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote {count} people to Contacts"
+          }
+        }
+      }
+    },
+    "已写入 {count} 人到通讯录，跳过 {count2} 个已存在": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已写入 {count} 人到通讯录，跳过 {count2} 个已存在"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote {count} people to Contacts, skipped {count2} existing"
+          }
+        }
+      }
+    },
+    "写入通讯录失败：{msg}": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入通讯录失败：{msg}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing to Contacts failed: {msg}"
+          }
+        }
+      }
+    },
+    "新对话": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新对话"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New chat"
+          }
+        }
+      }
+    },
+    "检索中…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检索中…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrieving…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
