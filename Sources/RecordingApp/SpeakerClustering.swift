@@ -1,0 +1,249 @@
+import Foundation
+import AVFoundation
+
+/// 跨录音说话人聚类：把不同录音里的「说话人1/说话人2…」按声纹归并成同一个人。
+///
+/// 单条录音内的说话人分离只能给出「说话人1、说话人2」，不同录音之间编号互不相干。
+/// 这里用声学特征（F0 + 频谱质心 + 过零率 + 能量）做层次聚类，
+/// 把所有录音里的说话人聚成若干「真实人」，再统一重命名。
+///
+/// 已注册的声纹（VoiceprintStore 里的姓名）作为「锚点」优先参与聚类，
+/// 聚类后对应簇直接用真实姓名。
+enum SpeakerClustering {
+
+    /// 一个说话人样本（某条录音里的某个说话人）
+    struct Sample: Identifiable, Equatable {
+        let id = UUID()
+        /// 录音 id
+        let recordingID: UUID
+        /// 录音内原始说话人名（「说话人1」等）
+        let rawSpeaker: String
+        /// 该说话人在这条录音里的说话总时长
+        let totalDuration: Double
+        /// 特征向量
+        let feature: [Double]
+        /// 是否为已注册声纹（真实姓名）
+        let isNamed: Bool
+    }
+
+    /// 一个聚类结果（一个人）
+    struct Cluster: Identifiable, Equatable {
+        let id = UUID()
+        /// 统一后的名字（真实姓名或「人物 A」）
+        var name: String
+        /// 簇内样本
+        var samples: [Sample]
+        /// 簇的质心
+        var centroid: [Double]
+        /// 簇内平均距离（越小越紧密）
+        var avgDistance: Double = 0
+
+        var sampleCount: Int { samples.count }
+        /// 覆盖的录音数
+        var recordingCount: Int { Set(samples.map(\.recordingID)).count }
+        /// 总时长
+        var totalDuration: Double { samples.reduce(0) { $0 + $1.totalDuration } }
+    }
+
+    /// 聚类结果：录音 + 原说话人 → 统一名字
+    struct Result {
+        /// 全部簇
+        var clusters: [Cluster] = []
+        /// (录音id, 原说话人名) → 统一名
+        var mapping: [String: String] = [:]
+
+        static func key(_ recordingID: UUID, _ speaker: String) -> String {
+            "\(recordingID.uuidString)|\(speaker)"
+        }
+    }
+
+    enum ClusterError: LocalizedError {
+        case noData
+        case failed
+
+        var errorDescription: String? {
+            switch self {
+            case .noData: return String(localized: "没有可用于聚类的说话人数据")
+            case .failed: return String(localized: "声纹聚类失败")
+            }
+        }
+    }
+
+    // MARK: - 采样
+
+    /// 从录音中提取所有说话人的特征样本
+    ///
+    /// 每条录音的每个说话人取其**说话时长最长**的一段做特征（噪声更少）。
+    static func collectSamples(recordings: [RecordingStore.Recording],
+                               namedPrints: [String: [Double]] = [:]) -> [Sample] {
+        var samples: [Sample] = []
+
+        for rec in recordings {
+            // 按说话人聚合分段
+            var bySpeaker: [String: [(start: Double, end: Double)]] = [:]
+            let segs = rec.segments.sorted { $0.time < $1.time }
+            for (i, seg) in segs.enumerated() {
+                guard let name = seg.speaker, !name.isEmpty else { continue }
+                let end = (i + 1 < segs.count) ? segs[i + 1].time : rec.duration
+                guard end > seg.time else { continue }
+                bySpeaker[name, default: []].append((seg.time, end))
+            }
+
+            for (speaker, ranges) in bySpeaker {
+                let total = ranges.reduce(0.0) { $0 + ($1.end - $1.start) }
+                guard total > 0 else { continue }
+
+                // 取最长的一段
+                let longest = ranges.max { ($0.end - $0.start) < ($1.end - $1.start) }!
+                let feature = SpeakerFeatures.extract(url: rec.url,
+                                                     start: longest.start,
+                                                     end: longest.end)
+                guard let f = feature else { continue }
+
+                samples.append(Sample(recordingID: rec.id,
+                                      rawSpeaker: speaker,
+                                      totalDuration: total,
+                                      feature: f,
+                                      isNamed: false))
+            }
+        }
+
+        // 已注册声纹作为锚点样本加入
+        for (name, feature) in namedPrints {
+            guard !feature.isEmpty else { continue }
+            samples.append(Sample(recordingID: UUID(),   // 占位 id，不参与录音映射
+                                  rawSpeaker: name,
+                                  totalDuration: 0,
+                                  feature: feature,
+                                  isNamed: true))
+        }
+
+        return samples
+    }
+
+    // MARK: - 聚类
+
+    /// 层次聚类（单遍凝聚法）
+    ///
+    /// 1. 每个样本自成一簇
+    /// 2. 反复找距离最近的两簇，低于阈值就合并
+    /// 3. 直到没有可合并的簇
+    ///
+    /// - Parameters:
+    ///   - samples: 样本
+    ///   - threshold: 合并阈值（越小越严格）
+    static func cluster(samples: [Sample], threshold: Double = 0.28) -> [Cluster] {
+        guard !samples.isEmpty else { return [] }
+
+        // 初始簇
+        var clusters: [Cluster] = samples.map { s in
+            Cluster(name: "", samples: [s], centroid: normalize(s.feature))
+        }
+
+        // 单遍凝聚
+        var merged = true
+        while merged && clusters.count > 1 {
+            merged = false
+            var bestI = -1, bestJ = -1
+            var bestD = Double.greatestFiniteMagnitude
+
+            for i in 0..<(clusters.count - 1) {
+                for j in (i + 1)..<clusters.count {
+                    let d = distance(clusters[i].centroid, clusters[j].centroid)
+                    if d < bestD { bestD = d; bestI = i; bestJ = j }
+                }
+            }
+
+            if bestI >= 0, bestD < threshold {
+                let a = clusters[bestI], b = clusters[bestJ]
+                let all = a.samples + b.samples
+                let centroid = centroid(of: all)
+                let avgD = all.isEmpty ? 0 : all.reduce(0.0) { sum, s in
+                    sum + distance(centroid, normalize(s.feature))
+                } / Double(all.count)
+
+                let mergedCluster = Cluster(name: "",
+                                            samples: all,
+                                            centroid: centroid,
+                                            avgDistance: avgD)
+                // 替换两个簇（保持顺序：合并后的簇放到靠前位置）
+                let keep = bestJ
+                clusters[keep] = mergedCluster
+                clusters.remove(at: bestI)
+                merged = true
+            }
+        }
+
+        // 命名：含已注册姓名的簇用该姓名；否则按说话总时长从多到少给「人物 A/B/…」
+        var named: [Int: String] = [:]
+        for (i, c) in clusters.enumerated() {
+            if let namedSample = c.samples.first(where: { $0.isNamed }) {
+                named[i] = namedSample.rawSpeaker
+            }
+        }
+        // 按总时长降序编号
+        let order = clusters.indices.sorted { clusters[$0].totalDuration > clusters[$1].totalDuration }
+        var letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        var letterIdx = 0
+        var result: [Cluster] = []
+        for idx in order {
+            var c = clusters[idx]
+            if let n = named[idx] {
+                c.name = n
+            } else {
+                let ch = letters[letterIdx % letters.count]
+                letterIdx += 1
+                c.name = String(localized: "人物 \(String(ch))")
+            }
+            result.append(c)
+        }
+        return result
+    }
+
+    /// 完整流程：采样 → 聚类 → 生成映射
+    static func analyze(recordings: [RecordingStore.Recording],
+                        namedPrints: [String: [Double]] = [:],
+                        threshold: Double = 0.28) throws -> Result {
+        let samples = collectSamples(recordings: recordings, namedPrints: namedPrints)
+        guard !samples.isEmpty else { throw ClusterError.noData }
+
+        let clusters = cluster(samples: samples, threshold: threshold)
+        var mapping: [String: String] = [:]
+        for c in clusters {
+            for s in c.samples where !s.isNamed {
+                mapping[Result.key(s.recordingID, s.rawSpeaker)] = c.name
+            }
+        }
+        return Result(clusters: clusters, mapping: mapping)
+    }
+
+    // MARK: - 向量工具
+
+    /// 归一化（与 Voiceprint 一致：除以最大绝对值）
+    private static func normalize(_ v: [Double]) -> [Double] {
+        let m = max(1e-6, v.map { abs($0) }.max() ?? 1)
+        return v.map { $0 / m }
+    }
+
+    /// 欧氏距离
+    private static func distance(_ a: [Double], _ b: [Double]) -> Double {
+        var s = 0.0
+        for i in 0..<min(a.count, b.count) {
+            let d = a[i] - b[i]
+            s += d * d
+        }
+        return sqrt(s)
+    }
+
+    /// 簇质心
+    private static func centroid(of samples: [Sample]) -> [Double] {
+        guard let first = samples.first else { return [] }
+        var sum = [Double](repeating: 0, count: first.feature.count)
+        for s in samples {
+            let f = normalize(s.feature)
+            for i in 0..<min(sum.count, f.count) { sum[i] += f[i] }
+        }
+        let n = Double(samples.count)
+        return sum.map { $0 / n }
+    }
+}

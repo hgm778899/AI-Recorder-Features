@@ -22,7 +22,7 @@ enum SearchResultExporter {
 
     /// 导出格式
     enum Format: String, CaseIterable, Identifiable {
-        case csv, markdown, json
+        case csv, markdown, json, pdf, html
 
         var id: String { rawValue }
 
@@ -31,6 +31,8 @@ enum SearchResultExporter {
             case .csv: return "CSV"
             case .markdown: return "Markdown"
             case .json: return "JSON"
+            case .pdf: return "PDF"
+            case .html: return "HTML"
             }
         }
 
@@ -39,6 +41,8 @@ enum SearchResultExporter {
             case .csv: return "tablecells"
             case .markdown: return "text.alignleft"
             case .json: return "curlybraces"
+            case .pdf: return "doc.richtext"
+            case .html: return "globe"
             }
         }
 
@@ -47,6 +51,8 @@ enum SearchResultExporter {
             case .csv: return "csv"
             case .markdown: return "md"
             case .json: return "json"
+            case .pdf: return "pdf"
+            case .html: return "html"
             }
         }
     }
@@ -168,6 +174,138 @@ enum SearchResultExporter {
         return try encoder.encode(bundle)
     }
 
+    // MARK: - HTML
+
+    /// 生成 HTML（自包含样式，可直接浏览器打开 / 打印成 PDF）
+    static func html(groups: [GlobalSearch.Group], query: String) -> String {
+        let overview = SearchAggregation.overview(groups: groups)
+        let total = GlobalSearch.totalHits(groups)
+
+        var rows = ""
+        for group in groups {
+            for r in group.results {
+                rows += """
+                <tr>
+                  <td class="rec">\(escapeHTML(group.recordingTitle))</td>
+                  <td class="time">\(escapeHTML(formatDuration(r.time)))</td>
+                  <td class="snip">\(escapeHTML(r.snippet))</td>
+                  <td class="ctx">\(escapeHTML(r.context))</td>
+                </tr>
+                """
+            }
+        }
+
+        // 来源排行
+        var sourceRows = ""
+        for s in SearchAggregation.bySource(groups: groups, limit: 20) {
+            let pct = overview.totalHits > 0 ? Int(Double(s.count) / Double(overview.totalHits) * 100) : 0
+            sourceRows += """
+            <li><span class="name">\(escapeHTML(s.title))</span>
+                <span class="bar"><i style="width:\(pct)%"></i></span>
+                <span class="n">\(s.count)</span></li>
+            """
+        }
+
+        // 时间分布（纯 CSS 条形，无需 JS 图表库）
+        var timeRows = ""
+        let buckets = SearchAggregation.byTime(groups: groups, granularity: .hour)
+        let maxCount = max(1, buckets.map(\.count).max() ?? 1)
+        for b in buckets where b.count > 0 {
+            let pct = Int(Double(b.count) / Double(maxCount) * 100)
+            timeRows += """
+            <li><span class="name">\(escapeHTML(b.label))</span>
+                <span class="bar"><i style="width:\(pct)%"></i></span>
+                <span class="n">\(b.count)</span></li>
+            """
+        }
+
+        return """
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>搜索结果：\(escapeHTML(query))</title>
+        <style>
+          :root { --fg:#1a1a1f; --muted:#6b6b76; --line:#e6e6ec; --accent:#0a84ff; }
+          @media (prefers-color-scheme: dark) {
+            :root { --fg:#f2f2f7; --muted:#9a9aa6; --line:#2a2a32; --accent:#0a84ff; }
+          }
+          * { box-sizing: border-box; }
+          body { margin:0; padding:32px 20px; background:#fff; color:var(--fg);
+                 font:15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+          @media (prefers-color-scheme: dark) { body { background:#0d0d12; } }
+          .wrap { max-width: 980px; margin: 0 auto; }
+          h1 { font-size: 22px; margin: 0 0 4px; }
+          .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+          .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:26px; }
+          .tile { flex:1 1 130px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+          .tile b { display:block; font-size:20px; font-weight:600; }
+          .tile span { color:var(--muted); font-size:12px; }
+          h2 { font-size:15px; margin:26px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+          table { width:100%; border-collapse: collapse; font-size:13px; }
+          th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+          th { font-weight:600; color:var(--muted); font-size:12px; }
+          td.time { font-family: ui-monospace, Menlo, monospace; color:var(--accent); white-space:nowrap; }
+          td.rec { font-weight:500; white-space:nowrap; }
+          td.snip { font-weight:600; }
+          td.ctx { color:var(--muted); }
+          ul.bars { list-style:none; margin:0; padding:0; }
+          ul.bars li { display:flex; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
+          ul.bars .name { width: 160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+          ul.bars .bar { flex:1; height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+          ul.bars .bar i { display:block; height:100%; background:var(--accent); }
+          ul.bars .n { width:36px; text-align:right; color:var(--muted); font-variant-numeric: tabular-nums; }
+          footer { margin-top:34px; padding-top:14px; border-top:1px solid var(--line);
+                   color:var(--muted); font-size:12px; }
+          @media print { body { padding:0; } .tile, table { break-inside: avoid; } }
+        </style>
+        </head>
+        <body><div class="wrap">
+          <h1>搜索结果：\(escapeHTML(query))</h1>
+          <div class="sub">共 \(total) 处命中，来自 \(overview.recordingCount) 条录音 · 导出于 \(escapeHTML(dateText()))</div>
+
+          <div class="stats">
+            <div class="tile"><b>\(total)</b><span>处命中</span></div>
+            <div class="tile"><b>\(overview.recordingCount)</b><span>条录音</span></div>
+            <div class="tile"><b>\(String(format: "%.1f", overview.averagePerRecording))</b><span>平均每条</span></div>
+            <div class="tile"><b>\(escapeHTML(formatDuration(overview.timeSpan)))</b><span>时间跨度</span></div>
+          </div>
+
+          <h2>命中明细</h2>
+          <table>
+            <thead><tr><th>录音</th><th>时间</th><th>片段</th><th>上下文</th></tr></thead>
+            <tbody>\(rows)</tbody>
+          </table>
+
+          <h2>来源排行</h2>
+          <ul class="bars">\(sourceRows)</ul>
+
+          <h2>时间分布</h2>
+          <ul class="bars">\(timeRows)</ul>
+
+          <footer>由「AI录音」导出 · 全部数据仅存本机</footer>
+        </div></body></html>
+        """
+    }
+
+    /// HTML 转义
+    static func escapeHTML(_ value: String) -> String {
+        value.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
+    }
+
+    /// 当前日期文本
+    private static func dateText() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: Date())
+    }
+
     // MARK: - 写文件
 
     /// 导出到临时目录，返回文件 URL
@@ -191,8 +329,36 @@ enum SearchResultExporter {
         case .json:
             let data = try json(groups: groups, query: query)
             try data.write(to: url, options: .atomic)
+        case .html:
+            let text = html(groups: groups, query: query)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        case .pdf:
+            let lines = pdfLines(groups: groups, query: query)
+            try DocumentExporter.exportPDF(title: String(localized: "搜索结果：\(query)"),
+                                          lines: lines, to: url)
         }
         return url
+    }
+
+    /// 生成 PDF 用的行（复用 DocumentExporter 的 CoreText 渲染）
+    private static func pdfLines(groups: [GlobalSearch.Group], query: String) -> [String] {
+        var lines: [String] = []
+        let o = SearchAggregation.overview(groups: groups)
+        lines.append("共 \(o.totalHits) 处命中，来自 \(o.recordingCount) 条录音")
+        lines.append("平均每条 \(String(format: "%.1f", o.averagePerRecording)) 处 · 时间跨度 \(formatDuration(o.timeSpan))")
+        if let top = o.topSource {
+            lines.append("最活跃：\(top.title)（\(top.count) 处）")
+        }
+        lines.append("")
+
+        for group in groups {
+            lines.append("▍\(group.recordingTitle) · \(group.hitCount) 处")
+            for r in group.results {
+                lines.append("  \(formatDuration(r.time))  \(r.snippet)  —  \(r.context)")
+            }
+            lines.append("")
+        }
+        return lines
     }
 
     // MARK: - 转义

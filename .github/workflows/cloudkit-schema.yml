@@ -1,0 +1,89 @@
+name: CloudKit Schema
+
+# 自动部署 iCloud 公共数据库的 schema（SharedTemplate record type）。
+#
+# 触发方式：
+#   - 手动：在 Actions 页面点「Run workflow」
+#   - 推送触发：改动 scripts/deploy_cloudkit_schema.sh 或共享模板模型时
+#
+# 需要的 secrets（Settings → Secrets and variables → Actions）：
+#   CK_API_KEY       CloudKit API 密钥（Developer Portal → CloudKit → API Keys）
+#   CK_API_KEY_ID    API 密钥 ID
+#   CK_TEAM_ID       Apple Developer Team ID
+#
+# 变量（Settings → Variables）：
+#   CK_ENVIRONMENT   development | production（默认 development）
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: '部署环境'
+        required: true
+        default: 'development'
+        type: choice
+        options:
+          - development
+          - production
+  push:
+    paths:
+      - 'scripts/deploy_cloudkit_schema.sh'
+      - 'Sources/RecordingApp/TemplateCloudShare.swift'
+      - 'Sources/RecordingApp/SummaryTemplate.swift'
+  schedule:
+    # 每周一 03:17 UTC 巡检一次（确认 schema 仍在）
+    - cron: '17 3 * * 1'
+
+concurrency:
+  group: cloudkit-schema-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 部署 CloudKit Schema
+    runs-on: macos-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 校验脚本语法
+        run: bash -n scripts/deploy_cloudkit_schema.sh
+
+      - name: 校验环境变量
+        env:
+          CK_API_KEY: ${{ secrets.CK_API_KEY }}
+          CK_API_KEY_ID: ${{ secrets.CK_API_KEY_ID }}
+          CK_TEAM_ID: ${{ secrets.CK_TEAM_ID }}
+        run: |
+          missing=0
+          for v in CK_API_KEY CK_API_KEY_ID CK_TEAM_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::缺少 secret $v"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::notice::请在 Settings → Secrets and variables → Actions 中配置上述 secrets"
+            exit 1
+          fi
+
+      - name: 部署 schema
+        env:
+          CK_API_KEY: ${{ secrets.CK_API_KEY }}
+          CK_API_KEY_ID: ${{ secrets.CK_API_KEY_ID }}
+          CK_TEAM_ID: ${{ secrets.CK_TEAM_ID }}
+          CK_ENVIRONMENT: ${{ inputs.environment || vars.CK_ENVIRONMENT || 'development' }}
+        run: |
+          ./scripts/deploy_cloudkit_schema.sh "$CK_ENVIRONMENT"
+
+      - name: 上传部署日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudkit-deploy-log
+          path: |
+            /tmp/cloudkit-deploy.log
+          if-no-files-found: ignore
+          retention-days: 7

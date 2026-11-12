@@ -51,6 +51,10 @@ struct RecordingsListView: View {
     @State private var globalJumpTarget: GlobalSearch.Result?
     /// 全局搜索的来源筛选（只看某条录音）
     @State private var globalSourceFilter: UUID?
+    /// 全局搜索排序方式
+    @State private var globalSortMode: GlobalSearch.SortMode = .time
+    /// 是否显示跨录音声纹聚类面板
+    @State private var showSpeakerCluster = false
     @State private var tagTarget: RecordingStore.Recording?
     @State private var showMap = false
     @State private var showKnowledge = false
@@ -168,14 +172,26 @@ struct RecordingsListView: View {
         .onChange(of: globalSearchMode) { _, _ in recomputeGlobal() }
         .onChange(of: globalMode) { _, _ in recomputeGlobal() }
         .onChange(of: globalCaseSensitive) { _, _ in recomputeGlobal() }
+        .onChange(of: globalSortMode) { _, _ in recomputeGlobal() }
         .onReceive(NotificationCenter.default.publisher(for: .demoGlobalSearch)) { note in
             guard let q = note.object as? String else { return }
             globalSearchMode = true
             query = q
+            if CommandLine.arguments.contains("--demo-semantic") {
+                globalSortMode = .semantic
+            }
             recomputeGlobal()
         }
         .onChange(of: store.cloud.statusText) { _, newVal in
             if !newVal.isEmpty { showToast(newVal) }
+        }
+        .sheet(isPresented: $showSpeakerCluster) {
+            SpeakerClusterSheet()
+                .environmentObject(store)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .speakerClusterApplied)) { note in
+            let n = note.object as? Int ?? 0
+            showToast(String(localized: "已统一 \(n) 条录音的说话人命名"))
         }
     }
 
@@ -486,6 +502,11 @@ struct RecordingsListView: View {
             } label: {
                 Label("问所有录音", systemImage: "books.vertical.fill")
             }
+            Button {
+                showSpeakerCluster = true
+            } label: {
+                Label("跨录音声纹聚类", systemImage: "person.3.sequence.fill")
+            }
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 12, weight: .medium))
@@ -718,6 +739,27 @@ struct RecordingsListView: View {
 
                 Spacer(minLength: 0)
 
+                // 语义排序
+                Button {
+                    globalSortMode = globalSortMode == .time ? .semantic : .time
+                    recomputeGlobal()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: globalSortMode.icon)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(globalSortMode.title)
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(globalSortMode == .semantic ? Color.white : Theme.text(0.55))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(globalSortMode == .semantic ? theme.accent : Theme.surface(0.05), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(globalSortMode == .semantic
+                      ? String(localized: "按语义相关度排序（说法不同但意思相同排前面）")
+                      : String(localized: "按时间排序"))
+
                 Text(String(localized: "\(GlobalSearch.totalHits(globalGroups)) 处命中 · \(globalGroups.count) 条录音"))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text(0.4))
@@ -854,6 +896,11 @@ struct RecordingsListView: View {
                                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(theme.accent.opacity(0.7))
                         }
+                        if globalSortMode == .semantic, result.semanticScore > 0 {
+                            Text(String(format: "%.0f%%", result.semanticScore * 100))
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(theme.accent.opacity(0.55))
+                        }
                         Image(systemName: "arrow.right.circle")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.text(0.3))
@@ -935,13 +982,19 @@ struct RecordingsListView: View {
         }
         let mode = globalMode
         let cs = globalCaseSensitive
+        let sortMode = globalSortMode
         let recordings = store.recordings
         globalBusy = true
         Task.detached(priority: .userInitiated) {
-            let groups = GlobalSearch.search(query: q,
-                                              recordings: recordings,
-                                              mode: mode,
-                                              caseSensitive: cs)
+            var groups = GlobalSearch.search(query: q,
+                                             recordings: recordings,
+                                             mode: mode,
+                                             caseSensitive: cs)
+            if sortMode == .semantic {
+                groups = GlobalSearch.sortBySemantic(groups,
+                                                     query: q,
+                                                     isSemanticAvailable: SemanticSearch.isAvailable)
+            }
             await MainActor.run {
                 self.globalGroups = groups
                 self.globalBusy = false

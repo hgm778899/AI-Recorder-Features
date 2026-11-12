@@ -68,6 +68,10 @@ struct PlayerView: View {
     @State private var editingTranscript = false
     @State private var renameTarget: String? = nil
     @State private var renameText = ""
+    /// 当前是否处于标记多选模式
+    @State private var markerSelectionMode = false
+    /// 多选模式下已选中的标记 id
+    @State private var selectedMarkerIDs: Set<String> = []
     /// 正在编辑的标记点
     @State private var editingMarker: RecordingMarker?
     /// 标记分组筛选（空 = 全部）
@@ -143,6 +147,7 @@ struct PlayerView: View {
                             VStack(spacing: 10) {
                                 languageRow
                                 if !markers.isEmpty { markerChips }
+                                if !markers.isEmpty && markerSelectionMode { markerBatchBar }
                                 if !markers.isEmpty {
                                     MarkerTimelineView(
                                         markers: markers,
@@ -160,6 +165,16 @@ struct PlayerView: View {
                                             showToast(String(localized: "标记已移到 \(formatDuration(newTime))"))
                                             Haptics.impact()
                                         },
+                                        onToggleSelect: { m in
+                                            if selectedMarkerIDs.contains(m.id) {
+                                                selectedMarkerIDs.remove(m.id)
+                                            } else {
+                                                selectedMarkerIDs.insert(m.id)
+                                            }
+                                            Haptics.impact()
+                                        },
+                                        selectionMode: markerSelectionMode,
+                                        selectedIDs: selectedMarkerIDs,
                                         glassNamespace: glassNS
                                     )
                                     .id("markerTimeline")
@@ -215,6 +230,14 @@ struct PlayerView: View {
                             }
                         }
                     }
+                    // 开发预览：--demo-select 滚到标记 chips（多选面板在其下方）
+                    if CommandLine.arguments.contains("--demo-select") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                proxy.scrollTo("markerChips", anchor: .top)
+                            }
+                        }
+                    }
                     // 开发预览：--demo-timeline 滚到标记时间轴
                     if CommandLine.arguments.contains("--demo-timeline") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
@@ -260,6 +283,13 @@ struct PlayerView: View {
             if CommandLine.arguments.contains("--demo-fuzzy") {
                 findMode = .fuzzy
                 findQuery = "黄石话"
+            }
+            // 开发预览：--demo-select 进入标记多选模式并预选几个
+            if CommandLine.arguments.contains("--demo-select") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    markerSelectionMode = true
+                    selectedMarkerIDs = Set(markers.prefix(3).map(\.id))
+                }
             }
             // 开发预览：--demo-marker 直接打开标记编辑面板
             if CommandLine.arguments.contains("--demo-marker") {
@@ -692,6 +722,24 @@ struct PlayerView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text(0.45))
                 Spacer()
+                // 多选按钮
+                Button {
+                    markerSelectionMode.toggle()
+                    if !markerSelectionMode { selectedMarkerIDs.removeAll() }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: markerSelectionMode ? "checkmark.circle.fill" : "checklist")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(markerSelectionMode ? String(localized: "完成") : String(localized: "多选"))
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(markerSelectionMode ? Color.white : Theme.text(0.6))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(markerSelectionMode ? theme.accent : Theme.surface(0.07), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "批量选择标记"))
                 // 分组筛选
                 if !markerGroupOptions.isEmpty {
                     Menu {
@@ -727,11 +775,20 @@ struct PlayerView: View {
             }
             FlowRow(spacing: 6) {
                 ForEach(filteredMarkers) { m in
+                    let on = selectedMarkerIDs.contains(m.id)
                     MarkerChip(
                         marker: m,
                         color: markerColor(m),
+                        selected: on,
+                        selectionMode: markerSelectionMode,
                         onTap: {
-                            seek(toFraction: totalDuration > 0 ? m.time / totalDuration : 0)
+                            if markerSelectionMode {
+                                if on { selectedMarkerIDs.remove(m.id) }
+                                else { selectedMarkerIDs.insert(m.id) }
+                                Haptics.impact()
+                            } else {
+                                seek(toFraction: totalDuration > 0 ? m.time / totalDuration : 0)
+                            }
                         },
                         onEdit: { editingMarker = m },
                         onDelete: {
@@ -749,6 +806,7 @@ struct PlayerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(radius: 18, unionID: "markerChips", namespace: glassNS)
         .padding(.horizontal, 24)
+        .id("markerChips")
         .sheet(item: $editingMarker) { m in
             MarkerEditorSheet(marker: m, groups: groupStore.groups) { updated in
                 store.updateMarker(updated, for: recording)
@@ -778,6 +836,129 @@ struct PlayerView: View {
         let gi = groupStore.colorIndex(of: marker.group)
         if gi >= 0 { return MarkerPalette.color(at: gi) }
         return theme.accent
+    }
+
+    /// 标记分组管理面板（多选时显示）
+    private var markerBatchBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(String(localized: "已选 \(selectedMarkerIDs.count) 个标记"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.7))
+                Spacer()
+                Button {
+                    selectedMarkerIDs.removeAll()
+                    markerSelectionMode = false
+                } label: {
+                    Text(String(localized: "取消"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.55))
+                }
+                .buttonStyle(.plain)
+            }
+
+            // 批量改分组
+            FlowRow(spacing: 6) {
+                ForEach(groupStore.groups) { g in
+                    Button {
+                        applyBatchGroup(g.name)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Circle().fill(MarkerPalette.color(at: g.colorIndex)).frame(width: 6, height: 6)
+                            Text(g.name).font(.system(size: 11))
+                        }
+                        .foregroundStyle(Theme.text(0.7))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Theme.surface(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // 批量改颜色 + 删除
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(Array(MarkerPalette.names.enumerated()), id: \.offset) { idx, name in
+                        Button {
+                            applyBatchColor(idx)
+                        } label: {
+                            Label(name, systemImage: "circle.fill")
+                        }
+                    }
+                } label: {
+                    Label(String(localized: "改颜色"), systemImage: "paintpalette")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(theme.accent.opacity(0.12), in: Capsule())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+
+                Button {
+                    deleteSelectedMarkers()
+                } label: {
+                    Label(String(localized: "删除"), systemImage: "trash")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.red.opacity(0.85))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color.red.opacity(0.10), in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glass(radius: 18, unionID: "markerBatchBar", namespace: glassNS)
+        .padding(.horizontal, 24)
+    }
+
+    /// 批量把选中的标记归入某分组
+    private func applyBatchGroup(_ groupName: String) {
+        let ids = selectedMarkerIDs
+        var count = 0
+        for m in markers where ids.contains(m.id) {
+            var updated = m
+            updated.group = groupName
+            store.updateMarker(updated, for: recording)
+            count += 1
+        }
+        selectedMarkerIDs.removeAll()
+        markerSelectionMode = false
+        showToast(String(localized: "已把 \(count) 个标记归入「\(groupName)」"))
+    }
+
+    /// 批量改颜色
+    private func applyBatchColor(_ colorIndex: Int) {
+        let ids = selectedMarkerIDs
+        var count = 0
+        for m in markers where ids.contains(m.id) {
+            var updated = m
+            updated.colorIndex = colorIndex
+            store.updateMarker(updated, for: recording)
+            count += 1
+        }
+        selectedMarkerIDs.removeAll()
+        markerSelectionMode = false
+        showToast(String(localized: "已修改 \(count) 个标记颜色"))
+    }
+
+    /// 批量删除
+    private func deleteSelectedMarkers() {
+        let ids = selectedMarkerIDs
+        var count = 0
+        for m in markers where ids.contains(m.id) {
+            store.removeMarker(m, for: recording)
+            count += 1
+        }
+        selectedMarkerIDs.removeAll()
+        markerSelectionMode = false
+        showToast(String(localized: "已删除 \(count) 个标记"))
     }
 
     private var transcriptPanel: some View {

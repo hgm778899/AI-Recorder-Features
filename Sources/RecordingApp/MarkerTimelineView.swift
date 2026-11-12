@@ -10,6 +10,12 @@ struct MarkerTimelineView: View {
     var onSelect: ((RecordingMarker) -> Void)?
     /// 拖拽移动标记后的回调（时间 + 新位置）
     var onMove: ((RecordingMarker, Double) -> Void)?
+    /// 多选模式下点按标记的回调
+    var onToggleSelect: ((RecordingMarker) -> Void)?
+    /// 当前是否处于多选模式
+    var selectionMode: Bool = false
+    /// 已选中的标记 id 集合
+    var selectedIDs: Set<String> = []
     /// 玻璃 union 的命名空间（与播放器其他面板共享）
     var glassNamespace: Namespace.ID? = nil
 
@@ -102,7 +108,8 @@ struct MarkerTimelineView: View {
                             .frame(maxHeight: .infinity)
                             .offset(x: px - 0.75)
 
-                        // 圆点（多标记叠成大点；拖拽中放大高亮）
+                        // 圆点（多标记叠成大点；拖拽中放大高亮；多选时显示选中环）
+                        let isSelected = selectionMode && selectedIDs.contains(bucket.markers[0].id)
                         Circle()
                             .fill(color)
                             .frame(width: isDragging ? 14 : (count > 1 ? 11 : 8),
@@ -115,19 +122,25 @@ struct MarkerTimelineView: View {
                                 }
                             }
                             .overlay {
-                                if isDragging {
+                                if isSelected {
+                                    Circle()
+                                        .strokeBorder(Theme.text(0.95), lineWidth: 2)
+                                        .frame(width: isDragging ? 20 : 14, height: isDragging ? 20 : 14)
+                                } else if isDragging {
                                     Circle()
                                         .strokeBorder(color.opacity(0.5), lineWidth: 2)
                                         .frame(width: 22, height: 22)
                                 }
                             }
-                            .scaleEffect(isDragging ? 1.12 : 1)
+                            .scaleEffect(isDragging ? 1.12 : (isSelected ? 1.15 : 1))
                             .shadow(color: isDragging ? color.opacity(0.5) : .clear, radius: 6)
                             .offset(x: px - (isDragging ? 7 : (count > 1 ? 5.5 : 4)))
                             .contentShape(Circle())
                             .gesture(
                                 DragGesture(minimumDistance: 2)
                                     .onChanged { value in
+                                        // 多选模式下不进入拖拽
+                                        guard !selectionMode else { return }
                                         guard count == 1, let m = bucket.markers.first else { return }
                                         if draggingID == nil {
                                             draggingID = m.id
@@ -138,6 +151,7 @@ struct MarkerTimelineView: View {
                                         dragTime = min(max(0, newTime), duration)
                                     }
                                     .onEnded { _ in
+                                        guard !selectionMode else { return }
                                         guard count == 1, let m = bucket.markers.first else { return }
                                         let finalTime = min(max(0, dragTime), duration)
                                         let changed = abs(finalTime - m.time) > 0.2
@@ -151,8 +165,14 @@ struct MarkerTimelineView: View {
                                     }
                             )
                             .onTapGesture {
-                                // 点按（未拖拽）→ 打开编辑
                                 guard draggingID == nil else { return }
+                                // 多选模式：点按切换选中
+                                if selectionMode {
+                                    if let m = bucket.markers.first {
+                                        onToggleSelect?(m)
+                                    }
+                                    return
+                                }
                                 if count == 1, let m = bucket.markers.first {
                                     onSelect?(m)
                                 } else {

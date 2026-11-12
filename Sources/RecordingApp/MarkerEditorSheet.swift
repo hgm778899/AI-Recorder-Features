@@ -4,6 +4,10 @@ import SwiftUI
 struct MarkerChip: View {
     let marker: RecordingMarker
     let color: Color
+    /// 是否已选中（多选模式）
+    var selected: Bool = false
+    /// 是否处于多选模式
+    var selectionMode: Bool = false
     var onTap: () -> Void = {}
     var onEdit: () -> Void = {}
     var onDelete: () -> Void = {}
@@ -12,10 +16,17 @@ struct MarkerChip: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            // 分组色点
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
+            // 多选模式的勾选框
+            if selectionMode {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(selected ? color : Theme.text(0.35))
+            } else {
+                // 分组色点
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+            }
 
             Text(formatMarkerTime(marker.time))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
@@ -30,7 +41,12 @@ struct MarkerChip: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(color.opacity(0.12), in: Capsule())
+        .background(selected ? color.opacity(0.22) : color.opacity(0.12), in: Capsule())
+        .overlay {
+            if selected {
+                Capsule().strokeBorder(color.opacity(0.6), lineWidth: 1.5)
+            }
+        }
         .contentShape(Capsule())
         .onTapGesture { onTap() }
         .contextMenu {
@@ -42,7 +58,9 @@ struct MarkerChip: View {
             }
         }
         .accessibilityLabel("\(formatMarkerTime(marker.time)) \(marker.name)")
-        .accessibilityHint(String(localized: "点击跳转，长按可重命名或删除"))
+        .accessibilityHint(selectionMode
+                           ? String(localized: "点按切换选中")
+                           : String(localized: "点击跳转，长按可重命名或删除"))
     }
 
     private func formatMarkerTime(_ t: Double) -> String {

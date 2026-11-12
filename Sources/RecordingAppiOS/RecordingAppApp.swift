@@ -17,7 +17,7 @@ struct RecordingAppApp: App {
                 || args.contains("--demo-find") || args.contains("--demo-marker")
                 || args.contains("--demo-regex") || args.contains("--demo-fuzzy")
                 || args.contains("--demo-template") || args.contains("--demo-share")
-                || args.contains("--demo-timeline") {
+                || args.contains("--demo-timeline") || args.contains("--demo-select") {
                 PlayerView(recording: DemoData.recording())
                     .environmentObject(recorder)
                     .environmentObject(store)

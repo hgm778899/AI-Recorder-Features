@@ -24,6 +24,12 @@
 #
 set -euo pipefail
 
+# 日志：同时输出到终端与日志文件（CI 收集用）
+LOG_FILE="${CK_LOG_FILE:-/tmp/cloudkit-deploy.log}"
+mkdir -p "$(dirname "$LOG_FILE")"
+: > "$LOG_FILE"
+log() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
+
 # ─────────────────────────────────────────────
 # 配置
 # ─────────────────────────────────────────────
@@ -37,13 +43,12 @@ API_BASE="https://api.cloudkit.apple.com/database/v1"
 KEYSTORE="${HOME}/.ck_api_key"
 
 if [[ "$ENVIRONMENT" != "development" && "$ENVIRONMENT" != "production" ]]; then
-  echo "✗ 环境必须是 development 或 production（当前：$ENVIRONMENT）" >&2
+  log "✗ 环境必须是 development 或 production（当前：$ENVIRONMENT）" >&2
   exit 1
 fi
 
 if [[ -z "$API_KEY" || -z "$API_KEY_ID" || -z "$TEAM_ID" ]]; then
-  cat >&2 <<'EOF'
-✗ 缺少 CloudKit API 凭据
+  MISSING_MSG="✗ 缺少 CloudKit API 凭据
 
   需要设置以下环境变量：
     CK_API_KEY      API 密钥内容（Developer Portal → CloudKit → API Keys）
@@ -51,9 +56,9 @@ if [[ -z "$API_KEY" || -z "$API_KEY_ID" || -z "$TEAM_ID" ]]; then
     CK_TEAM_ID      Apple Developer Team ID
 
   示例：
-    CK_API_KEY=xxx CK_API_KEY_ID=yyy CK_TEAM_ID=zzz \
-      ./scripts/deploy_cloudkit_schema.sh production
-EOF
+    CK_API_KEY=xxx CK_API_KEY_ID=yyy CK_TEAM_ID=zzz \\
+      ./scripts/deploy_cloudkit_schema.sh production"
+  log "$MISSING_MSG" >&2
   exit 1
 fi
 
@@ -62,7 +67,7 @@ fi
 # ─────────────────────────────────────────────
 for tool in curl openssl python3; do
   if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "✗ 缺少依赖：$tool" >&2
+    log "✗ 缺少依赖：$tool" >&2
     exit 1
   fi
 done
@@ -105,7 +110,7 @@ api_call() {
 # ─────────────────────────────────────────────
 # 步骤 1：保存 API 密钥
 # ─────────────────────────────────────────────
-echo "▸ 保存 API 密钥到 $KEYSTORE"
+log "▸ 保存 API 密钥到 $KEYSTORE"
 mkdir -p "$(dirname "$KEYSTORE")"
 printf '%s' "$API_KEY" > "$KEYSTORE"
 chmod 600 "$KEYSTORE"
@@ -113,10 +118,10 @@ chmod 600 "$KEYSTORE"
 # ─────────────────────────────────────────────
 # 步骤 2：确保容器存在
 # ─────────────────────────────────────────────
-echo "▸ 检查容器 $CONTAINER"
+log "▸ 检查容器 $CONTAINER"
 CONTAINERS="$(api_call GET "containers" || true)"
 if ! printf '%s' "$CONTAINERS" | grep -q "$CONTAINER"; then
-  echo "  容器不存在，尝试创建…"
+  log "  容器不存在，尝试创建…"
   CREATE_BODY="$(python3 - "$CONTAINER" <<'PY'
 import json, sys
 print(json.dumps({"containerIdentifier": sys.argv[1]}))
@@ -124,12 +129,12 @@ PY
 )"
   RESULT="$(api_call POST "containers" "$CREATE_BODY" || true)"
   if printf '%s' "$RESULT" | grep -q "identifier"; then
-    echo "  ✓ 容器已创建"
+    log "  ✓ 容器已创建"
   else
-    echo "  ! 创建容器未成功（可能已存在或无权限）：$RESULT" >&2
+    log "  ! 创建容器未成功（可能已存在或无权限）：$RESULT" >&2
   fi
 else
-  echo "  ✓ 容器已存在"
+  log "  ✓ 容器已存在"
 fi
 
 # ─────────────────────────────────────────────
@@ -141,7 +146,7 @@ fi
 #   count : Int64   模板数量
 deploy_schema() {
   local env_id="$1"
-  echo "▸ 部署 SharedTemplate schema（$env_id）"
+  log "▸ 部署 SharedTemplate schema（$env_id）"
 
   local body
   body="$(python3 - "$CONTAINER" <<'PY'
@@ -165,11 +170,11 @@ PY
   local result
   result="$(api_call POST "records/$env_id" "$body" || true)"
   if printf '%s' "$result" | grep -qi "recordType"; then
-    echo "  ✓ schema 已部署"
+    log "  ✓ schema 已部署"
   elif printf '%s' "$result" | grep -qi "already"; then
-    echo "  · schema 已存在，跳过"
+    log "  · schema 已存在，跳过"
   else
-    echo "  ✗ 部署失败：$result" >&2
+    log "  ✗ 部署失败：$result" >&2
     return 1
   fi
 }
@@ -179,7 +184,7 @@ deploy_schema "development"
 
 # Production：需要把 development 的 schema 部署到 production
 if [[ "$ENVIRONMENT" == "production" ]]; then
-  echo "▸ 部署到 production（先读 development schema）"
+  log "▸ 部署到 production（先读 development schema）"
   SCHEMA="$(api_call GET "records/development" || true)"
   if printf '%s' "$SCHEMA" | grep -qi "recordType"; then
     DEPLOY_BODY="$(printf '%s' "$SCHEMA" | python3 -c '
@@ -195,27 +200,27 @@ print(json.dumps(out))
     if [[ -n "$DEPLOY_BODY" ]]; then
       RESULT="$(api_call POST "records/production" "$DEPLOY_BODY" || true)"
       if printf '%s' "$RESULT" | grep -qi "recordType"; then
-        echo "  ✓ production schema 已部署"
+        log "  ✓ production schema 已部署"
       else
-        echo "  ! production 部署：$RESULT" >&2
+        log "  ! production 部署：$RESULT" >&2
       fi
     else
-      echo "  ! 无法解析 development schema，请到 CloudKit Console 手动部署" >&2
+      log "  ! 无法解析 development schema，请到 CloudKit Console 手动部署" >&2
     fi
   else
-    echo "  ! 未读到 development schema，请先在 Console 确认" >&2
+    log "  ! 未读到 development schema，请先在 Console 确认" >&2
   fi
 fi
 
 # ─────────────────────────────────────────────
 # 步骤 4：验证
 # ─────────────────────────────────────────────
-echo "▸ 验证 schema"
+log "▸ 验证 schema"
 VERIFY="$(api_call GET "records/$ENVIRONMENT" || true)"
 if printf '%s' "$VERIFY" | grep -q "SharedTemplate"; then
-  echo "  ✓ SharedTemplate record type 就绪"
+  log "  ✓ SharedTemplate record type 就绪"
 else
-  echo "  ! 未找到 SharedTemplate，请到 CloudKit Console 检查" >&2
+  log "  ! 未找到 SharedTemplate，请到 CloudKit Console 检查" >&2
   printf '%s\n' "$VERIFY" | head -20 >&2
   exit 1
 fi

@@ -35,6 +35,9 @@ final class VoiceprintStore: ObservableObject {
 
     func remove(_ name: String) { prints.removeValue(forKey: name); save() }
 
+    /// 已注册的声纹特征（供跨录音聚类作为锚点）
+    var namedPrints: [String: [Double]] { prints }
+
     /// 给分段命名：匹配最近声纹，否则保留原说话人
     func nameSegments(url: URL, segments: [TranscriptSegment]) -> [TranscriptSegment] {
         guard !prints.isEmpty else { return segments }
