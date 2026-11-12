@@ -220,6 +220,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         switch url.host {
         case "record":
             startRecordingFromURL()
+        case "template":
+            // 模板分享链接：导入模板
+            NSApp.activate(ignoringOtherApps: true)
+            window?.makeKeyAndOrderFront(nil)
+            MainActor.assumeIsolated {
+                TemplateShareImporter.shared.handle(url: url)
+            }
         default:
             NSApp.activate(ignoringOtherApps: true)
             window?.makeKeyAndOrderFront(nil)

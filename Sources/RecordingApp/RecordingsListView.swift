@@ -42,6 +42,13 @@ struct RecordingsListView: View {
     @State private var semanticMode = false
     @State private var semanticScores: [UUID: Double] = [:]
     @State private var semanticBusy = false
+    // 全局全文搜索（跨录音）
+    @State private var globalSearchMode = false
+    @State private var globalMode: TranscriptSearch.Mode = .plain
+    @State private var globalCaseSensitive = false
+    @State private var globalGroups: [GlobalSearch.Group] = []
+    @State private var globalBusy = false
+    @State private var globalJumpTarget: GlobalSearch.Result?
     @State private var tagTarget: RecordingStore.Recording?
     @State private var showMap = false
     @State private var showKnowledge = false
@@ -86,6 +93,17 @@ struct RecordingsListView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 #endif
+        }
+        .sheet(item: $globalJumpTarget) { result in
+            // 全局搜索跳转：打开对应录音并定位到命中时间
+            if let rec = store.recordings.first(where: { $0.id == result.recordingID }) {
+                PlayerView(recording: rec, initialSeekTime: result.time)
+                    .environmentObject(store)
+                    #if os(iOS)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    #endif
+            }
         }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie],
@@ -140,8 +158,20 @@ struct RecordingsListView: View {
         .onChange(of: pipeline.progress) { _, p in
             batchBusy = p.isEmpty ? nil : p
         }
-        .onChange(of: query) { _, _ in recomputeSemantic() }
+        .onChange(of: query) { _, _ in
+            recomputeSemantic()
+            recomputeGlobal()
+        }
         .onChange(of: semanticMode) { _, _ in recomputeSemantic() }
+        .onChange(of: globalSearchMode) { _, _ in recomputeGlobal() }
+        .onChange(of: globalMode) { _, _ in recomputeGlobal() }
+        .onChange(of: globalCaseSensitive) { _, _ in recomputeGlobal() }
+        .onReceive(NotificationCenter.default.publisher(for: .demoGlobalSearch)) { note in
+            guard let q = note.object as? String else { return }
+            globalSearchMode = true
+            query = q
+            recomputeGlobal()
+        }
         .onChange(of: store.cloud.statusText) { _, newVal in
             if !newVal.isEmpty { showToast(newVal) }
         }
@@ -223,22 +253,43 @@ struct RecordingsListView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.text(0.4))
-            TextField("搜索标题、转写、标签、笔记", text: $query)
+            TextField(globalSearchMode ? String(localized: "全文搜索所有录音…") : String(localized: "搜索标题、转写、标签、笔记"),
+                      text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text())
-            if semanticBusy {
+                .autocorrectionDisabled()
+            if globalSearchMode {
+                if globalBusy {
+                    ProgressView().controlSize(.mini)
+                }
+            } else if semanticBusy {
                 ProgressView().controlSize(.mini)
             }
+            // 全文搜索开关
             Button {
-                semanticMode.toggle()
+                globalSearchMode.toggle()
+                if globalSearchMode { semanticMode = false }
+                recomputeGlobal()
             } label: {
-                Image(systemName: semanticMode ? "sparkles" : "text.magnifyingglass")
+                Image(systemName: globalSearchMode ? "doc.text.magnifyingglass" : "text.magnifyingglass")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(semanticMode ? theme.accent : Theme.surface(0.35))
+                    .foregroundStyle(globalSearchMode ? theme.accent : Theme.surface(0.35))
             }
             .buttonStyle(.plain)
-            .help(semanticMode ? "语义检索（自然语言，匹配含义）" : "切换到语义检索")
+            .help(globalSearchMode ? String(localized: "退出全文搜索") : String(localized: "全文搜索（跨所有录音）"))
+            // 语义检索开关（全文模式下不可用）
+            if !globalSearchMode {
+                Button {
+                    semanticMode.toggle()
+                } label: {
+                    Image(systemName: semanticMode ? "sparkles" : "sparkles")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(semanticMode ? theme.accent : Theme.surface(0.35))
+                }
+                .buttonStyle(.plain)
+                .help(semanticMode ? String(localized: "语义检索（自然语言，匹配含义）") : String(localized: "切换到语义检索"))
+            }
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -617,8 +668,174 @@ struct RecordingsListView: View {
             trashContent
         } else if store.recordings.isEmpty {
             emptyState
+        } else if globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            globalSearchContent
         } else {
             listContent
+        }
+    }
+
+    /// 全局搜索结果（按录音分组）
+    private var globalSearchContent: some View {
+        VStack(spacing: 0) {
+            // 模式切换 + 统计
+            HStack(spacing: 6) {
+                ForEach(TranscriptSearch.Mode.allCases) { m in
+                    let on = globalMode == m
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { globalMode = m }
+                        recomputeGlobal()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: m.icon).font(.system(size: 8, weight: .semibold))
+                            Text(m.title).font(.system(size: 10, weight: on ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? Color.white : Theme.text(0.55))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(on ? theme.accent : Theme.surface(0.05), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if globalMode != .fuzzy {
+                    Button {
+                        globalCaseSensitive.toggle()
+                        recomputeGlobal()
+                    } label: {
+                        Text("Aa")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(globalCaseSensitive ? Color.white : Theme.text(0.55))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(globalCaseSensitive ? theme.accent : Theme.surface(0.05), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "区分大小写"))
+                }
+
+                Spacer(minLength: 0)
+
+                Text(String(localized: "\(GlobalSearch.totalHits(globalGroups)) 处命中 · \(globalGroups.count) 条录音"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.4))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+
+            if globalGroups.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(Theme.text(0.25))
+                    Text(globalBusy ? String(localized: "搜索中…") : String(localized: "所有录音里都没找到"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.text(0.4))
+                    if globalMode == .regex, let err = TranscriptSearch.validateRegex(query) {
+                        Text(err.message)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.45))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(globalGroups) { group in
+                            globalGroupView(group)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                }
+            }
+        }
+    }
+
+    /// 单条录音的命中分组
+    private func globalGroupView(_ group: GlobalSearch.Group) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(theme.accent)
+                Text(group.recordingTitle)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.85))
+                    .lineLimit(1)
+                Text(String(localized: "\(group.hitCount) 处"))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Theme.text(0.4))
+                Spacer()
+            }
+
+            ForEach(group.results.prefix(8)) { result in
+                Button {
+                    globalJumpTarget = result
+                } label: {
+                    HStack(alignment: .top, spacing: 7) {
+                        Text(formatDuration(result.time))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 40, alignment: .leading)
+                            .padding(.top, 1)
+                        Text(result.context)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.78))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 2)
+                        if globalMode == .fuzzy && result.score < 1 {
+                            Text(String(format: "%.0f%%", result.score * 100))
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(theme.accent.opacity(0.7))
+                        }
+                        Image(systemName: "arrow.right.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.3))
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if group.hitCount > 8 {
+                Text(String(localized: "还有 \(group.hitCount - 8) 处…"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.32))
+                    .padding(.leading, 47)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 11)
+        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// 全局搜索计算（后台线程，避免卡顿）
+    private func recomputeGlobal() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard globalSearchMode, !q.isEmpty else {
+            globalGroups = []
+            globalBusy = false
+            return
+        }
+        let mode = globalMode
+        let cs = globalCaseSensitive
+        let recordings = store.recordings
+        globalBusy = true
+        Task.detached(priority: .userInitiated) {
+            let groups = GlobalSearch.search(query: q,
+                                              recordings: recordings,
+                                              mode: mode,
+                                              caseSensitive: cs)
+            await MainActor.run {
+                self.globalGroups = groups
+                self.globalBusy = false
+            }
         }
     }
 
@@ -1485,4 +1702,8 @@ struct TagEditorView: View {
         store.addTag(t, for: recording)
         newTag = ""
     }
+}
+
+extension Notification.Name {
+    static let demoGlobalSearch = Notification.Name("demo.globalSearch")
 }

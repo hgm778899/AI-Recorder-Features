@@ -18,6 +18,13 @@ struct SettingsView: View {
     @State private var editingTemplate: SummaryTemplate?
     @State private var showTemplateEditor = false
     @State private var importingTemplate = false
+    @State private var exportingTemplates = false
+    // 标记分组管理
+    @ObservedObject private var groupStore = MarkerGroupStore.shared
+    @State private var newGroupName = ""
+    @State private var editingGroup: MarkerGroup?
+    @State private var groupNameDraft = ""
+    @State private var groupToDelete: MarkerGroup?
     @ObservedObject private var localASR = LocalASR.shared
     @State private var tplName = ""
     @State private var tplInstruction = ""
@@ -64,6 +71,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
 
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 14) {
                     switch category {
@@ -75,6 +83,17 @@ struct SettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
+            .onAppear {
+                // 开发预览：--demo-groups 直接滚到标记分组区
+                if CommandLine.arguments.contains("--demo-groups") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        withAnimation(.easeOut(duration: 0.3)) {
+                            proxy.scrollTo("markerGroups", anchor: .top)
+                        }
+                    }
+                }
+            }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AuroraBackground())
@@ -83,6 +102,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $importingTemplate) {
             TemplateImportSheet(store: templateStore)
+        }
+        .sheet(isPresented: $exportingTemplates) {
+            TemplateShareSheet(store: templateStore, templates: templateStore.allTemplates)
         }
         .onChange(of: editingTemplate) { _, newValue in
             if newValue != nil { showTemplateEditor = true }
@@ -245,6 +267,12 @@ struct SettingsView: View {
         settingsSection("关键词自动打点", icon: "bookmark.fill") {
             keywordMarkerEditor
         }
+
+        // 标记分组
+        settingsSection("标记分组", icon: "square.stack.3d.up.fill") {
+            markerGroupEditor
+        }
+        .id("markerGroups")
 
         // 存储
         settingsSection("存储", icon: "internaldrive") {
@@ -508,6 +536,15 @@ struct SettingsView: View {
 
                 Button { exportAllTemplates() } label: {
                     Label(String(localized: "导出全部"), systemImage: "square.and.arrow.up")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                Button { exportingTemplates = true } label: {
+                    Label(String(localized: "分享 / 二维码"), systemImage: "qrcode")
                         .font(.system(size: 12))
                         .foregroundStyle(theme.accent)
                         .frame(maxWidth: .infinity)
@@ -794,6 +831,142 @@ struct SettingsView: View {
     }
 
     // MARK: - 关键词自动打点
+
+    /// 标记分组管理：新增 / 重命名 / 换色 / 删除
+    private var markerGroupEditor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("标记可以归入分组，播放器里按分组着色并可筛选。分组在本机全局共享。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+
+            ForEach(groupStore.groups) { g in
+                HStack(spacing: 9) {
+                    // 颜色点（点击换色）
+                    Menu {
+                        ForEach(Array(MarkerPalette.names.enumerated()), id: \.offset) { idx, name in
+                            Button {
+                                groupStore.setColor(idx, for: g)
+                            } label: {
+                                Label(name, systemImage: g.colorIndex == idx ? "checkmark" : "circle.fill")
+                            }
+                        }
+                    } label: {
+                        Circle()
+                            .fill(MarkerPalette.color(at: g.colorIndex))
+                            .frame(width: 18, height: 18)
+                            .overlay {
+                                Circle().strokeBorder(Theme.surface(0.2), lineWidth: 1)
+                            }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help(String(localized: "修改分组颜色"))
+
+                    // 分组名（点击重命名）
+                    Button {
+                        editingGroup = g
+                        groupNameDraft = g.name
+                    } label: {
+                        Text(g.name)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.text(0.85))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+
+                    // 使用次数
+                    let count = markerUsageCount(g.name)
+                    Text(String(localized: "\(count) 个标记"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.text(0.35))
+
+                    // 删除
+                    Button {
+                        groupToDelete = g
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.4))
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "删除分组"))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            // 新增分组
+            HStack(spacing: 8) {
+                TextField(String(localized: "新分组名称"), text: $newGroupName)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text())
+                    .padding(8)
+                    .background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .onSubmit { addGroup() }
+                Button { addGroup() } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(theme.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(newGroupName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
+        .alert(String(localized: "重命名分组"), isPresented: Binding(
+            get: { editingGroup != nil },
+            set: { if !$0 { editingGroup = nil } }
+        )) {
+            TextField(String(localized: "分组名称"), text: $groupNameDraft)
+            Button(String(localized: "取消"), role: .cancel) { editingGroup = nil }
+            Button(String(localized: "保存")) {
+                if let g = editingGroup {
+                    groupStore.rename(g, to: groupNameDraft)
+                }
+                editingGroup = nil
+            }
+        }
+        .alert(String(localized: "删除分组？"), isPresented: Binding(
+            get: { groupToDelete != nil },
+            set: { if !$0 { groupToDelete = nil } }
+        )) {
+            Button(String(localized: "取消"), role: .cancel) { groupToDelete = nil }
+            Button(String(localized: "删除"), role: .destructive) {
+                if let g = groupToDelete {
+                    groupStore.remove(g)
+                    // 已归入该分组的标记退回「未分组」
+                    for rec in store.recordings {
+                        store.renameMarkerGroup(from: g.name, to: "", for: rec)
+                    }
+                }
+                groupToDelete = nil
+            }
+        } message: {
+            Text(String(localized: "该分组下的标记会退回「未分组」，标记本身不会被删除。"))
+        }
+    }
+
+    /// 某分组下的标记数量
+    private func markerUsageCount(_ name: String) -> Int {
+        store.recordings.reduce(0) { total, rec in
+            total + rec.markers.filter { $0.group == name }.count
+        }
+    }
+
+    private func addGroup() {
+        let name = newGroupName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        let used = Set(groupStore.groups.map(\.colorIndex))
+        let nextColor = (0..<MarkerPalette.names.count).first { !used.contains($0) } ?? 0
+        groupStore.add(name: name, colorIndex: nextColor)
+        newGroupName = ""
+    }
 
     private var keywordMarkerEditor: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -29,6 +29,8 @@ struct RootView: View {
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @ObservedObject private var shareImporter = TemplateShareImporter.shared
+    @State private var shareToast: String?
 
     var body: some View {
         ZStack {
@@ -66,6 +68,39 @@ struct RootView: View {
         .sheet(isPresented: $showOnboarding) { OnboardingView() }
         .onAppear {
             if !didOnboard { showOnboarding = true }
+        }
+        .overlay(alignment: .top) {
+            // 分享链接导入提示
+            if let msg = shareToast {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                    Text(msg)
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(Theme.text())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
+                .padding(.top, 12)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(10)
+            }
+        }
+        .onChange(of: shareImporter.pendingLink) { _, link in
+            guard let link else { return }
+            let ok = shareImporter.importNow(link)
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                shareToast = shareImporter.lastMessage
+            }
+            if ok {
+                // 导入后跳到设置页，方便继续配置
+                withAnimation(.easeInOut(duration: 0.25)) { tab = .settings }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                withAnimation(.easeOut(duration: 0.25)) { shareToast = nil }
+            }
         }
     }
 

@@ -10,10 +10,13 @@ import UIKit
 /// macOS 快捷键：空格=播放暂停、⌘S=导出音频、⌘E=分享卡片、⌘F=查找、⌘Z=退出编辑
 struct PlayerView: View {
     let recording: RecordingStore.Recording
+    /// 打开时定位到的时间点（全局搜索跳转用）
+    var initialSeekTime: Double? = nil
 
-    init(recording: RecordingStore.Recording) {
+    init(recording: RecordingStore.Recording, initialSeekTime: Double? = nil) {
         self.recording = recording
-        // 开发预览：--demo-ai / --demo-details / --demo-tools 直接进入对应分区
+        self.initialSeekTime = initialSeekTime
+        // 开发预览：--demo-player/--demo-ai/--demo-details/--demo-tools/--demo-find 直接进入对应分区
         let args = ProcessInfo.processInfo.arguments
         let section = args.contains("--demo-ai") ? 1
             : args.contains("--demo-details") ? 2
@@ -55,6 +58,8 @@ struct PlayerView: View {
     @State private var showTemplateEditor = false
     /// 纪要模板导入面板
     @State private var showTemplateImporter = false
+    /// 纪要模板分享面板
+    @State private var showTemplateShare = false
     @State private var showMap = false
     @State private var sentiment: AIExtras.Sentiment?
     @State private var chapterTitles: [String] = []
@@ -201,6 +206,13 @@ struct PlayerView: View {
             analyzer.analyze(url: recording.url)
             setupPlayer()
             analyzeQuality()
+            // 全局搜索跳转：定位到命中时间
+            if let t = initialSeekTime, t > 0, totalDuration > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    engine.seek(to: t)
+                    currentTime = t
+                }
+            }
             // 开发预览：预填一份纪要，便于验证模板化面板与导出分区
             if DemoData.isDemo, summary == nil, !transcript.isEmpty {
                 summary = SummaryEngine.summarize(text: transcript,
@@ -232,6 +244,12 @@ struct PlayerView: View {
                     showTemplateEditor = true
                 }
             }
+            // 开发预览：--demo-share 直接打开模板分享面板
+            if CommandLine.arguments.contains("--demo-share") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    showTemplateShare = true
+                }
+            }
         }
         .onReceive(engine.$currentTime) { t in
             currentTime = t
@@ -251,6 +269,9 @@ struct PlayerView: View {
         }
         .sheet(isPresented: $showTemplateImporter) {
             TemplateImportSheet(store: templateStore)
+        }
+        .sheet(isPresented: $showTemplateShare) {
+            TemplateShareSheet(store: templateStore, templates: [templateStore.current])
         }
         .alert("注册声纹", isPresented: $showVoiceprintAlert) {
             TextField("姓名", text: $voiceprintName)
@@ -2266,8 +2287,11 @@ struct PlayerView: View {
                     Button { showTemplateImporter = true } label: {
                         Label(String(localized: "导入模板"), systemImage: "square.and.arrow.down")
                     }
+                    Button { showTemplateShare = true } label: {
+                        Label(String(localized: "分享 / 二维码"), systemImage: "qrcode")
+                    }
                     Button { exportCurrentTemplate() } label: {
-                        Label(String(localized: "导出当前模板"), systemImage: "square.and.arrow.up")
+                        Label(String(localized: "导出当前模板"), systemImage: "doc.badge.arrow.up")
                     }
                 }
             } label: {

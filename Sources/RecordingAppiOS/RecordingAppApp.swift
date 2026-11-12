@@ -16,7 +16,7 @@ struct RecordingAppApp: App {
                 || args.contains("--demo-details") || args.contains("--demo-tools")
                 || args.contains("--demo-find") || args.contains("--demo-marker")
                 || args.contains("--demo-regex") || args.contains("--demo-fuzzy")
-                || args.contains("--demo-template") {
+                || args.contains("--demo-template") || args.contains("--demo-share") {
                 PlayerView(recording: DemoData.recording())
                     .environmentObject(recorder)
                     .environmentObject(store)
@@ -49,6 +49,10 @@ struct RecordingAppApp: App {
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
                     .tint(Theme.shared.accent)
                     .onAppear { AppReviewHelper.onLaunch() }
+                    .onOpenURL { url in
+                        // 模板分享链接导入
+                        TemplateShareImporter.shared.handle(url: url)
+                    }
             }
         }
         .onChange(of: store.recordings.count) { _, count in

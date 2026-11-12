@@ -32,7 +32,32 @@ struct DemoListView: View {
                 demo.title = "产品评审会议记录"
                 demo.url = URL(fileURLWithPath: "/tmp/demo.m4a")
                 store.recordings.insert(demo, at: 0)
+
+                // 再补几条，便于验证跨录音全局搜索
+                var d2 = DemoData.recording()
+                d2.title = "方言词库讨论"
+                d2.transcript = "这次专门讨论黄山话的词库，要覆盖到乡镇口语。"
+                d2.segments = [
+                    TranscriptSegment(time: 0, text: "这次专门讨论黄山话的词库。", speaker: "说话人1"),
+                    TranscriptSegment(time: 4, text: "乡镇口语也要覆盖到。", speaker: "说话人2")
+                ]
+                var d3 = DemoData.recording()
+                d3.title = "转写准确率复盘"
+                d3.transcript = "电流声问题已经解决，方言准确率还需要实测。"
+                d3.segments = [
+                    TranscriptSegment(time: 0, text: "电流声问题已经解决。", speaker: "说话人1"),
+                    TranscriptSegment(time: 3, text: "方言准确率还需要实测。", speaker: "说话人3")
+                ]
+                store.recordings.append(d2)
+                store.recordings.append(d3)
+            }
+            // 预填全局搜索词
+            if CommandLine.arguments.contains("--demo-global") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    NotificationCenter.default.post(name: .demoGlobalSearch, object: "方言")
+                }
             }
         }
     }
 }
+

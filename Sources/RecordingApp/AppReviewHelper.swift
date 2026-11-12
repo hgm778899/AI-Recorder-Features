@@ -9,6 +9,8 @@ enum AppReviewHelper {
     }
 
     static func maybeRequest(recordingCount: Int) {
+        // 开发预览模式不弹评分框
+        if DemoData.isDemo { return }
         let launches = UserDefaults.standard.integer(forKey: "app.launches")
         let last = UserDefaults.standard.object(forKey: "app.lastReview") as? Date ?? .distantPast
         guard launches >= 5, recordingCount >= 3,
