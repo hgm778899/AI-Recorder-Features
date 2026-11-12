@@ -12,6 +12,8 @@ struct TemplateShareSheet: View {
     @State private var pasteText: String = ""
     @State private var importedName: String?
     @State private var errorText: String?
+    @State private var scanning = false
+    @ObservedObject private var cloudShare = TemplateCloudShare.shared
 
     var body: some View {
         NavigationStack {
@@ -42,6 +44,19 @@ struct TemplateShareSheet: View {
 
                     // 操作
                     HStack(spacing: 8) {
+                        // 扫码导入（仅支持时显示）
+                        if QRScannerSupport.isAvailable {
+                            Button { scanning = true } label: {
+                                Label(String(localized: "扫码导入"), systemImage: "qrcode.viewfinder")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.shared.accent)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 9)
+                                    .background(Theme.shared.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         Button { copyLink() } label: {
                             Label(String(localized: "复制链接"), systemImage: "doc.on.doc")
                                 .font(.system(size: 12))
@@ -65,12 +80,92 @@ struct TemplateShareSheet: View {
 
                     Divider()
 
+                    // iCloud 公共链接（真跨设备）
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "icloud")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.shared.accent)
+                            Text(String(localized: "iCloud 公共链接"))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.text(0.75))
+                            Spacer()
+                            if cloudShare.isBusy {
+                                ProgressView().controlSize(.mini)
+                            }
+                        }
+                        Text(String(localized: "上传到 iCloud 公共数据库，对方用任意设备打开链接即可导入，无需同一 Apple ID。"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.text(0.4))
+
+                        // 开关：未开启前不触碰 CloudKit（无授权时构造容器会崩溃）
+                        Toggle(String(localized: "启用 iCloud 公共链接"), isOn: Binding(
+                            get: { cloudShare.isEnabled },
+                            set: { cloudShare.setEnabled($0) }
+                        ))
+                        .toggleStyle(.switch)
+                        .font(.system(size: 12))
+                        .tint(Theme.shared.accent)
+
+                        Button {
+                            uploadToCloud()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.up.circle.fill")
+                                    .font(.system(size: 11))
+                                Text(cloudShare.isAvailable ? String(localized: "上传并生成链接") : String(localized: "上传并生成链接（iCloud 不可用）"))
+                                    .font(.system(size: 12, weight: .medium))
+                            }
+                            .foregroundStyle(cloudShare.isAvailable ? Color.white : Theme.text(0.4))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(cloudShare.isAvailable ? Theme.shared.accent : Theme.surface(0.08),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(cloudShare.isBusy || !cloudShare.isEnabled)
+
+                        if let cloudURL = cloudShare.lastShareURL {
+                            HStack(spacing: 6) {
+                                Text(cloudURL.absoluteString)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(Theme.text(0.6))
+                                    .lineLimit(2)
+                                    .textSelection(.enabled)
+                                Spacer()
+                                Button {
+                                    #if os(iOS)
+                                    UIPasteboard.general.string = cloudURL.absoluteString
+                                    #elseif os(macOS)
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(cloudURL.absoluteString, forType: .string)
+                                    #endif
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.shared.accent)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(9)
+                            .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 9))
+                        }
+
+                        if !cloudShare.statusText.isEmpty {
+                            Text(cloudShare.statusText)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.text(0.45))
+                        }
+                    }
+
+                    Divider()
+
                     // 粘贴导入
                     VStack(alignment: .leading, spacing: 8) {
                         Text(String(localized: "从链接导入"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.text(0.75))
-                        TextField(String(localized: "粘贴 recordingapp://template?d=…"), text: $pasteText)
+                        TextField(String(localized: "粘贴 recordingapp://template?d=… 或 iCloud 链接"), text: $pasteText)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(Theme.text())
@@ -123,7 +218,43 @@ struct TemplateShareSheet: View {
         #endif
         .onAppear {
             link = TemplateShareLink.encode(templates) ?? ""
+            // 进入面板时才检测 iCloud（无 iCloud 授权时构造 CKContainer 会抛异常导致崩溃）
+            if cloudShare.isEnabled {
+                Task { @MainActor in
+                    TemplateCloudShare.shared.refreshAvailability()
+                }
+            }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scanning) {
+            QRScannerSheet { text in
+                scanning = false
+                // 扫码得到的内容直接尝试导入
+                if TemplateShareLink.isShareLink(text) {
+                    pasteText = text
+                    importFromPaste()
+                } else {
+                    errorText = String(localized: "扫到的不是模板分享链接")
+                }
+            } onCancel: {
+                scanning = false
+            }
+        }
+        #else
+        .sheet(isPresented: $scanning) {
+            QRScannerSheet { text in
+                scanning = false
+                if TemplateShareLink.isShareLink(text) {
+                    pasteText = text
+                    importFromPaste()
+                } else {
+                    errorText = String(localized: "扫到的不是模板分享链接")
+                }
+            } onCancel: {
+                scanning = false
+            }
+        }
+        #endif
     }
 
     private func copyLink() {
@@ -153,6 +284,28 @@ struct TemplateShareSheet: View {
     private func importFromPaste() {
         errorText = nil
         importedName = nil
+
+        // iCloud 公共链接（异步）
+        if TemplateCloudShare.isCloudShareLink(pasteText) {
+            let text = pasteText
+            pasteText = ""
+            Task {
+                do {
+                    let parsed = try await cloudShare.importFrom(link: text)
+                    let n = store.importTemplates(parsed)
+                    if let first = parsed.first {
+                        store.currentID = first.id
+                        importedName = String(localized: "已导入「\(first.name)」")
+                    }
+                    _ = n
+                } catch {
+                    errorText = error.localizedDescription
+                }
+            }
+            return
+        }
+
+        // 本地链接（同步）
         do {
             let parsed = try TemplateShareLink.decode(pasteText)
             let n = store.importTemplates(parsed)
@@ -164,6 +317,18 @@ struct TemplateShareSheet: View {
             _ = n
         } catch {
             errorText = error.localizedDescription
+        }
+    }
+
+    /// 上传到 iCloud 公共数据库
+    private func uploadToCloud() {
+        errorText = nil
+        Task {
+            do {
+                _ = try await cloudShare.upload(templates)
+            } catch {
+                errorText = error.localizedDescription
+            }
         }
     }
 }

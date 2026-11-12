@@ -719,6 +719,29 @@ struct RecordingsListView: View {
                 Text(String(localized: "\(GlobalSearch.totalHits(globalGroups)) 处命中 · \(globalGroups.count) 条录音"))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text(0.4))
+
+                // 导出
+                Menu {
+                    ForEach(SearchResultExporter.Format.allCases) { f in
+                        Button {
+                            exportGlobalResults(f)
+                        } label: {
+                            Label(f.title, systemImage: f.icon)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(theme.accent.opacity(0.12), in: Capsule())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .disabled(globalGroups.isEmpty)
+                .help(String(localized: "导出搜索结果"))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 8)
@@ -813,6 +836,19 @@ struct RecordingsListView: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 11)
         .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// 导出全局搜索结果
+    private func exportGlobalResults(_ format: SearchResultExporter.Format) {
+        do {
+            let url = try SearchResultExporter.write(groups: globalGroups,
+                                                     query: query,
+                                                     format: format)
+            shareFile(url)
+            showToast(String(localized: "已导出搜索结果"))
+        } catch {
+            showToast(error.localizedDescription)
+        }
     }
 
     /// 全局搜索计算（后台线程，避免卡顿）

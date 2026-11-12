@@ -143,6 +143,21 @@ struct PlayerView: View {
                             VStack(spacing: 10) {
                                 languageRow
                                 if !markers.isEmpty { markerChips }
+                                if !markers.isEmpty {
+                                    MarkerTimelineView(
+                                        markers: markers,
+                                        duration: totalDuration > 0 ? totalDuration : recording.duration,
+                                        currentTime: currentTime,
+                                        onSeek: { fraction in
+                                            seek(toFraction: fraction)
+                                        },
+                                        onSelect: { m in
+                                            editingMarker = m
+                                        },
+                                        glassNamespace: glassNS
+                                    )
+                                    .id("markerTimeline")
+                                }
                                 if !transcript.isEmpty { transcriptPanel }
                                 if !transcript.isEmpty { findPanel.id("findPanel") }
                             }
@@ -191,6 +206,14 @@ struct PlayerView: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                             withAnimation(.easeOut(duration: 0.3)) {
                                 proxy.scrollTo("findPanel", anchor: .top)
+                            }
+                        }
+                    }
+                    // 开发预览：--demo-timeline 滚到标记时间轴
+                    if CommandLine.arguments.contains("--demo-timeline") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                proxy.scrollTo("markerTimeline", anchor: .top)
                             }
                         }
                     }

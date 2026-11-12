@@ -42,6 +42,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>扫描二维码以导入纪要模板。只在扫描时使用摄像头，不做任何录制。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>「录音」可用你的位置给录音打地点标签，方便在地图上回顾。位置仅存本机。</string>
 	<key>NSMicrophoneUsageDescription</key>

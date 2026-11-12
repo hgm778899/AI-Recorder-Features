@@ -19,7 +19,11 @@ enum DemoData {
             byteSize: 4_200_000,
             transcript: "今天我们讨论三个方向。第一是方言识别，要覆盖黄山话。第二是转写准确率，电流声要彻底解决。第三是本地优先，录音不能上云。",
             markers: [RecordingMarker(time: 42, name: "方言样本", group: "重点", colorIndex: 0),
-                      RecordingMarker(time: 128, name: "准确率待验", group: "待办", colorIndex: 1)],
+                      RecordingMarker(time: 128, name: "准确率待验", group: "待办", colorIndex: 1),
+                      RecordingMarker(time: 65, name: "词库补充", group: "重点", colorIndex: 0),
+                      RecordingMarker(time: 96, name: "电流声复测", group: "疑问", colorIndex: 2),
+                      RecordingMarker(time: 190, name: "排期确认", group: "待办", colorIndex: 1),
+                      RecordingMarker(time: 240, name: "本地优先", group: "其他", colorIndex: 3)],
             pinned: true,
             segments: [
                 TranscriptSegment(time: 0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
