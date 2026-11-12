@@ -116,7 +116,7 @@ final class StatusBarController: NSObject {
 
     private func stopAndSave() {
         Task {
-            let markers = recorder.markers
+            let markers = recorder.markerItems
             let url = await recorder.stop()
             if let url {
                 store.save(url: url, markers: markers)

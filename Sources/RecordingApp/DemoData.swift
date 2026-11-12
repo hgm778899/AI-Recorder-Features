@@ -18,7 +18,8 @@ enum DemoData {
             duration: 312,
             byteSize: 4_200_000,
             transcript: "今天我们讨论三个方向。第一是方言识别，要覆盖黄山话。第二是转写准确率，电流声要彻底解决。第三是本地优先，录音不能上云。",
-            markers: [42, 128],
+            markers: [RecordingMarker(time: 42, name: "方言样本", group: "重点", colorIndex: 0),
+                      RecordingMarker(time: 128, name: "准确率待验", group: "待办", colorIndex: 1)],
             pinned: true,
             segments: [
                 TranscriptSegment(time: 0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
@@ -36,8 +37,7 @@ enum DemoData {
         )
     }
 
-    /// 生成一段合成的「类语音」音频（带起伏包络），
-    /// 这样演示模式下波形、时长、标记轨道都有真实数据可渲染。
+    /// 生成一段合成的「类语音」音频（带起伏包络），    /// 这样演示模式下波形、时长、标记轨道都有真实数据可渲染。
     private static func demoAudioURL() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-v2.m4a")
         if FileManager.default.fileExists(atPath: url.path),

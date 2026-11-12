@@ -59,7 +59,7 @@ struct RecorderView: View {
                     WaveformView(meter: recorder.meter,
                                  active: recorder.isRecording && !recorder.isPaused,
                                  duration: recorder.durationSeconds,
-                                 markers: recorder.markers)
+                                 markers: recorder.markerItems)
                     LevelMeterView(meter: recorder.meter, isRecording: recorder.isRecording)
                 }
                 .padding(.vertical, 20)
@@ -230,9 +230,10 @@ struct RecorderView: View {
             // 自动分段回调：停止→保存→重启
             recorder.onAutoSegment = {
                 Task {
+                    let markers = recorder.markerItems
                     let url = await recorder.stop()
                     if let url {
-                        store.save(url: url)
+                        store.save(url: url, markers: markers)
                         recorder.segmentsSaved += 1
                         // 重启录音
                         let devices = AudioRecorder.discoverDevices()
@@ -248,9 +249,10 @@ struct RecorderView: View {
             // 自动停止回调：停止→保存→清理
             recorder.onAutoStop = {
                 Task {
+                    let markers = recorder.markerItems
                     let url = await recorder.stop()
                     if let url {
-                        store.save(url: url)
+                        store.save(url: url, markers: markers)
                     }
                     recorder.autoStopAfter = nil
                     recorder.segmentEvery = nil
@@ -662,6 +664,7 @@ struct RecordButton: View {
     @EnvironmentObject var recorder: AudioRecorder
     @EnvironmentObject var store: RecordingStore
     @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var groupStore = MarkerGroupStore.shared
     @Binding var showLiveCaptions: Bool
     let liveTranscriber: LiveTranscriber
     /// 语音收集的要点/待办/结论（录音结束写进备注）
@@ -796,6 +799,17 @@ struct RecordButton: View {
                     .buttonStyle(GlassButtonStyle(radius: 16, padding: 9))
                     .keyboardShortcut("m", modifiers: .command)
                     .help("⌘M 打一个标记")
+                    .contextMenu {
+                        // 长按选择分组打点
+                        ForEach(groupStore.groups) { g in
+                            Button {
+                                recorder.addMarkerNow(group: g.name)
+                                Haptics.impact()
+                            } label: {
+                                Label(g.name, systemImage: "bookmark.fill")
+                            }
+                        }
+                    }
 
                     if recorder.isClipping {
                         HStack(spacing: 5) {
@@ -895,6 +909,7 @@ struct RecordButton: View {
     }
 
     private func finishRecording() async {
+        let markers = recorder.markerItems
         let url = await recorder.stop()
 
         var finalText: String? = nil
@@ -908,7 +923,7 @@ struct RecordButton: View {
         }
 
         if let url {
-            store.save(url: url, transcript: finalText, segments: finalSegments)
+            store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
             Haptics.success()
             withAnimation(.easeOut(duration: 0.2)) { showSaved = true }
 

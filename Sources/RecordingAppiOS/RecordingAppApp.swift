@@ -14,7 +14,9 @@ struct RecordingAppApp: App {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("--demo-player") || args.contains("--demo-ai")
                 || args.contains("--demo-details") || args.contains("--demo-tools")
-                || args.contains("--demo-find") {
+                || args.contains("--demo-find") || args.contains("--demo-marker")
+                || args.contains("--demo-regex") || args.contains("--demo-fuzzy")
+                || args.contains("--demo-template") {
                 PlayerView(recording: DemoData.recording())
                     .environmentObject(recorder)
                     .environmentObject(store)

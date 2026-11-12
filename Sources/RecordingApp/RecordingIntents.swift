@@ -33,7 +33,7 @@ struct StopRecordingIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         let recorder: AudioRecorder = await MainActor.run { AppServices.recorder }
-        let markers: [Double] = await MainActor.run { recorder.markers }
+        let markers: [RecordingMarker] = await MainActor.run { recorder.markerItems }
         let url = await recorder.stop()
         if let url {
             await MainActor.run { AppServices.store.save(url: url, markers: markers) }

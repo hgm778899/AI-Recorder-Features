@@ -60,12 +60,14 @@ struct WaveformView: View {
     let active: Bool
     /// 已录时长（秒），用于把标记换算成位置
     var duration: Double = 0
-    /// 标记时刻（秒）
-    var markers: [Double] = []
+    /// 标记点（带分组，用于着色）
+    var markers: [RecordingMarker] = []
     /// 点击波形时的回调（比例 0~1）
     var onTap: ((Double) -> Void)?
     /// 标记点被点击（时间秒）
     var onMarkerTap: ((Double) -> Void)?
+
+    @ObservedObject private var groupStore = MarkerGroupStore.shared
 
     private let barCount = 72
 
@@ -126,17 +128,11 @@ struct WaveformView: View {
                 let base = CGRect(x: 0, y: trackY - 0.5, width: size.width, height: 1)
                 context.fill(Path(base), with: .color(Theme.surface(0.18)))
 
-                for (i, m) in markers.enumerated() {
-                    let frac = min(1, max(0, m / duration))
+                for m in markers {
+                    let frac = min(1, max(0, m.time / duration))
                     let x = CGFloat(frac) * size.width
-                    // 交替使用主题色阶，避免所有标记同色
-                    let color: Color = {
-                        switch i % 3 {
-                        case 0: return Theme.shadeBase
-                        case 1: return Theme.shadeBright
-                        default: return Theme.shadeDeep
-                        }
-                    }()
+                    // 按分组着色，未分组用主题色
+                    let color = markerColor(m)
                     // 竖线
                     let line = CGRect(x: x - 0.75, y: waveH, width: 1.5, height: trackH)
                     context.fill(Path(line), with: .color(color.opacity(0.85)))
@@ -160,9 +156,9 @@ struct WaveformView: View {
                         let x = value.location.x
                         let w = value.location.x > 0 ? max(1, geometryWidth) : 1
                         for m in markers {
-                            let mx = CGFloat(min(1, max(0, m / duration))) * w
+                            let mx = CGFloat(min(1, max(0, m.time / duration))) * w
                             if abs(mx - x) < 10 {
-                                onMarkerTap?(m)
+                                onMarkerTap?(m.time)
                                 return
                             }
                         }
@@ -179,6 +175,14 @@ struct WaveformView: View {
     }
 
     @State private var geometryWidth: CGFloat = 1
+
+    /// 标记颜色：分组色优先，其次自定义色，最后主题色
+    private func markerColor(_ marker: RecordingMarker) -> Color {
+        if marker.colorIndex >= 0 { return MarkerPalette.color(at: marker.colorIndex) }
+        let gi = groupStore.colorIndex(of: marker.group)
+        if gi >= 0 { return MarkerPalette.color(at: gi) }
+        return Theme.shared.accent
+    }
 
     /// 录音时用真实数据；待机时给一条安静的静态波纹
     private func level(at index: Int) -> Float {

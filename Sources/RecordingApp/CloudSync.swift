@@ -12,7 +12,7 @@ struct CloudRecording {
     let createdAt: Date
     let duration: Double
     let transcript: String?
-    let markers: [Double]
+    let markers: [RecordingMarker]
     let segments: [TranscriptSegment]
     let mood: String?
     let tags: [String]
@@ -89,7 +89,10 @@ final class CloudSync: ObservableObject {
         if let transcript = r.transcript { record["transcript"] = transcript as NSString }
         if let mood = r.mood { record["mood"] = mood as NSString }
         if !r.tags.isEmpty { record["tags"] = r.tags as NSArray }
-        if !r.markers.isEmpty { record["markers"] = r.markers as NSArray }
+        if !r.markers.isEmpty {
+            // 结构化标记（带名称/分组），旧版客户端读到的是数组
+            record["markers"] = try? JSONEncoder().encode(r.markers) as NSData?
+        }
         if !r.segments.isEmpty, let data = try? JSONEncoder().encode(r.segments) {
             record["segments"] = data as NSData
         }
@@ -152,11 +155,26 @@ final class CloudSync: ObservableObject {
             createdAt: record["createdAt"] as? Date ?? Date(),
             duration: record["duration"] as? Double ?? 0,
             transcript: record["transcript"] as? String,
-            markers: record["markers"] as? [Double] ?? [],
+            markers: decodeMarkers(record["markers"]),
             segments: segments,
             mood: record["mood"] as? String,
             tags: record["tags"] as? [String] ?? []
         )
+    }
+
+    /// 兼容两种云端标记格式：新版为 JSON 编码的结构化数组，旧版为纯 [Double]
+    private func decodeMarkers(_ any: Any?) -> [RecordingMarker] {
+        if let data = any as? Data,
+           let decoded = try? JSONDecoder().decode([RecordingMarker].self, from: data) {
+            return decoded
+        }
+        if let arr = any as? [Double] {
+            return arr.map { RecordingMarker(time: $0) }
+        }
+        if let arr = any as? [NSNumber] {
+            return arr.map { RecordingMarker(time: $0.doubleValue) }
+        }
+        return []
     }
 
     /// baseName → CloudKit 允许的 ASCII recordName（稳定、唯一）

@@ -15,7 +15,7 @@ struct ItemMeta: Codable {
     var title: String?
     var createdAt: Date?
     var transcript: String?
-    var markers: [Double]?
+    var markers: [RecordingMarker]?
     var pinned: Bool?
     var segments: [TranscriptSegment]?
     var mood: String?
@@ -23,6 +23,51 @@ struct ItemMeta: Codable {
     var notes: String?
     var locationLat: Double?
     var locationLon: Double?
+    /// 连续录音天数（内部记账用，非录音标记）
+    var streakCount: Int?
+
+    init(title: String? = nil,
+         createdAt: Date? = nil,
+         transcript: String? = nil,
+         markers: [RecordingMarker]? = nil,
+         pinned: Bool? = nil,
+         segments: [TranscriptSegment]? = nil,
+         mood: String? = nil,
+         tags: [String]? = nil,
+         notes: String? = nil,
+         locationLat: Double? = nil,
+         locationLon: Double? = nil,
+         streakCount: Int? = nil) {
+        self.title = title
+        self.createdAt = createdAt
+        self.transcript = transcript
+        self.markers = markers
+        self.pinned = pinned
+        self.segments = segments
+        self.mood = mood
+        self.tags = tags
+        self.notes = notes
+        self.locationLat = locationLat
+        self.locationLon = locationLon
+        self.streakCount = streakCount
+    }
+
+    /// 兼容旧版 `markers: [Double]` 格式
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt)
+        transcript = try c.decodeIfPresent(String.self, forKey: .transcript)
+        markers = try c.decodeIfPresent([RecordingMarker].self, forKey: .markers)
+        pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned)
+        segments = try c.decodeIfPresent([TranscriptSegment].self, forKey: .segments)
+        mood = try c.decodeIfPresent(String.self, forKey: .mood)
+        tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        locationLat = try c.decodeIfPresent(Double.self, forKey: .locationLat)
+        locationLon = try c.decodeIfPresent(Double.self, forKey: .locationLon)
+        streakCount = try c.decodeIfPresent(Int.self, forKey: .streakCount)
+    }
 }
 
 /// 管理已保存的录音（全部保存在本机）
@@ -43,7 +88,7 @@ final class RecordingStore: ObservableObject {
         var duration: TimeInterval
         var byteSize: Int64
         var transcript: String?
-        var markers: [Double]
+        var markers: [RecordingMarker]
         var pinned: Bool = false
         var segments: [TranscriptSegment] = []
         var mood: String? = nil
@@ -165,7 +210,7 @@ final class RecordingStore: ObservableObject {
     }
 
     // MARK: - 保存新录音
-    func save(url: URL, markers: [Double] = [],
+    func save(url: URL, markers: [RecordingMarker] = [],
               transcript: String? = nil, segments: [TranscriptSegment] = []) {
         let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
         do { try FileManager.default.moveItem(at: url, to: dest) } catch { return }
@@ -357,13 +402,56 @@ final class RecordingStore: ObservableObject {
     }
 
     func addMarker(_ time: Double, for recording: Recording) {
-        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
-        recordings[i].markers.append(time)
-        recordings[i].markers.sort()
+        addMarker(RecordingMarker(time: time), for: recording)
+    }
+
+    /// 新增一个标记点（带名称 / 分组）
+    @discardableResult
+    func addMarker(_ marker: RecordingMarker, for recording: Recording) -> RecordingMarker? {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return nil }
+        recordings[i].markers.append(marker)
+        recordings[i].markers.sort { $0.time < $1.time }
         var m = meta[recording.baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
         meta[recording.baseName] = m
         saveMeta()
+        return marker
+    }
+
+    /// 更新标记点的名称 / 分组
+    func updateMarker(_ marker: RecordingMarker, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        guard let j = recordings[i].markers.firstIndex(where: { $0.id == marker.id }) else { return }
+        recordings[i].markers[j] = marker
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.markers = recordings[i].markers
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    /// 删除标记点
+    func removeMarker(_ marker: RecordingMarker, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].markers.removeAll { $0.id == marker.id }
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.markers = recordings[i].markers
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    /// 批量把某分组的标记整体改到新分组（用于分组重命名）
+    func renameMarkerGroup(from old: String, to new: String, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        for j in recordings[i].markers.indices where recordings[i].markers[j].group == old {
+            recordings[i].markers[j].group = new
+        }
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.markers = recordings[i].markers
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
     }
 
     func setMood(_ mood: String?, for recording: Recording) {
@@ -444,7 +532,7 @@ final class RecordingStore: ObservableObject {
     // MARK: - 连续录音天数
     private func readStreak() {
         guard let m = meta["_streak"],
-              let day = m.title, let count = m.markers?.first else { return }
+              let day = m.title, let count = m.streakCount else { return }
         streakDay = day
         streak = Int(count)
     }
@@ -471,7 +559,7 @@ final class RecordingStore: ObservableObject {
         streakDay = today
         var m = meta["_streak"] ?? ItemMeta()
         m.title = today
-        m.markers = [Double(streak)]
+        m.streakCount = streak
         meta["_streak"] = m
         saveMeta()
     }

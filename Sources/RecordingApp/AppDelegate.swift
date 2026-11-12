@@ -143,11 +143,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleInputLost(_ event: AudioRecorder.InputLostEvent,
                                  recorder: AudioRecorder,
                                  store: RecordingStore) {
-        let markers = recorder.markers
+        let markers = recorder.markerItems
         if let url = event.savedURL {
             store.save(url: url, markers: markers)
         }
         recorder.markers = []
+        recorder.markerItems = []
         recorder.errorMessage = String(localized: "「\(event.lostDeviceName)」已断开，已自动保存并切换设备续录")
         NSSound(named: "Basso")?.play()
 
@@ -193,7 +194,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 print("AUTO_RECORD_STARTED \(device.localizedName) isRecording=\(recorder.isRecording)")
                 try? await Task.sleep(nanoseconds: 12_000_000_000)
                 print("BEFORE_STOP isRecording=\(recorder.isRecording)")
-                let markers = recorder.markers
+                let markers = recorder.markerItems
                 let url = await recorder.stop()
                 print("AUTO_RECORD_STOPPED \(url?.path ?? "nil")")
                 if let url { store.save(url: url, markers: markers) }

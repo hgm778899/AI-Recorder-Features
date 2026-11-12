@@ -33,6 +33,8 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     @Published var durationSeconds: Double = 0
     /// 录音过程中打的标记（秒）
     @Published var markers: [Double] = []
+    /// 结构化标记（带名称 / 分组），与 `markers` 同步
+    @Published var markerItems: [RecordingMarker] = []
     /// 是否正在削波（爆音预警）
     @Published var isClipping = false
     /// 实时自动增益控制（稳音量）
@@ -248,6 +250,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             self.isPaused = false
             self.durationSeconds = 0
             self.markers = []
+            self.markerItems = []
             self.isClipping = false
             self.lastWholeSecond = -1
             self.startTime = Date().timeIntervalSince1970
@@ -296,11 +299,18 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
     /// 录音中打一个标记
     func addMarkerNow() {
+        addMarkerNow(group: "")
+    }
+
+    /// 录音中打一个标记（可指定分组）
+    func addMarkerNow(group: String) {
         guard isRecording else { return }
         let t = Date().timeIntervalSince1970 - startTime
         guard t >= 0 else { return }
         markers.append(t)
         markers.sort()
+        markerItems.append(RecordingMarker(time: t, group: group))
+        markerItems.sort { $0.time < $1.time }
     }
 
     // MARK: - 暂停 / 恢复

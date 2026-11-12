@@ -47,6 +47,14 @@ struct PlayerView: View {
     @State private var abLoop = false
     @StateObject private var reader = SpeechReader()
     @State private var findQuery = ""
+    /// 搜索模式：精确 / 正则 / 模糊
+    @State private var findMode: TranscriptSearch.Mode = .plain
+    /// 是否区分大小写
+    @State private var findCaseSensitive = false
+    /// 纪要模板编辑面板
+    @State private var showTemplateEditor = false
+    /// 纪要模板导入面板
+    @State private var showTemplateImporter = false
     @State private var showMap = false
     @State private var sentiment: AIExtras.Sentiment?
     @State private var chapterTitles: [String] = []
@@ -55,6 +63,11 @@ struct PlayerView: View {
     @State private var editingTranscript = false
     @State private var renameTarget: String? = nil
     @State private var renameText = ""
+    /// 正在编辑的标记点
+    @State private var editingMarker: RecordingMarker?
+    /// 标记分组筛选（空 = 全部）
+    @State private var markerGroupFilter = ""
+    @ObservedObject private var groupStore = MarkerGroupStore.shared
     /// 正在内联编辑的分段 id（nil = 未编辑）
     @State private var editingSegmentID: String? = nil
     /// 聚焦中的分段 id
@@ -82,7 +95,7 @@ struct PlayerView: View {
     @EnvironmentObject var store: RecordingStore
     @Environment(\.dismiss) private var dismiss
 
-    private var markers: [Double] { store.recordings.first(where: { $0.id == recording.id })?.markers ?? recording.markers }
+    private var markers: [RecordingMarker] { store.recordings.first(where: { $0.id == recording.id })?.markers ?? recording.markers }
 
     var body: some View {
         ZStack {
@@ -167,8 +180,9 @@ struct PlayerView: View {
                             }
                         }
                     }
-                    // 开发预览：--demo-find 直接滚到搜索面板
-                    if CommandLine.arguments.contains("--demo-find") {
+                    // 开发预览：--demo-find / --demo-regex / --demo-fuzzy 直接滚到搜索面板
+                    let findDemoFlags = ["--demo-find", "--demo-regex", "--demo-fuzzy"]
+                    if findDemoFlags.contains(where: { CommandLine.arguments.contains($0) }) {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                             withAnimation(.easeOut(duration: 0.3)) {
                                 proxy.scrollTo("findPanel", anchor: .top)
@@ -196,6 +210,28 @@ struct PlayerView: View {
             if CommandLine.arguments.contains("--demo-find") {
                 findQuery = "方言"
             }
+            // 开发预览：--demo-regex 预填正则模式
+            if CommandLine.arguments.contains("--demo-regex") {
+                findMode = .regex
+                findQuery = "第[一二三]是"
+            }
+            // 开发预览：--demo-fuzzy 预填模糊模式
+            if CommandLine.arguments.contains("--demo-fuzzy") {
+                findMode = .fuzzy
+                findQuery = "黄石话"
+            }
+            // 开发预览：--demo-marker 直接打开标记编辑面板
+            if CommandLine.arguments.contains("--demo-marker") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    editingMarker = markers.first
+                }
+            }
+            // 开发预览：--demo-template 直接打开模板编辑器
+            if CommandLine.arguments.contains("--demo-template") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    showTemplateEditor = true
+                }
+            }
         }
         .onReceive(engine.$currentTime) { t in
             currentTime = t
@@ -209,6 +245,12 @@ struct PlayerView: View {
         }
         .sheet(isPresented: $showMap) {
             RecordingsMapView().environmentObject(store)
+        }
+        .sheet(isPresented: $showTemplateEditor) {
+            TemplateEditorSheet(store: templateStore)
+        }
+        .sheet(isPresented: $showTemplateImporter) {
+            TemplateImportSheet(store: templateStore)
         }
         .alert("注册声纹", isPresented: $showVoiceprintAlert) {
             TextField("姓名", text: $voiceprintName)
@@ -405,6 +447,8 @@ struct PlayerView: View {
                     selection: editing ? (trimStart...max(trimStart + 0.001, trimEnd)) : nil
                 ) { fraction in
                     seek(toFraction: fraction)
+                } onMarkerTap: { m in
+                    editingMarker = m
                 }
                 .frame(height: 130)
                 .padding(.vertical, 14)
@@ -593,28 +637,97 @@ struct PlayerView: View {
 
     private var markerChips: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("标记（\(markers.count)）")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.text(0.45))
-            FlowRow(spacing: 6) {
-                ForEach(Array(markers.enumerated()), id: \.offset) { _, time in
-                    Button {
-                        seek(toFraction: totalDuration > 0 ? time / totalDuration : 0)
+            HStack {
+                Text("标记（\(markers.count)）")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.45))
+                Spacer()
+                // 分组筛选
+                if !markerGroupOptions.isEmpty {
+                    Menu {
+                        Button {
+                            markerGroupFilter = ""
+                        } label: {
+                            Label(String(localized: "全部分组"), systemImage: markerGroupFilter.isEmpty ? "checkmark" : "line.3.horizontal.decrease.circle")
+                        }
+                        Divider()
+                        ForEach(markerGroupOptions, id: \.self) { g in
+                            Button {
+                                markerGroupFilter = g
+                            } label: {
+                                Label(g, systemImage: markerGroupFilter == g ? "checkmark" : "circle")
+                            }
+                        }
                     } label: {
-                        Text(formatDuration(time))
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(theme.accent)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(theme.accent.opacity(0.12), in: Capsule())
+                        HStack(spacing: 3) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(markerGroupFilter.isEmpty ? String(localized: "筛选") : markerGroupFilter)
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(markerGroupFilter.isEmpty ? Theme.text(0.6) : theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background((markerGroupFilter.isEmpty ? Theme.surface(0.07) : theme.accent.opacity(0.12)), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                 }
+            }
+            FlowRow(spacing: 6) {
+                ForEach(filteredMarkers) { m in
+                    MarkerChip(
+                        marker: m,
+                        color: markerColor(m),
+                        onTap: {
+                            seek(toFraction: totalDuration > 0 ? m.time / totalDuration : 0)
+                        },
+                        onEdit: { editingMarker = m },
+                        onDelete: {
+                            store.removeMarker(m, for: recording)
+                        }
+                    )
+                }
+            }
+            if filteredMarkers.isEmpty && !markers.isEmpty {
+                Text(String(localized: "该分组下暂无标记"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text(0.35))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(radius: 18, unionID: "markerChips", namespace: glassNS)
         .padding(.horizontal, 24)
+        .sheet(item: $editingMarker) { m in
+            MarkerEditorSheet(marker: m, groups: groupStore.groups) { updated in
+                store.updateMarker(updated, for: recording)
+            }
+        }
+    }
+
+    /// 当前录音里出现过的分组
+    private var markerGroupOptions: [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for m in markers where !m.group.isEmpty && !seen.contains(m.group) {
+            seen.insert(m.group)
+            out.append(m.group)
+        }
+        return out
+    }
+
+    /// 按分组筛选后的标记
+    private var filteredMarkers: [RecordingMarker] {
+        markerGroupFilter.isEmpty ? markers : markers.filter { $0.group == markerGroupFilter }
+    }
+
+    /// 标记颜色：分组色优先，其次自定义色，最后主题色
+    private func markerColor(_ marker: RecordingMarker) -> Color {
+        if marker.colorIndex >= 0 { return MarkerPalette.color(at: marker.colorIndex) }
+        let gi = groupStore.colorIndex(of: marker.group)
+        if gi >= 0 { return MarkerPalette.color(at: gi) }
+        return theme.accent
     }
 
     private var transcriptPanel: some View {
@@ -1129,26 +1242,17 @@ struct PlayerView: View {
 
     /// 当前模板下「要点」分区的标题
     private var pointsSectionTitle: String {
-        templateStore.current.sections.first { section in
-            if case .keyPoints = section { return true }
-            return false
-        }?.title ?? String(localized: "要点")
+        templateStore.title(for: .keyPoints, fallback: String(localized: "要点"))
     }
 
     /// 当前模板下「决策/结论」分区的标题
     private var decisionsSectionTitle: String {
-        templateStore.current.sections.first { section in
-            if case .decisions = section { return true }
-            return false
-        }?.title ?? String(localized: "决策 / 结论")
+        templateStore.title(for: .decisions, fallback: String(localized: "决策 / 结论"))
     }
 
     /// 当前模板下「待办」分区的标题
     private var actionsSectionTitle: String {
-        templateStore.current.sections.first { section in
-            if case .actions = section { return true }
-            return false
-        }?.title ?? String(localized: "待办")
+        templateStore.title(for: .actions, fallback: String(localized: "待办"))
     }
 
     private func askAI() {
@@ -1432,20 +1536,45 @@ struct PlayerView: View {
     }
 
     private var findMatches: [TranscriptSearch.Hit] {
-        TranscriptSearch.search(query: findQuery, segments: segments, fallbackText: transcript)
+        TranscriptSearch.search(query: findQuery,
+                                segments: segments,
+                                fallbackText: transcript,
+                                mode: findMode,
+                                caseSensitive: findCaseSensitive)
     }
 
     /// 跨段命中的提示（关键词被切在两段之间）
     private var crossSegmentHits: [(Int, Int, String)] {
-        TranscriptSearch.crossSegmentMatches(query: findQuery, segments: segments)
+        guard findMode == .plain else { return [] }
+        return TranscriptSearch.crossSegmentMatches(query: findQuery, segments: segments)
+    }
+
+    /// 正则模式下的语法错误
+    private var findRegexError: TranscriptSearch.SearchError? {
+        guard findMode == .regex else { return nil }
+        return TranscriptSearch.validateRegex(findQuery)
+    }
+
+    /// 输入框占位文案（随模式变化）
+    private var findPlaceholder: String {
+        switch findMode {
+        case .plain: return String(localized: "在转写中查找，点击跳转…")
+        case .regex: return String(localized: "正则表达式，如：方[AMES]言|识别")
+        case .fuzzy: return String(localized: "模糊查找，允许 1~2 个字差异")
+        }
     }
 
     private var findPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // 搜索输入行
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.text(0.4))
-                TextField("在转写中查找，点击跳转…", text: $findQuery)
+                TextField(findPlaceholder, text: $findQuery)
                     .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.text())
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
                     .onSubmit { jumpToNextHit() }
                 if !findQuery.isEmpty {
                     // 命中计数 + 上下跳转
@@ -1479,9 +1608,59 @@ struct PlayerView: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Theme.surface(0.06), in: Capsule())
 
+            // 模式切换行
+            HStack(spacing: 6) {
+                ForEach(TranscriptSearch.Mode.allCases) { m in
+                    let on = findMode == m
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { findMode = m }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: m.icon)
+                                .font(.system(size: 8, weight: .semibold))
+                            Text(m.title)
+                                .font(.system(size: 10, weight: on ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? Color.white : Theme.text(0.55))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(on ? theme.accent : Theme.surface(0.05), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(m.title)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+                }
+
+                // 大小写开关（精确/正则有效）
+                if findMode != .fuzzy {
+                    Button {
+                        findCaseSensitive.toggle()
+                    } label: {
+                        Text("Aa")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(findCaseSensitive ? Color.white : Theme.text(0.55))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(findCaseSensitive ? theme.accent : Theme.surface(0.05), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "区分大小写"))
+                }
+
+                Spacer(minLength: 0)
+
+                // 正则错误提示
+                if let err = findRegexError {
+                    Text(err.message)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.text(0.55))
+                }
+            }
+
             if !findQuery.isEmpty {
                 if findMatches.isEmpty && crossSegmentHits.isEmpty {
-                    Text("无匹配").font(.system(size: 12)).foregroundStyle(Theme.text(0.3))
+                    Text(findMode == .fuzzy ? String(localized: "无近似匹配") : String(localized: "无匹配"))
+                        .font(.system(size: 12)).foregroundStyle(Theme.text(0.3))
                 }
                 // 跨段命中提示
                 ForEach(Array(crossSegmentHits.enumerated()), id: \.offset) { _, item in
@@ -1521,6 +1700,12 @@ struct PlayerView: View {
                                 .foregroundStyle(Theme.text(0.8))
                                 .lineLimit(1)
                             Spacer(minLength: 4)
+                            // 模糊模式显示相似度
+                            if findMode == .fuzzy && hit.score < 1 {
+                                Text(String(format: "%.0f%%", hit.score * 100))
+                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(theme.accent.opacity(0.75))
+                            }
                             if hit.ordinal - 1 == currentHitIndex {
                                 Image(systemName: "location.fill")
                                     .font(.system(size: 9))
@@ -2061,36 +2246,63 @@ struct PlayerView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.text(0.45))
             Spacer(minLength: 6)
-            HStack(spacing: 4) {
-                ForEach(SummaryTemplateStore.Template.allCases) { t in
-                    let on = templateStore.current == t
-                    Button {
-                        withAnimation(.easeOut(duration: 0.18)) { templateStore.current = t }
-                        Haptics.impact()
-                    } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: t.icon)
-                                .font(.system(size: 9, weight: .semibold))
-                            Text(t.title)
-                                .font(.system(size: 11, weight: on ? .semibold : .regular))
-                        }
-                        .foregroundStyle(on ? Color.white : Theme.text(0.6))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background {
-                            Capsule().fill(on ? theme.accent : Theme.surface(0.07))
+
+            // 当前模板按钮
+            Menu {
+                Section {
+                    ForEach(templateStore.allTemplates) { t in
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) { templateStore.currentID = t.id }
+                            Haptics.impact()
+                        } label: {
+                            Label(t.name, systemImage: templateStore.currentID == t.id ? "checkmark" : t.icon)
                         }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(t.title)
-                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
                 }
+                Section {
+                    Button { showTemplateEditor = true } label: {
+                        Label(String(localized: "新建 / 编辑模板"), systemImage: "slider.horizontal.3")
+                    }
+                    Button { showTemplateImporter = true } label: {
+                        Label(String(localized: "导入模板"), systemImage: "square.and.arrow.down")
+                    }
+                    Button { exportCurrentTemplate() } label: {
+                        Label(String(localized: "导出当前模板"), systemImage: "square.and.arrow.up")
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: templateStore.current.icon)
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(templateStore.current.name)
+                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .bold))
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(theme.accent, in: Capsule())
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(String(localized: "选择纪要模板"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .glass(radius: 16, unionID: "summaryTemplateBar", namespace: glassNS)
         .padding(.horizontal, 20)
+    }
+
+    /// 导出当前模板为 JSON 文件
+    private func exportCurrentTemplate() {
+        do {
+            let url = try templateStore.writeExportFile([templateStore.current])
+            shareFile(url)
+        } catch {
+            errorText = error.localizedDescription
+        }
     }
 
     private var summaryPanel: some View {
@@ -2575,11 +2787,14 @@ struct WaveformProgressView: View {
     let bars: [Float]
     let progress: Double
     var duration: Double = 0
-    var markers: [Double] = []
+    var markers: [RecordingMarker] = []
     var selection: ClosedRange<Double>?
     var onSeek: ((Double) -> Void)?
+    /// 点击标记点时回调
+    var onMarkerTap: ((RecordingMarker) -> Void)?
 
     @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var groupStore = MarkerGroupStore.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -2616,19 +2831,12 @@ struct WaveformProgressView: View {
                     context.stroke(Path(rect), with: .color(theme.accent.opacity(0.55)), lineWidth: 1)
                 }
 
-                // 标记
+                // 标记：按分组着色，未分组用主题色
                 if duration > 0 {
-                    for (i, m) in markers.enumerated() {
-                        let x = CGFloat(min(1, max(0, m / duration))) * size.width
+                    for m in markers {
+                        let x = CGFloat(min(1, max(0, m.time / duration))) * size.width
                         let rect = CGRect(x: x - 0.75, y: 0, width: 1.5, height: size.height)
-                        let color: Color = {
-                            switch i % 3 {
-                            case 0: return Theme.shadeBase
-                            case 1: return Theme.shadeBright
-                            default: return Theme.shadeDeep
-                            }
-                        }()
-                        context.fill(Path(rect), with: .color(color.opacity(0.85)))
+                        context.fill(Path(rect), with: .color(markerColor(m).opacity(0.85)))
                     }
                 }
 
@@ -2648,6 +2856,28 @@ struct WaveformProgressView: View {
                         onSeek?(min(1, max(0, fraction)))
                     }
             )
+            .simultaneousGesture(
+                SpatialTapGesture()
+                    .onEnded { value in
+                        guard duration > 0, !markers.isEmpty else { return }
+                        let width = max(1, geo.size.width)
+                        for m in markers {
+                            let mx = CGFloat(min(1, max(0, m.time / duration))) * width
+                            if abs(mx - value.location.x) < 12 {
+                                onMarkerTap?(m)
+                                return
+                            }
+                        }
+                    }
+            )
         }
+    }
+
+    /// 标记颜色：分组色优先，其次自定义色，最后主题色
+    private func markerColor(_ marker: RecordingMarker) -> Color {
+        if marker.colorIndex >= 0 { return MarkerPalette.color(at: marker.colorIndex) }
+        let gi = groupStore.colorIndex(of: marker.group)
+        if gi >= 0 { return MarkerPalette.color(at: gi) }
+        return theme.accent
     }
 }

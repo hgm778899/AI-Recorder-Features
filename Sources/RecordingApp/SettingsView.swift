@@ -14,6 +14,10 @@ struct SettingsView: View {
     @ObservedObject private var xf = XFYunASR.shared
     @ObservedObject private var customASR = CustomASR.shared
     @ObservedObject private var templateStore = SummaryTemplateStore.shared
+    /// 正在编辑的模板（nil = 新建）
+    @State private var editingTemplate: SummaryTemplate?
+    @State private var showTemplateEditor = false
+    @State private var importingTemplate = false
     @ObservedObject private var localASR = LocalASR.shared
     @State private var tplName = ""
     @State private var tplInstruction = ""
@@ -74,6 +78,47 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AuroraBackground())
+        .sheet(isPresented: $showTemplateEditor) {
+            TemplateEditorSheet(store: templateStore, editing: editingTemplate)
+        }
+        .sheet(isPresented: $importingTemplate) {
+            TemplateImportSheet(store: templateStore)
+        }
+        .onChange(of: editingTemplate) { _, newValue in
+            if newValue != nil { showTemplateEditor = true }
+        }
+    }
+
+    /// 导出单个模板
+    private func exportTemplate(_ t: SummaryTemplate) {
+        do {
+            let url = try templateStore.writeExportFile([t])
+            shareFile(url)
+        } catch {
+            // 导出失败时静默处理（设置页无 toast 通道）
+            print("导出模板失败：\(error)")
+        }
+    }
+
+    /// 导出全部模板（内置 + 自定义）
+    private func exportAllTemplates() {
+        do {
+            let url = try templateStore.writeExportFile(templateStore.allTemplates)
+            shareFile(url)
+        } catch {
+            print("导出模板失败：\(error)")
+        }
+    }
+
+    private func shareFile(_ url: URL) {
+        #if os(iOS)
+        let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+            .rootViewController?.present(vc, animated: true)
+        #elseif os(macOS)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        #endif
     }
 
     // MARK: - 分类切换
@@ -388,16 +433,17 @@ struct SettingsView: View {
 
         // 纪要模板
         settingsSection("纪要模板", icon: "doc.text.magnifyingglass") {
-            Text("不同场景用不同的纪要结构：会议看决议与待办，访谈看对方观点与原话，复盘看改进项与下一步。")
+            Text("不同场景用不同的纪要结构：会议看决议与待办，访谈看对方观点与原话，复盘看改进项与下一步。可自定义并导入导出。")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)
 
-            HStack(spacing: 8) {
-                ForEach(SummaryTemplateStore.Template.allCases) { t in
-                    let on = templateStore.current == t
+            // 模板网格
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 10) {
+                ForEach(templateStore.allTemplates) { t in
+                    let on = templateStore.currentID == t.id
                     Button {
-                        withAnimation(.easeOut(duration: 0.18)) { templateStore.current = t }
+                        withAnimation(.easeOut(duration: 0.18)) { templateStore.currentID = t.id }
                     } label: {
                         VStack(spacing: 5) {
                             Image(systemName: t.icon)
@@ -405,15 +451,70 @@ struct SettingsView: View {
                                 .foregroundStyle(on ? Color.white : theme.accent)
                                 .frame(width: 34, height: 34)
                                 .background(Circle().fill(on ? theme.accent : theme.accent.opacity(0.12)))
-                            Text(t.title)
+                            Text(t.name)
                                 .font(.system(size: 11, weight: on ? .semibold : .regular))
                                 .foregroundStyle(on ? theme.accent : Theme.text(0.55))
+                                .lineLimit(1)
+                            if !t.isBuiltIn {
+                                Text(String(localized: "自定义"))
+                                    .font(.system(size: 8))
+                                    .foregroundStyle(Theme.text(0.35))
+                            }
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button { editingTemplate = t } label: {
+                            Label(String(localized: "编辑"), systemImage: "pencil")
+                        }
+                        Button { exportTemplate(t) } label: {
+                            Label(String(localized: "导出"), systemImage: "square.and.arrow.up")
+                        }
+                        if !t.isBuiltIn {
+                            Button(role: .destructive) {
+                                templateStore.remove(t)
+                            } label: {
+                                Label(String(localized: "删除"), systemImage: "trash")
+                            }
+                        }
+                    }
                     .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
                 }
+            }
+            .padding(.horizontal, 14)
+
+            // 操作按钮
+            HStack(spacing: 8) {
+                Button { editingTemplate = nil } label: {
+                    Label(String(localized: "新建模板"), systemImage: "plus.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+
+                Button { importingTemplate = true } label: {
+                    Label(String(localized: "导入"), systemImage: "square.and.arrow.down")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+
+                Button { exportAllTemplates() } label: {
+                    Label(String(localized: "导出全部"), systemImage: "square.and.arrow.up")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
 
@@ -425,7 +526,7 @@ struct SettingsView: View {
                 FlowRow(spacing: 6) {
                     ForEach(templateStore.current.sections) { s in
                         HStack(spacing: 3) {
-                            Image(systemName: s.icon)
+                            Image(systemName: s.kind.icon)
                                 .font(.system(size: 8))
                             Text(s.title)
                                 .font(.system(size: 10, weight: .medium))

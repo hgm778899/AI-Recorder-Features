@@ -11,7 +11,7 @@ enum DocumentExporter {
                          duration: Double,
                          transcript: String,
                          summary: MeetingSummary?,
-                         template: SummaryTemplateStore.Template = .meeting) -> String {
+                         template: SummaryTemplate = SummaryTemplateStore.builtIn[0]) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "yyyy-MM-dd HH:mm"
@@ -19,9 +19,8 @@ enum DocumentExporter {
         out += "> 录制于 \(f.string(from: createdAt)) · 时长 \(formatDuration(duration))\n\n"
         if let s = summary {
             // 按模板分区标题输出
-            let sections = template.sections
-            for section in sections {
-                switch section {
+            for section in template.sections {
+                switch section.kind {
                 case .summary:
                     if !s.headline.isEmpty { out += "## \(section.title)\n\n\(s.headline)\n\n" }
                 case .keyPoints:
