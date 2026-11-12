@@ -480,6 +480,87 @@ final class RecordingStore: ObservableObject {
         cloudPush(recordings[i])
     }
 
+    /// 批量操作撤销历史（全局，跨录音）
+    ///
+    /// 批量操作可能发生在不同录音里，历史面板的「回滚」要作用于对应的录音，
+    /// 所以这里由 store 统一处理：按标记 id 找到所属录音再还原。
+    func restoreMarkers(_ snapshot: [RecordingMarker]) {
+        guard !snapshot.isEmpty else { return }
+        for rec in recordings {
+            let targets = snapshot.filter { m in
+                rec.markers.contains { $0.id == m.id }
+            }
+            guard !targets.isEmpty else { continue }
+            let existing = Set(rec.markers.map(\.id))
+            for m in targets {
+                if existing.contains(m.id) {
+                    updateMarker(m, for: rec)
+                } else {
+                    addMarker(m, for: rec)
+                }
+            }
+        }
+        // 快照里完全不在现有录音中的（已被彻底删除的）→ 记入第一条录音
+        let owned = Set(snapshot.map(\.id))
+        let orphans = snapshot.filter { m in
+            !recordings.contains { rec in rec.markers.contains { $0.id == m.id } }
+        }
+        if let first = recordings.first, !orphans.isEmpty {
+            for m in orphans where !owned.isEmpty {
+                addMarker(m, for: first)
+            }
+        }
+    }
+
+    /// 标记重命名（全局：所有录音里同名说话人一起改）
+    ///
+    /// - Parameters:
+    ///   - oldName: 原说话人名
+    ///   - newName: 新名
+    /// - Returns: 改动的录音数
+    @discardableResult
+    func renameSpeakerGlobally(from oldName: String, to newName: String) -> Int {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != oldName else { return 0 }
+        var changed = 0
+        for i in recordings.indices {
+            let rec = recordings[i]
+            var segments = rec.segments
+            var touched = false
+            for s in segments.indices where segments[s].speaker == oldName {
+                segments[s].speaker = trimmed
+                touched = true
+            }
+            guard touched else { continue }
+            let transcript = (rec.transcript ?? "").replacingOccurrences(
+                of: "[\(oldName)]", with: "[\(trimmed)]")
+            setTranscript(transcript, segments: segments, for: rec)
+            changed += 1
+        }
+        return changed
+    }
+
+    /// 全部录音里出现过的说话人（去重，按出现次数降序）
+    var allSpeakerNames: [String] {
+        var counts: [String: Int] = [:]
+        for rec in recordings {
+            var seen = Set<String>()
+            for s in rec.segments {
+                guard let name = s.speaker, !name.isEmpty, !seen.contains(name) else { continue }
+                seen.insert(name)
+                counts[name, default: 0] += 1
+            }
+        }
+        return counts.sorted { $0.value > $1.value }.map(\.key)
+    }
+
+    /// 某说话人出现在几条录音里
+    func recordingCount(forSpeaker name: String) -> Int {
+        recordings.filter { rec in
+            rec.segments.contains { $0.speaker == name }
+        }.count
+    }
+
     // MARK: - 标签
     func setTags(_ tags: [String], for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }

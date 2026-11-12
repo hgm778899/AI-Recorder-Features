@@ -45,7 +45,8 @@ struct HTMLThemeSheet: View {
                     .padding(.vertical, 4)
                 }
 
-                Section(String(localized: "背景")) {
+                Section {
+                    Toggle(String(localized: "在文件里放深色/浅色切换按钮"), isOn: $theme.showToggleButton)
                     Toggle(String(localized: "强制浅色（不跟随系统）"), isOn: $theme.forceLight)
                     Toggle(String(localized: "自定义背景色"), isOn: Binding(
                         get: { !theme.background.isEmpty },

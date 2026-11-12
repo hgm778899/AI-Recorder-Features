@@ -11,6 +11,9 @@ struct SpeakerClusterSheet: View {
     @State private var errorText: String?
     /// 操作成功的提示（如写入通讯录）
     @State private var exportNote: String?
+    /// 是否展开纠错历史
+    @State private var showEditHistory = false
+    @ObservedObject private var editHistory = ClusterEditHistory.shared
     @State private var isBusy = false
     @State private var threshold: Double = 0.28
     /// 是否把聚类结果写回所有录音
@@ -94,6 +97,57 @@ struct SpeakerClusterSheet: View {
                         }
                         .padding(9)
                         .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
+                    }
+
+                    // 纠错历史
+                    if editHistory.hasHistory {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.2)) { showEditHistory.toggle() }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: showEditHistory ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 9, weight: .semibold))
+                                    Image(systemName: "clock.arrow.circlepath")
+                                        .font(.system(size: 10))
+                                    Text(String(localized: "纠错历史（\(editHistory.edits.count)）"))
+                                        .font(.system(size: 11, weight: .semibold))
+                                }
+                                .foregroundStyle(Theme.shared.accent)
+                            }
+                            .buttonStyle(.plain)
+
+                            if showEditHistory {
+                                ForEach(editHistory.edits.reversed()) { edit in
+                                    HStack(spacing: 6) {
+                                        Image(systemName: icon(for: edit.kind))
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.text(0.45))
+                                        Text(edit.title)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.text(0.7))
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Button {
+                                            rollback(edit)
+                                        } label: {
+                                            Text(String(localized: "回滚"))
+                                                .font(.system(size: 10, weight: .medium))
+                                                .foregroundStyle(Color.white)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 3)
+                                                .background(Theme.text(0.55), in: Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 6)
+                                    .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 8))
+                                }
+                            }
+                        }
+                        .padding(10)
+                        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 11))
                     }
 
                     // 聚类结果
@@ -233,8 +287,17 @@ struct SpeakerClusterSheet: View {
         guard let list = result?.clusters,
               let i = list.firstIndex(where: { $0.id == clusterID }),
               let j = list.firstIndex(where: { $0.id == otherID }) else { return }
+        let before = list
         let merged = mergeClusters(list, intoIndex: j, fromIndex: i)
         result = SpeakerClustering.Result(clusters: merged, mapping: result?.mapping ?? [:])
+
+        // 记录纠错历史（可回滚）
+        let fromName = list[i].name
+        let toName = list[j].name
+        editHistory.record(kind: .merge,
+                           title: String(localized: "把「\(fromName)」并入「\(toName)」"),
+                           before: before,
+                           after: merged)
         showLocalNote(String(localized: "已合并分组"))
     }
 
@@ -242,11 +305,25 @@ struct SpeakerClusterSheet: View {
     private func splitOut(sample: SpeakerClustering.Sample, from c: SpeakerClustering.Cluster) {
         guard let list = result?.clusters,
               let idx = list.firstIndex(where: { $0.id == c.id }) else { return }
+        let before = list
         let (newList, newName) = SpeakerClustering.split(clusters: list,
                                                         clusterIndex: idx,
                                                         sampleID: sample.id)
         result = SpeakerClustering.Result(clusters: newList, mapping: result?.mapping ?? [:])
+
+        // 记录纠错历史（可回滚）
+        editHistory.record(kind: .split,
+                           title: String(localized: "从「\(c.name)」拆出「\(newName)」"),
+                           before: before,
+                           after: newList)
         showLocalNote(String(localized: "已拆出「\(newName)」"))
+    }
+
+    /// 回滚一次纠错
+    private func rollback(_ edit: ClusterEditHistory.Edit) {
+        guard let restored = editHistory.rollback(edit) else { return }
+        result = SpeakerClustering.Result(clusters: restored, mapping: result?.mapping ?? [:])
+        showLocalNote(String(localized: "已回滚「\(edit.title)」"))
     }
 
     /// 合并两个簇（就地修改）
@@ -271,6 +348,15 @@ struct SpeakerClusterSheet: View {
         exportNote = text
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             if exportNote == text { exportNote = nil }
+        }
+    }
+
+    /// 操作类型对应图标
+    private func icon(for kind: ClusterEditHistory.Edit.Kind) -> String {
+        switch kind {
+        case .merge: return "arrow.triangle.merge"
+        case .split: return "scissors"
+        case .rename: return "pencil"
         }
     }
 

@@ -57,6 +57,8 @@ struct RecordingsListView: View {
     @State private var showSpeakerCluster = false
     /// 是否显示 HTML 导出主题面板
     @State private var showHTMLTheme = false
+    /// 是否显示跨录音说话人改名面板
+    @State private var showGlobalRename = false
     /// HTML 导出主题
     @State private var htmlTheme = SearchResultExporter.HTMLTheme.fromThemeName(Theme.shared.accentName)
     @State private var tagTarget: RecordingStore.Recording?
@@ -194,6 +196,11 @@ struct RecordingsListView: View {
                 .environmentObject(store)
         }
         .onAppear {
+            if CommandLine.arguments.contains("--demo-rename") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    showGlobalRename = true
+                }
+            }
             if CommandLine.arguments.contains("--demo-cluster") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     showSpeakerCluster = true
@@ -202,6 +209,15 @@ struct RecordingsListView: View {
         }
         .sheet(isPresented: $showHTMLTheme) {
             HTMLThemeSheet(theme: $htmlTheme)
+        }
+        .sheet(isPresented: $showGlobalRename) {
+            GlobalSpeakerRenameSheet()
+                .environmentObject(store)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .globalSpeakerRenamed)) { note in
+            if let info = note.object as? (String, String, Int) {
+                showToast(String(localized: "已把 \(info.2) 条录音里的「\(info.0)」改为「\(info.1)」"))
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .speakerClusterApplied)) { note in
             let n = note.object as? Int ?? 0
@@ -520,6 +536,11 @@ struct RecordingsListView: View {
                 showSpeakerCluster = true
             } label: {
                 Label("跨录音声纹聚类", systemImage: "person.3.sequence.fill")
+            }
+            Button {
+                showGlobalRename = true
+            } label: {
+                Label("跨录音说话人改名", systemImage: "person.text.rectangle")
             }
         } label: {
             Image(systemName: "ellipsis.circle")

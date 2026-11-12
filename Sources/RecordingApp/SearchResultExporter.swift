@@ -186,6 +186,8 @@ enum SearchResultExporter {
         var foreground: String = ""
         /// 是否强制浅色（不跟随系统暗色）
         var forceLight: Bool = false
+        /// 是否在导出文件里放「深色模式切换按钮」
+        var showToggleButton: Bool = false
 
         /// 从主题名生成（复用 App 的 17 色板）
         static func fromThemeName(_ name: String) -> HTMLTheme {
@@ -284,10 +286,28 @@ enum SearchResultExporter {
           ul.bars .n { width:36px; text-align:right; color:var(--muted); font-variant-numeric: tabular-nums; }
           footer { margin-top:34px; padding-top:14px; border-top:1px solid var(--line);
                    color:var(--muted); font-size:12px; }
-          @media print { body { padding:0; } .tile, table, .charts { break-inside: avoid; } }
+          \(theme.showToggleButton ? """
+          #mode-toggle { position:fixed; top:14px; right:14px; z-index:9;
+            border:1px solid var(--line); background:transparent; color:var(--fg);
+            border-radius:999px; padding:7px 13px; font:inherit; font-size:12px;
+            cursor:pointer; display:flex; align-items:center; gap:5px; }
+          #mode-toggle:hover { border-color:var(--accent); color:var(--accent); }
+          body.dark { --fg:#f2f2f7; --muted:#9a9aa6; --line:#2a2a32;
+                      background:\(theme.background.isEmpty ? "#0d0d12" : theme.background); }
+          body.light { --fg:#1a1a1f; --muted:#6b6b76; --line:#e6e6ec;
+                       background:\(theme.background.isEmpty ? "#ffffff" : theme.background); }
+          """ : "")
+          @media print { body { padding:0; } .tile, table, .charts { break-inside: avoid; }
+                         #mode-toggle { display:none; } }
         </style>
+        \(theme.showToggleButton ? "<script>(function(){var b=document.getElementById('mode-toggle');if(!b)return;b.addEventListener('click',function(){var d=document.body.classList.toggle('dark');document.body.classList.remove('light');try{localStorage.setItem('ai-recorder-theme',d?'dark':'light')}catch(e){}});try{var s=localStorage.getItem('ai-recorder-theme');if(s)document.body.classList.add(s)}catch(e){}})();</script>" : "")
         </head>
         <body><div class="wrap">
+          \(theme.showToggleButton ? """
+          <button id="mode-toggle" type="button" aria-label="切换深色/浅色">
+            <span class="ico">◐</span><span class="txt">深色 / 浅色</span>
+          </button>
+          """ : "")
           <h1>搜索结果：\(escapeHTML(query))</h1>
           <div class="sub">共 \(total) 处命中，来自 \(overview.recordingCount) 条录音 · 导出于 \(escapeHTML(dateText()))</div>
 

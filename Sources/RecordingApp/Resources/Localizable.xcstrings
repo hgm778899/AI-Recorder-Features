@@ -12560,6 +12560,374 @@
           }
         }
       }
+    },
+    "纠错历史（{count}）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纠错历史（{count}）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit history ({count})"
+          }
+        }
+      }
+    },
+    "回滚": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回滚"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rollback"
+          }
+        }
+      }
+    },
+    "已回滚「{title}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已回滚「{title}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolled back \"{title}\""
+          }
+        }
+      }
+    },
+    "把「{from}」并入「{to}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把「{from}」并入「{to}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged \"{from}\" into \"{to}\""
+          }
+        }
+      }
+    },
+    "从「{from}」拆出「{to}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从「{from}」拆出「{to}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split \"{to}\" out of \"{from}\""
+          }
+        }
+      }
+    },
+    "撤销历史": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销历史"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo History"
+          }
+        }
+      }
+    },
+    "没有可撤销的操作": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可撤销的操作"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to undo"
+          }
+        }
+      }
+    },
+    "批量改组、改色、删除标记后可以在这里回滚。历史会保留，重启 App 依然在。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量改组、改色、删除标记后可以在这里回滚。历史会保留，重启 App 依然在。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roll back batch group/recolor/delete operations here. History persists across app restarts."
+          }
+        }
+      }
+    },
+    "可回滚的操作": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可回滚的操作"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undoable operations"
+          }
+        }
+      }
+    },
+    "清空历史": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空历史"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear history"
+          }
+        }
+      }
+    },
+    "查看撤销历史": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看撤销历史"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View undo history"
+          }
+        }
+      }
+    },
+    "跨录音改名": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跨录音改名"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Across Recordings"
+          }
+        }
+      }
+    },
+    "跨录音说话人改名": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跨录音说话人改名"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Speaker Across Recordings"
+          }
+        }
+      }
+    },
+    "把同一个人在所有录音里的称呼统一改掉。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把同一个人在所有录音里的称呼统一改掉。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unify one person's name across every recording."
+          }
+        }
+      }
+    },
+    "全部说话人（{count}）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部说话人（{count}）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All speakers ({count})"
+          }
+        }
+      }
+    },
+    "还没有识别出的说话人": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有识别出的说话人"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speakers identified yet"
+          }
+        }
+      }
+    },
+    "新名字": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新名字"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New name"
+          }
+        }
+      }
+    },
+    "全部改名": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部改名"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename everywhere"
+          }
+        }
+      }
+    },
+    "「{name}」将改为「{new}」，出现在所有录音里。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「{name}」将改为「{new}」，出现在所有录音里。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"{name}\" will become \"{new}\" in every recording."
+          }
+        }
+      }
+    },
+    "「{name}」已经是别的说话人了，换个名字或先合并这两组。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「{name}」已经是别的说话人了，换个名字或先合并这两组。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"{name}\" already belongs to another speaker. Pick a different name or merge the groups first."
+          }
+        }
+      }
+    },
+    "已把 {count} 条录音里的「{old}」改为「{new}」": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已把 {count} 条录音里的「{old}」改为「{new}」"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed \"{old}\" to \"{new}\" in {count} recordings"
+          }
+        }
+      }
+    },
+    "在文件里放深色/浅色切换按钮": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在文件里放深色/浅色切换按钮"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include a dark/light toggle in the file"
+          }
+        }
+      }
+    },
+    "深色 / 浅色": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深色 / 浅色"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark / Light"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

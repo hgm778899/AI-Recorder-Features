@@ -73,6 +73,8 @@ struct PlayerView: View {
     /// 多选模式下已选中的标记 id
     @State private var selectedMarkerIDs: Set<String> = []
     @ObservedObject private var undoStack = UndoStack.shared
+    /// 是否显示撤销历史面板
+    @State private var showUndoHistory = false
     /// 正在编辑的标记点
     @State private var editingMarker: RecordingMarker?
     /// 标记分组筛选（空 = 全部）
@@ -329,6 +331,10 @@ struct PlayerView: View {
         }
         .sheet(isPresented: $showTemplateImporter) {
             TemplateImportSheet(store: templateStore)
+        }
+        .sheet(isPresented: $showUndoHistory) {
+            UndoHistorySheet()
+                .environmentObject(store)
         }
         .sheet(isPresented: $showTemplateShare) {
             TemplateShareSheet(store: templateStore, templates: [templateStore.current])
@@ -745,8 +751,9 @@ struct PlayerView: View {
                 // 撤销（批量操作后常驻，直到退出多选或被新操作覆盖）
                 if undoStack.canUndo, !markerSelectionMode {
                     Button {
-                        if let e = undoStack.pop() {
-                            showToast(String(localized: "已撤销「\(e.title)」"))
+                        if let (title, snapshot) = undoStack.popSnapshot(), !snapshot.isEmpty {
+                            restoreMarkers(snapshot)
+                            showToast(String(localized: "已撤销「\(title)」"))
                             Haptics.impact()
                         }
                     } label: {
@@ -763,6 +770,20 @@ struct PlayerView: View {
                     }
                     .buttonStyle(.plain)
                     .help(String(localized: "撤销上一步批量操作"))
+
+                    // 撤销历史面板
+                    Button {
+                        showUndoHistory = true
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(theme.accent.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "查看撤销历史"))
                 }
                 // 分组筛选
                 if !markerGroupOptions.isEmpty {
@@ -972,6 +993,20 @@ struct PlayerView: View {
         .padding(.vertical, 10)
         .glass(radius: 18, unionID: "markerBatchBar", namespace: glassNS)
         .padding(.horizontal, 24)
+    }
+
+    /// 还原一组标记快照（撤销用）
+    ///
+    /// 快照里的标记若还存在 → 改回原字段；已不存在 → 重新添加。
+    private func restoreMarkers(_ snapshot: [RecordingMarker]) {
+        let currentIDs = Set(markers.map(\.id))
+        for m in snapshot {
+            if currentIDs.contains(m.id) {
+                store.updateMarker(m, for: recording)
+            } else {
+                store.addMarker(m, for: recording)
+            }
+        }
     }
 
     /// 批量把选中的标记归入某分组

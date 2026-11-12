@@ -21,6 +21,19 @@ enum KnowledgeQA {
         let text: String
         /// 语义相关度
         var score: Double = 0
+        /// 片段内的句子级命中（精确到句子）
+        var sentences: [SentenceHit] = []
+
+        /// 句子级命中
+        struct SentenceHit: Identifiable, Equatable {
+            let id = UUID()
+            /// 句子在片段内的偏移（字符数）
+            var offset: Int
+            /// 句子文本
+            var text: String
+            /// 该句的相关度
+            var score: Double = 0
+        }
     }
 
     /// 问答结果
@@ -219,7 +232,92 @@ enum KnowledgeQA {
             return scored[i].recordingTitle < scored[j].recordingTitle
         }
 
-        return order.prefix(limit).map { scored[$0] }
+        var results = order.prefix(limit).map { scored[$0] }
+
+        // 句子级精化：把每条证据拆成句子，算出最相关的句子
+        if SemanticSearch.isAvailable {
+            for i in results.indices {
+                results[i].sentences = rankSentences(in: results[i].text, query: q)
+            }
+        }
+
+        return results
+    }
+
+    /// 句子级排序：把文本切成句子，按相关度排序（最多返回 3 句）
+    static func rankSentences(in text: String, query: String) -> [Evidence.SentenceHit] {
+        let sentences = splitSentences(text)
+        guard sentences.count > 1 else {
+            // 整段就是一句
+            guard let s = sentences.first else { return [] }
+            return [Evidence.SentenceHit(offset: 0, text: s.text,
+                                        score: sentenceScore(s.text, query: query))]
+        }
+        let keywords = extractKeywords(query)
+        var hits: [Evidence.SentenceHit] = sentences.map { s in
+            Evidence.SentenceHit(offset: s.offset,
+                                 text: s.text,
+                                 score: sentenceScore(s.text, query: query, keywords: keywords))
+        }
+        // 只保留有信号的句子，取前 3
+        let matched = hits.filter { $0.score > 0 }.sorted { $0.score > $1.score }
+        if matched.isEmpty { return [] }
+        return Array(matched.prefix(3)).sorted { $0.offset < $1.offset }
+    }
+
+    /// 单句相关度：关键词命中 + 语义相似度
+    private static func sentenceScore(_ sentence: String,
+                                       query: String,
+                                       keywords: [String]? = nil) -> Double {
+        let kws = keywords ?? extractKeywords(query)
+        var score = 0.0
+        let hits = kws.filter { sentence.contains($0) }.count
+        score += Double(hits) * 0.2
+        if let v = SemanticSearch.embedding(for: sentence),
+           let qv = SemanticSearch.embedding(for: query) {
+            score += cosine(qv, v) * 0.8
+        }
+        return score
+    }
+
+    /// 余弦相似度
+    private static func cosine(_ a: [Double], _ b: [Double]) -> Double {
+        guard !a.isEmpty, a.count == b.count else { return 0 }
+        var dot = 0.0, na = 0.0, nb = 0.0
+        for i in 0..<a.count {
+            dot += a[i] * b[i]
+            na += a[i] * a[i]
+            nb += b[i] * b[i]
+        }
+        let denom = (na * nb).squareRoot()
+        guard denom > 0 else { return 0 }
+        return max(0, min(1, dot / denom))
+    }
+
+    /// 句子切分（保留偏移量）
+    private static func splitSentences(_ text: String) -> [(offset: Int, text: String)] {
+        let separators: Set<Character> = [".", "!", "?", "。", "！", "？", ";", "；", "\n"]
+        var out: [(offset: Int, text: String)] = []
+        var current = ""
+        var start = 0
+        var idx = 0
+        for ch in text {
+            current.append(ch)
+            idx += 1
+            if separators.contains(ch) {
+                let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.count >= 4 {
+                    out.append((offset: start, text: trimmed))
+                }
+                start = idx
+                current = ""
+            }
+        }
+        let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count >= 4 {
+            out.append((offset: start, text: trimmed))
+        }
+        return out
     }
 
     /// 问答（语义检索 + 大模型综合）

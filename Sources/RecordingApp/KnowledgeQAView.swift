@@ -137,31 +137,44 @@ struct KnowledgeQAView: View {
                         Button {
                             jumpTarget = e
                         } label: {
-                            HStack(alignment: .top, spacing: 6) {
-                                Image(systemName: "quote.bubble")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(Theme.shared.accent)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 5) {
-                                        Text(e.recordingTitle)
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundStyle(Theme.text(0.75))
-                                        Text(formatDuration(e.time))
-                                            .font(.system(size: 9, weight: .medium, design: .monospaced))
-                                            .foregroundStyle(Theme.shared.accent)
-                                        if e.score > 0 {
-                                            Text(String(format: "%.0f%%", e.score * 100))
-                                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                                .foregroundStyle(Theme.text(0.35))
-                                        }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "quote.bubble")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(Theme.shared.accent)
+                                    Text(e.recordingTitle)
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(Theme.text(0.75))
+                                    Text(formatDuration(e.time))
+                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(Theme.shared.accent)
+                                    if e.score > 0 {
+                                        Text(String(format: "%.0f%%", e.score * 100))
+                                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(Theme.text(0.35))
                                     }
+                                }
+                                // 句子级引用：只显示最相关的句子
+                                if e.sentences.isEmpty {
                                     Text(e.text)
                                         .font(.system(size: 10))
                                         .foregroundStyle(Theme.text(0.6))
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
+                                } else {
+                                    ForEach(e.sentences.prefix(2)) { s in
+                                        HStack(alignment: .top, spacing: 4) {
+                                            Text("▸")
+                                                .font(.system(size: 8))
+                                                .foregroundStyle(Theme.shared.accent.opacity(0.7))
+                                            Text(s.text)
+                                                .font(.system(size: 10, weight: s.score > 0.5 ? .medium : .regular))
+                                                .foregroundStyle(s.score > 0.5 ? Theme.text(0.85) : Theme.text(0.55))
+                                                .lineLimit(2)
+                                                .multilineTextAlignment(.leading)
+                                        }
+                                    }
                                 }
-                                Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
