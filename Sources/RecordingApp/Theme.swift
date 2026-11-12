@@ -131,6 +131,14 @@ final class Theme: ObservableObject {
         return Color(red: 1.0, green: 0.34, blue: 0.60) // pink
     }
 
+    /// 取色板的 RGB 分量（导出到 HTML 等非 SwiftUI 场景用）
+    static func paletteRGB(for name: String) -> (r: Double, g: Double, b: Double) {
+        if let p = palette.first(where: { $0.name == name }) {
+            return (p.c.0, p.c.1, p.c.2)
+        }
+        return (1.0, 0.34, 0.60) // pink
+    }
+
     static func secondary(for name: String) -> Color {
         if let p = palette.first(where: { $0.name == name }) {
             return Color(red: p.c2.0, green: p.c2.1, blue: p.c2.2)

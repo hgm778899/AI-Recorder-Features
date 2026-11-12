@@ -6,11 +6,15 @@ struct SpeakerClusterSheet: View {
     @EnvironmentObject private var store: RecordingStore
 
     @State private var result: SpeakerClustering.Result?
+    /// 增量更新结果（本次新增的说话人）
+    @State private var incremental: SpeakerClustering.IncrementalResult?
     @State private var errorText: String?
     @State private var isBusy = false
     @State private var threshold: Double = 0.28
     /// 是否把聚类结果写回所有录音
     @State private var applyOnConfirm = true
+    /// 导出格式
+    private enum ExportFormat { case vcf, csv }
 
     var body: some View {
         NavigationStack {
@@ -68,6 +72,23 @@ struct SpeakerClusterSheet: View {
                             .foregroundStyle(Theme.text(0.6))
                     }
 
+                    // 增量信息
+                    if let inc = incremental {
+                        HStack(spacing: 6) {
+                            Image(systemName: inc.hasChanges ? "sparkles" : "checkmark.circle")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.shared.accent)
+                            Text(inc.hasChanges
+                                 ? String(localized: "本次新增 \(inc.newAssignments.count) 个说话人归入 \(inc.newClusterNames.count) 个新分组")
+                                 : String(localized: "所有说话人已归组，没有新增"))
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.text(0.55))
+                            Spacer()
+                        }
+                        .padding(9)
+                        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
+                    }
+
                     // 聚类结果
                     if let r = result {
                         if r.clusters.isEmpty {
@@ -96,6 +117,25 @@ struct SpeakerClusterSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button {
+                            exportContacts(.vcf)
+                        } label: {
+                            Label(String(localized: "导出为通讯录（vCard）"), systemImage: "person.crop.circle.badge.plus")
+                        }
+                        Button {
+                            exportContacts(.csv)
+                        } label: {
+                            Label(String(localized: "导出为 CSV 清单"), systemImage: "tablecells")
+                        }
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.shared.accent)
+                    }
+                    .disabled(result == nil || result!.clusters.isEmpty)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "应用")) { apply() }
@@ -144,20 +184,25 @@ struct SpeakerClusterSheet: View {
         .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
-    /// 执行聚类
+    /// 执行聚类（增量：只处理未分配的说话人）
     private func run() {
         isBusy = true
         errorText = nil
         let recordings = store.recordings
         let prints = VoiceprintStore.shared.namedPrints
         let t = threshold
+        let existing = ClusterState.load()
         Task.detached(priority: .userInitiated) {
             do {
-                let r = try SpeakerClustering.analyze(recordings: recordings,
-                                                     namedPrints: prints,
-                                                     threshold: t)
+                let inc = try SpeakerClustering.updateIncrementally(recordings: recordings,
+                                                                     state: existing,
+                                                                     namedPrints: prints,
+                                                                     threshold: t)
+                let clusters = SpeakerClustering.clusters(from: inc.state)
                 await MainActor.run {
-                    self.result = r
+                    self.incremental = inc
+                    self.result = SpeakerClustering.Result(clusters: clusters,
+                                                          mapping: Self.mapping(from: inc.state))
                     self.isBusy = false
                 }
             } catch {
@@ -169,17 +214,59 @@ struct SpeakerClusterSheet: View {
         }
     }
 
-    /// 把聚类结果写回所有录音
-    private func apply() {
+    /// 从状态生成 (录音id, 原名) → 统一名 的映射
+    private static func mapping(from state: ClusterState) -> [String: String] {
+        var map: [String: String] = [:]
+        for c in state.clusters {
+            for m in c.members {
+                map[ClusterState.memberKey(recordingID: m.recordingID, speaker: m.rawSpeaker)] = c.name
+            }
+        }
+        return map
+    }
+
+    /// 导出聚类结果为联系人
+    private func exportContacts(_ format: ExportFormat) {
         guard let r = result else { return }
+        do {
+            let url: URL
+            switch format {
+            case .vcf:
+                url = try ContactExporter.write(clusters: r.clusters)
+            case .csv:
+                url = try ContactExporter.writeCSV(clusters: r.clusters)
+            }
+            shareFile(url)
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func shareFile(_ url: URL) {
+        #if os(iOS)
+        let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+            .rootViewController?.present(vc, animated: true)
+        #elseif os(macOS)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        #endif
+    }
+
+    /// 把聚类结果写回所有录音，并保存聚类状态（供下次增量更新）
+    private func apply() {
+        guard let inc = incremental else { return }
         var changed = 0
         for rec in store.recordings {
             var segments = rec.segments
             var touched = false
             for i in segments.indices {
                 guard let spk = segments[i].speaker else { continue }
-                let key = SpeakerClustering.Result.key(rec.id, spk)
-                if let newName = r.mapping[key], newName != spk {
+                let key = ClusterState.memberKey(recordingID: rec.id, speaker: spk)
+                if let newName = inc.state.clusters
+                    .first(where: { c in c.members.contains {
+                        ClusterState.memberKey(recordingID: $0.recordingID, speaker: $0.rawSpeaker) == key } })?.name,
+                   newName != spk {
                     segments[i].speaker = newName
                     touched = true
                 }
@@ -189,6 +276,8 @@ struct SpeakerClusterSheet: View {
                 changed += 1
             }
         }
+        // 保存聚类状态 → 下次只处理新说话人
+        inc.state.save()
         dismiss()
         NotificationCenter.default.post(name: .speakerClusterApplied, object: changed)
     }

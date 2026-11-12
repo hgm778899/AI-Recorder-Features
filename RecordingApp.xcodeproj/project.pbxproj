@@ -98,6 +98,7 @@
 		6937DA984D5B194CA3F69498 /* TopicClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */; };
 		6A5096E3993498ABD2486A0C /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
 		6C03AA0B4BFC537A84907430 /* RecordingShared.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6C72BBC12E59A1385410BBEA /* HTMLThemeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAE5CC29747E2E8320C7B7E8 /* HTMLThemeSheet.swift */; };
 		6D973D40F6446C3A70A0D7CA /* SubtitleFormatSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 528715F0ED0EF1899DE0A189 /* SubtitleFormatSheet.swift */; };
 		6EFC331ABACBE727B50456A6 /* MarkerGroupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87674C9180A3C945BFF823B2 /* MarkerGroupStore.swift */; };
 		6FC3B97B6BA855D301152963 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */; };
@@ -111,11 +112,14 @@
 		768D33502AE27D23330706F4 /* TeleprompterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01951D0B2E6905AB54FE6CCB /* TeleprompterView.swift */; };
 		776AFA13713002D58192BEBB /* ASRRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC15A5E4998C50C66E22438 /* ASRRouter.swift */; };
 		778413FED1DEC2ABA34EC5FA /* TopicClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */; };
+		78F6811205A4DC6E478A7CFA /* ClusterState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C8D77C6C8FB282A0D27A29 /* ClusterState.swift */; };
 		7B94EFC0083C460CF9BB723F /* CustomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */; };
 		7B97B93C1839BA6437CD911A /* SearchResultExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424639B94FB4F280A48702AA /* SearchResultExporter.swift */; };
 		7E8C78FAA1B455ACB585A127 /* WidgetStatePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */; };
 		7F2185A3F518D26FB0785222 /* SpeakerFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2807456E528622438A8B7C6E /* SpeakerFeatures.swift */; };
 		7F8E29564F89AC2497B8A71B /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F4D2D8C3BB382D98783F1D /* StatsView.swift */; };
+		855B16D6E54FD1FAA55B4181 /* ContactExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14982F2A1076ABD369356E55 /* ContactExporter.swift */; };
+		860F55DB7A3671028797897E /* ClusterState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C8D77C6C8FB282A0D27A29 /* ClusterState.swift */; };
 		864EB64A9B15557D6C48D349 /* XFYunASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F7AA989414E07715EC96796 /* XFYunASR.swift */; };
 		8C4C706AD19E5D61C904D902 /* RecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4847BAC055A9143D901DCCFA /* RecordingStore.swift */; };
 		8CC595AE79EF5C2A1FED10C1 /* TranscriptPanelDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95BDC7C101EBB35B55C52FCE /* TranscriptPanelDemo.swift */; };
@@ -166,6 +170,7 @@
 		BE0351ECA1B46F9237B9EC23 /* SpeakerClustering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5905B070E7B2A3B294A80E6B /* SpeakerClustering.swift */; };
 		BE37FD84C982C7CD1769F452 /* TableCSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB9193C7C251ECBACF16D14 /* TableCSVExporter.swift */; };
 		BE55630E125AF6F17D04A25F /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */; };
+		C0E8EA4B0BD2C9F9BD5A326E /* UndoStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F238B92F422A94D071A898B /* UndoStack.swift */; };
 		C191F61023CABA9020B6480F /* MarkerTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADEE36FE082353FEC9897308 /* MarkerTimelineView.swift */; };
 		C26E6043678CA5FF0491558B /* ReminderIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0933027A9C7181BB972737F4 /* ReminderIntegration.swift */; };
 		C38764CD05E04498218011CA /* RecordingsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE22FE886A60637E7C5A5ED6 /* RecordingsListView.swift */; };
@@ -207,6 +212,7 @@
 		E21FD08E14AA94DBEDBF488D /* CustomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */; };
 		E281F582D8757A90F39403A4 /* AILanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33542A4331758069956C71DC /* AILanguage.swift */; };
 		E36497F109316204B2DAAFD3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9507F3236F2E3AF3FE76C44 /* SettingsView.swift */; };
+		E4D3E9B6FD7FB4EF07F9C698 /* ContactExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14982F2A1076ABD369356E55 /* ContactExporter.swift */; };
 		E6DEC8AA5C4161E827BAC1C4 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8FC70834AFBFF2E9197809 /* main.swift */; };
 		E7C1086F835D4372C31267D9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514C3A25264DD1C83DF88F26 /* RootView.swift */; };
 		E829EB3C0C7801F46AA7113D /* KeywordHitBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16BA734ACCBDB6F1FB80827 /* KeywordHitBanner.swift */; };
@@ -219,7 +225,9 @@
 		EC526C19254FD193350A4B72 /* RecordingsMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032B908F11FE9271F1DCA556 /* RecordingsMapView.swift */; };
 		EE8168FCCDF2D4CC0E243F38 /* BatchPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24DA557375F7A5479C953C5C /* BatchPipeline.swift */; };
 		F0BD7823C206A2720BA470E6 /* AILanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33542A4331758069956C71DC /* AILanguage.swift */; };
+		F12A189344CF559BC76DE130 /* HTMLThemeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAE5CC29747E2E8320C7B7E8 /* HTMLThemeSheet.swift */; };
 		F28141EE9F31F6FE6E536575 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F4D2D8C3BB382D98783F1D /* StatsView.swift */; };
+		F3DE940681B12A496C31C51A /* UndoStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F238B92F422A94D071A898B /* UndoStack.swift */; };
 		F4B30574F5CC1BC4FED3AF4D /* RecordingMarker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C5F75E7B19C8E4914427F0 /* RecordingMarker.swift */; };
 		F5A9C8B57410B6B3E7C865A7 /* RecoveryCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D90CDB3205165110B11327 /* RecoveryCenter.swift */; };
 		F615D74EA0B5A3ABD0E9972F /* CalendarLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3653210EA7F29DDCAD91A509 /* CalendarLink.swift */; };
@@ -303,6 +311,7 @@
 		0CEA04956217FC4D5D308507 /* PrivacyLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyLock.swift; sourceTree = "<group>"; };
 		0D6633BB902A9F7D83573927 /* LLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMClient.swift; sourceTree = "<group>"; };
 		0E7B49A818DEAAE04F45F456 /* QRScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerSheet.swift; sourceTree = "<group>"; };
+		14982F2A1076ABD369356E55 /* ContactExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactExporter.swift; sourceTree = "<group>"; };
 		14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		158132E3CB30B56B5D31B4FD /* RecordingWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RecordingWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		19C55990E06649BAB996C72D /* RecordingActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingActivityAttributes.swift; sourceTree = "<group>"; };
@@ -319,6 +328,7 @@
 		2B571B387E6E1537E463DC59 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
 		2E54A5FDE6EB40FC9B38EA8D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2EB9193C7C251ECBACF16D14 /* TableCSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableCSVExporter.swift; sourceTree = "<group>"; };
+		2F238B92F422A94D071A898B /* UndoStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoStack.swift; sourceTree = "<group>"; };
 		33542A4331758069956C71DC /* AILanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AILanguage.swift; sourceTree = "<group>"; };
 		3653210EA7F29DDCAD91A509 /* CalendarLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarLink.swift; sourceTree = "<group>"; };
 		3C9FFD61B3E4E9A08A6FB486 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -392,6 +402,7 @@
 		B3DCA1BB533B76A79254D442 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
 		B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEditor.swift; sourceTree = "<group>"; };
 		B777AD696B653BD3912A7326 /* SpeechTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTranscriber.swift; sourceTree = "<group>"; };
+		B7C8D77C6C8FB282A0D27A29 /* ClusterState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClusterState.swift; sourceTree = "<group>"; };
 		BA6421A3A46B8BD1BC4E0FF4 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
 		BBC15A5E4998C50C66E22438 /* ASRRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASRRouter.swift; sourceTree = "<group>"; };
 		BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMConfig.swift; sourceTree = "<group>"; };
@@ -401,6 +412,7 @@
 		C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewHelper.swift; sourceTree = "<group>"; };
 		C3E5B09CCE8B1AB91ACB9A49 /* RecordingAppiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RecordingAppiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7D90CDB3205165110B11327 /* RecoveryCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryCenter.swift; sourceTree = "<group>"; };
+		CAE5CC29747E2E8320C7B7E8 /* HTMLThemeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLThemeSheet.swift; sourceTree = "<group>"; };
 		CB2EDEA17D75CD19EA9F6FE7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopicClusterer.swift; sourceTree = "<group>"; };
 		CE22FE886A60637E7C5A5ED6 /* RecordingsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingsListView.swift; sourceTree = "<group>"; };
@@ -538,6 +550,8 @@
 				24DA557375F7A5479C953C5C /* BatchPipeline.swift */,
 				3653210EA7F29DDCAD91A509 /* CalendarLink.swift */,
 				EE3F57503ED931886E9F66B4 /* CloudSync.swift */,
+				B7C8D77C6C8FB282A0D27A29 /* ClusterState.swift */,
+				14982F2A1076ABD369356E55 /* ContactExporter.swift */,
 				29D8A32E24600360076CC461 /* CryptoBox.swift */,
 				E512CB613F238F28224C2D05 /* CustomASR.swift */,
 				4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */,
@@ -553,6 +567,7 @@
 				6950A62BB930C139448537F7 /* GlassStyle.swift */,
 				79D291F6002353FCC3DC4322 /* GlobalSearch.swift */,
 				14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */,
+				CAE5CC29747E2E8320C7B7E8 /* HTMLThemeSheet.swift */,
 				7E7BC79A840838244CF25624 /* Info.plist */,
 				A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */,
 				8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */,
@@ -620,6 +635,7 @@
 				6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */,
 				D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */,
 				89D8713957C296046713A4F1 /* TranslationHelper.swift */,
+				2F238B92F422A94D071A898B /* UndoStack.swift */,
 				4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */,
 				5DB1E1037D59ACE9F76E0604 /* VideoExporter.swift */,
 				01ABE1CE1681C5BDFFAA1387 /* VoiceCommander.swift */,
@@ -840,6 +856,8 @@
 				B3F548ACFACA1485E14E7C64 /* BatchPipeline.swift in Sources */,
 				23013E5934230C3C70D95A13 /* CalendarLink.swift in Sources */,
 				9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */,
+				78F6811205A4DC6E478A7CFA /* ClusterState.swift in Sources */,
+				855B16D6E54FD1FAA55B4181 /* ContactExporter.swift in Sources */,
 				35BFDC96890C7EF4E778BF20 /* CryptoBox.swift in Sources */,
 				29CD6560685AE37F7E439E12 /* CustomASR.swift in Sources */,
 				E21FD08E14AA94DBEDBF488D /* CustomTemplates.swift in Sources */,
@@ -854,6 +872,7 @@
 				56F16ACB80C57C741E7690BF /* FunFeatures.swift in Sources */,
 				708F8AA7372A47F815A0DDA4 /* GlassStyle.swift in Sources */,
 				1443E9F5D3F54886B7BA60F0 /* GlobalSearch.swift in Sources */,
+				F12A189344CF559BC76DE130 /* HTMLThemeSheet.swift in Sources */,
 				FB3AFBB99EEEFA97EBD740D0 /* Haptics.swift in Sources */,
 				0511EC0EF67009311A85CED4 /* IOSPolish.swift in Sources */,
 				1C1C5BF4366A25181AABF05B /* IntegrationsExporter.swift in Sources */,
@@ -922,6 +941,7 @@
 				066E248512623A74E750D440 /* TranscriptSearch.swift in Sources */,
 				CD91E96866A3DDC022EA4335 /* TranscriptTools.swift in Sources */,
 				999A0ED2F7AB8C71C2F2907A /* TranslationHelper.swift in Sources */,
+				F3DE940681B12A496C31C51A /* UndoStack.swift in Sources */,
 				D7F5A91825E539A4EADF2DE5 /* VideoAudioExtractor.swift in Sources */,
 				4A7278D858CA16391C8D9F21 /* VideoExporter.swift in Sources */,
 				17C9440F0F303D12B8FFDE93 /* VoiceCommander.swift in Sources */,
@@ -955,6 +975,8 @@
 				EE8168FCCDF2D4CC0E243F38 /* BatchPipeline.swift in Sources */,
 				F615D74EA0B5A3ABD0E9972F /* CalendarLink.swift in Sources */,
 				623BC6D70E7287A6747E9A96 /* CloudSync.swift in Sources */,
+				860F55DB7A3671028797897E /* ClusterState.swift in Sources */,
+				E4D3E9B6FD7FB4EF07F9C698 /* ContactExporter.swift in Sources */,
 				B984FB4C8B3E964165CC33AD /* CryptoBox.swift in Sources */,
 				BB0D754245272243038777DD /* CustomASR.swift in Sources */,
 				7B94EFC0083C460CF9BB723F /* CustomTemplates.swift in Sources */,
@@ -969,6 +991,7 @@
 				66FE9003E13A9A1EAD5325E1 /* FunFeatures.swift in Sources */,
 				B83D01B1C3150A85C0F608F0 /* GlassStyle.swift in Sources */,
 				4916A2F5693B8F2F66D194EA /* GlobalSearch.swift in Sources */,
+				6C72BBC12E59A1385410BBEA /* HTMLThemeSheet.swift in Sources */,
 				002FF7B5D2E26F5BC8E3E9D5 /* Haptics.swift in Sources */,
 				BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */,
 				A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */,
@@ -1034,6 +1057,7 @@
 				6FC3B97B6BA855D301152963 /* TranscriptSearch.swift in Sources */,
 				BE55630E125AF6F17D04A25F /* TranscriptTools.swift in Sources */,
 				F7F3F9E9549942DC3C5F490A /* TranslationHelper.swift in Sources */,
+				C0E8EA4B0BD2C9F9BD5A326E /* UndoStack.swift in Sources */,
 				00692DA1E845E6F678E522E1 /* VideoAudioExtractor.swift in Sources */,
 				D710020F37244F5A4BC60CC0 /* VideoExporter.swift in Sources */,
 				AB05A859D1FE3FC2772975D3 /* VoiceCommander.swift in Sources */,

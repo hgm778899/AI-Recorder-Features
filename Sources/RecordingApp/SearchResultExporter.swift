@@ -176,8 +176,28 @@ enum SearchResultExporter {
 
     // MARK: - HTML
 
+    /// HTML 主题配色
+    struct HTMLTheme: Equatable {
+        /// 主色（强调色）
+        var accent: String = "#0a84ff"
+        /// 背景色（留空则跟随系统）
+        var background: String = ""
+        /// 文字色（留空则跟随系统）
+        var foreground: String = ""
+        /// 是否强制浅色（不跟随系统暗色）
+        var forceLight: Bool = false
+
+        /// 从主题名生成（复用 App 的 17 色板）
+        static func fromThemeName(_ name: String) -> HTMLTheme {
+            let rgb = Theme.paletteRGB(for: name)
+            let hex = String(format: "#%02X%02X%02X",
+                             Int(rgb.r * 255), Int(rgb.g * 255), Int(rgb.b * 255))
+            return HTMLTheme(accent: hex)
+        }
+    }
+
     /// 生成 HTML（自包含样式，可直接浏览器打开 / 打印成 PDF）
-    static func html(groups: [GlobalSearch.Group], query: String) -> String {
+    static func html(groups: [GlobalSearch.Group], query: String, theme: HTMLTheme = HTMLTheme()) -> String {
         let overview = SearchAggregation.overview(groups: groups)
         let total = GlobalSearch.totalHits(groups)
 
@@ -227,14 +247,17 @@ enum SearchResultExporter {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>搜索结果：\(escapeHTML(query))</title>
         <style>
-          :root { --fg:#1a1a1f; --muted:#6b6b76; --line:#e6e6ec; --accent:#0a84ff; }
+          :root { --fg:\(theme.foreground.isEmpty ? "#1a1a1f" : theme.foreground);
+                 --muted:#6b6b76; --line:#e6e6ec; --accent:\(theme.accent); }
+          \(theme.forceLight ? "" : """
           @media (prefers-color-scheme: dark) {
-            :root { --fg:#f2f2f7; --muted:#9a9aa6; --line:#2a2a32; --accent:#0a84ff; }
+            :root { --fg:#f2f2f7; --muted:#9a9aa6; --line:#2a2a32; --accent:\(theme.accent); }
           }
+          """)
           * { box-sizing: border-box; }
-          body { margin:0; padding:32px 20px; background:#fff; color:var(--fg);
+          body { margin:0; padding:32px 20px; background:\(theme.background.isEmpty ? "#fff" : theme.background); color:var(--fg);
                  font:15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
-          @media (prefers-color-scheme: dark) { body { background:#0d0d12; } }
+          \(theme.background.isEmpty && !theme.forceLight ? "@media (prefers-color-scheme: dark) { body { background:#0d0d12; } }" : "")
           .wrap { max-width: 980px; margin: 0 auto; }
           h1 { font-size: 22px; margin: 0 0 4px; }
           .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
@@ -311,7 +334,8 @@ enum SearchResultExporter {
     /// 导出到临时目录，返回文件 URL
     static func write(groups: [GlobalSearch.Group],
                        query: String,
-                       format: Format) throws -> URL {
+                       format: Format,
+                       htmlTheme: HTMLTheme = HTMLTheme()) throws -> URL {
         guard !groups.isEmpty else { throw ExportError.noResults }
         let safeQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/", with: "-")
@@ -330,7 +354,7 @@ enum SearchResultExporter {
             let data = try json(groups: groups, query: query)
             try data.write(to: url, options: .atomic)
         case .html:
-            let text = html(groups: groups, query: query)
+            let text = html(groups: groups, query: query, theme: htmlTheme)
             try text.write(to: url, atomically: true, encoding: .utf8)
         case .pdf:
             let lines = pdfLines(groups: groups, query: query)

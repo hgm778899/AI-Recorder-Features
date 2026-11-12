@@ -55,6 +55,10 @@ struct RecordingsListView: View {
     @State private var globalSortMode: GlobalSearch.SortMode = .time
     /// 是否显示跨录音声纹聚类面板
     @State private var showSpeakerCluster = false
+    /// 是否显示 HTML 导出主题面板
+    @State private var showHTMLTheme = false
+    /// HTML 导出主题
+    @State private var htmlTheme = SearchResultExporter.HTMLTheme.fromThemeName(Theme.shared.accentName)
     @State private var tagTarget: RecordingStore.Recording?
     @State private var showMap = false
     @State private var showKnowledge = false
@@ -188,6 +192,16 @@ struct RecordingsListView: View {
         .sheet(isPresented: $showSpeakerCluster) {
             SpeakerClusterSheet()
                 .environmentObject(store)
+        }
+        .onAppear {
+            if CommandLine.arguments.contains("--demo-cluster") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    showSpeakerCluster = true
+                }
+            }
+        }
+        .sheet(isPresented: $showHTMLTheme) {
+            HTMLThemeSheet(theme: $htmlTheme)
         }
         .onReceive(NotificationCenter.default.publisher(for: .speakerClusterApplied)) { note in
             let n = note.object as? Int ?? 0
@@ -775,6 +789,12 @@ struct RecordingsListView: View {
                     }
                     Divider()
                     Button {
+                        showHTMLTheme = true
+                    } label: {
+                        Label(String(localized: "导出主题…"), systemImage: "paintpalette")
+                    }
+                    Divider()
+                    Button {
                         sendGlobalToNotion()
                     } label: {
                         Label(String(localized: "发送到 Notion"), systemImage: "square.and.arrow.up.right")
@@ -958,7 +978,8 @@ struct RecordingsListView: View {
         do {
             let url = try SearchResultExporter.write(groups: globalGroups,
                                                      query: query,
-                                                     format: format)
+                                                     format: format,
+                                                     htmlTheme: htmlTheme)
             shareFile(url)
             showToast(String(localized: "已导出搜索结果"))
         } catch {

@@ -36,6 +36,13 @@ struct RecordingAppApp: App {
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-transcript") {
                 TranscriptPanelDemo()
+            } else if args.contains("--demo-cluster") {
+                DemoListView()
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .environmentObject(systemAudio)
+                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .tint(Theme.shared.accent)
             } else if args.contains("--demo-list") {                DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)

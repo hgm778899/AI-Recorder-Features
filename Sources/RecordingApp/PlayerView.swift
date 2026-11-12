@@ -72,6 +72,7 @@ struct PlayerView: View {
     @State private var markerSelectionMode = false
     /// 多选模式下已选中的标记 id
     @State private var selectedMarkerIDs: Set<String> = []
+    @ObservedObject private var undoStack = UndoStack.shared
     /// 正在编辑的标记点
     @State private var editingMarker: RecordingMarker?
     /// 标记分组筛选（空 = 全部）
@@ -740,6 +741,29 @@ struct PlayerView: View {
                 }
                 .buttonStyle(.plain)
                 .help(String(localized: "批量选择标记"))
+
+                // 撤销（批量操作后常驻，直到退出多选或被新操作覆盖）
+                if undoStack.canUndo, !markerSelectionMode {
+                    Button {
+                        if let e = undoStack.pop() {
+                            showToast(String(localized: "已撤销「\(e.title)」"))
+                            Haptics.impact()
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(String(localized: "撤销"))
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(theme.accent.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "撤销上一步批量操作"))
+                }
                 // 分组筛选
                 if !markerGroupOptions.isEmpty {
                     Menu {
@@ -910,6 +934,29 @@ struct PlayerView: View {
                 .buttonStyle(.plain)
 
                 Spacer()
+
+                // 撤销
+                if UndoStack.shared.canUndo {
+                    Button {
+                        if let e = UndoStack.shared.pop() {
+                            showToast(String(localized: "已撤销「\(e.title)」"))
+                            Haptics.impact()
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(String(localized: "撤销"))
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.text(0.6))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Theme.surface(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "撤销上一步批量操作"))
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -921,12 +968,23 @@ struct PlayerView: View {
     /// 批量把选中的标记归入某分组
     private func applyBatchGroup(_ groupName: String) {
         let ids = selectedMarkerIDs
-        var count = 0
-        for m in markers where ids.contains(m.id) {
+        let targets = markers.filter { ids.contains($0.id) }
+        guard !targets.isEmpty else { return }
+
+        // 先记快照，便于撤销
+        let snapshot = targets
+        let count = targets.count
+        for m in targets {
             var updated = m
             updated.group = groupName
             store.updateMarker(updated, for: recording)
-            count += 1
+        }
+        let store = store
+        let rec = recording
+        UndoStack.shared.push(title: String(localized: "批量归组")) {
+            for m in snapshot {
+                store.updateMarker(m, for: rec)
+            }
         }
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
@@ -936,12 +994,22 @@ struct PlayerView: View {
     /// 批量改颜色
     private func applyBatchColor(_ colorIndex: Int) {
         let ids = selectedMarkerIDs
-        var count = 0
-        for m in markers where ids.contains(m.id) {
+        let targets = markers.filter { ids.contains($0.id) }
+        guard !targets.isEmpty else { return }
+
+        let snapshot = targets
+        let count = targets.count
+        for m in targets {
             var updated = m
             updated.colorIndex = colorIndex
             store.updateMarker(updated, for: recording)
-            count += 1
+        }
+        let store = store
+        let rec = recording
+        UndoStack.shared.push(title: String(localized: "批量改色")) {
+            for m in snapshot {
+                store.updateMarker(m, for: rec)
+            }
         }
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
@@ -951,10 +1019,20 @@ struct PlayerView: View {
     /// 批量删除
     private func deleteSelectedMarkers() {
         let ids = selectedMarkerIDs
-        var count = 0
-        for m in markers where ids.contains(m.id) {
+        let targets = markers.filter { ids.contains($0.id) }
+        guard !targets.isEmpty else { return }
+
+        let snapshot = targets
+        let count = targets.count
+        for m in targets {
             store.removeMarker(m, for: recording)
-            count += 1
+        }
+        let store = store
+        let rec = recording
+        UndoStack.shared.push(title: String(localized: "批量删除")) {
+            for m in snapshot {
+                store.addMarker(m, for: rec)
+            }
         }
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false

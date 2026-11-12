@@ -217,6 +217,175 @@ enum SpeakerClustering {
         return Result(clusters: clusters, mapping: mapping)
     }
 
+    // MARK: - 增量更新
+
+    /// 增量聚类结果
+    struct IncrementalResult {
+        /// 更新后的完整状态
+        var state: ClusterState
+        /// 本次新增的说话人（录音id, 原名, 归到的簇名）
+        var newAssignments: [(recordingID: UUID, speaker: String, clusterName: String)] = []
+        /// 本次新建的簇
+        var newClusterNames: [String] = []
+        /// 本次处理的录音数
+        var processedCount: Int = 0
+        /// 是否有变化
+        var hasChanges: Bool { !newAssignments.isEmpty }
+    }
+
+    /// 增量聚类：只处理「还没分配过」的说话人。
+    ///
+    /// 老说话人沿用已有簇；新说话人的特征与已有簇质心比对，
+    /// 距离小于阈值就并入该簇，否则新建簇。
+    ///
+    /// - Parameters:
+    ///   - recordings: 全部录音
+    ///   - state: 已有状态（nil = 首次，全量聚类）
+    ///   - namedPrints: 已注册声纹（真实姓名），作为命名锚点
+    ///   - threshold: 合并阈值
+    static func updateIncrementally(recordings: [RecordingStore.Recording],
+                                    state: ClusterState?,
+                                    namedPrints: [String: [Double]] = [:],
+                                    threshold: Double = 0.28) throws -> IncrementalResult {
+        var st = state ?? ClusterState()
+        st.threshold = threshold
+
+        // 采样
+        let samples = collectSamples(recordings: recordings, namedPrints: namedPrints)
+        guard !samples.isEmpty else { throw ClusterError.noData }
+
+        // 已注册的声纹锚点：用于给簇命名（不作为新说话人）
+        let namedSamples = samples.filter(\.isNamed)
+
+        // 找出还没分配的说话人
+        var pending: [Sample] = []
+        for s in samples where !s.isNamed {
+            if st.cluster(of: s.recordingID, speaker: s.rawSpeaker) == nil {
+                pending.append(s)
+            }
+        }
+
+        // 新建的簇从「已注册声纹」起步
+        for ns in namedSamples {
+            if st.clusters.contains(where: { $0.isNamed && $0.name == ns.rawSpeaker }) { continue }
+            let centroid = normalize(ns.feature)
+            st.clusters.append(ClusterState.PersistedCluster(name: ns.rawSpeaker,
+                                                             centroid: centroid,
+                                                             members: [],
+                                                             totalDuration: 0,
+                                                             isNamed: true))
+        }
+
+        var newAssignments: [(UUID, String, String)] = []
+        var newClusterNames: [String] = []
+
+        // 逐个新说话人归簇
+        for s in pending {
+            let feat = normalize(s.feature)
+            // 找最近的已有簇
+            var bestIdx: Int? = nil
+            var bestD = Double.greatestFiniteMagnitude
+            for (i, c) in st.clusters.enumerated() {
+                let d = distance(feat, c.centroid)
+                if d < bestD { bestD = d; bestIdx = i }
+            }
+
+            if let bi = bestIdx, bestD < threshold {
+                // 并入已有簇
+                st.clusters[bi].members.append(
+                    ClusterState.PersistedCluster.Member(recordingID: s.recordingID,
+                                                        rawSpeaker: s.rawSpeaker,
+                                                        duration: s.totalDuration))
+                st.clusters[bi].totalDuration += s.totalDuration
+                // 质心更新（增量平均）
+                let n = Double(st.clusters[bi].members.count)
+                let old = st.clusters[bi].centroid
+                st.clusters[bi].centroid = zip(old, feat).map { (o, f) in (o * (n - 1) + f) / n }
+                newAssignments.append((s.recordingID, s.rawSpeaker, st.clusters[bi].name))
+            } else {
+                // 新建簇
+                let name = nextName(used: st.clusters.map(\.name))
+                st.clusters.append(ClusterState.PersistedCluster(name: name,
+                                                                 centroid: feat,
+                                                                 members: [
+                                                                    ClusterState.PersistedCluster.Member(
+                                                                        recordingID: s.recordingID,
+                                                                        rawSpeaker: s.rawSpeaker,
+                                                                        duration: s.totalDuration)
+                                                                 ],
+                                                                 totalDuration: s.totalDuration,
+                                                                 isNamed: false))
+                newClusterNames.append(name)
+                newAssignments.append((s.recordingID, s.rawSpeaker, name))
+            }
+        }
+
+        // 记录已处理的录音
+        var processed = Set(st.processedRecordings)
+        var processedCount = 0
+        for r in recordings where !processed.contains(r.id) {
+            processed.insert(r.id)
+            processedCount += 1
+        }
+        st.processedRecordings = Array(processed)
+        st.updatedAt = Date()
+
+        // 重排编号（人物 A/B 按总时长），已命名簇的名字不变
+        renumber(&st)
+
+        return IncrementalResult(state: st,
+                                 newAssignments: newAssignments,
+                                 newClusterNames: newClusterNames,
+                                 processedCount: processedCount)
+    }
+
+    /// 生成下一个可用名（人物 C / 人物 D …，跳过已用）
+    private static func nextName(used: [String]) -> String {
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for ch in letters {
+            let candidate = String(localized: "人物 \(String(ch))")
+            if !used.contains(candidate) { return candidate }
+        }
+        // 超过 26 个时用数字后缀
+        var i = 1
+        while true {
+            let candidate = String(localized: "人物 \(i)")
+            if !used.contains(candidate) { return candidate }
+            i += 1
+        }
+    }
+
+    /// 重新编号：未命名簇按总时长降序分配人物 A/B/C…
+    private static func renumber(_ st: inout ClusterState) {
+        let unnamed = st.clusters.indices.filter { !st.clusters[$0].isNamed }
+        let ordered = unnamed.sorted { st.clusters[$0].totalDuration > st.clusters[$1].totalDuration }
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        var idx = 0
+        for i in ordered {
+            let ch = letters[idx % letters.count]
+            idx += 1
+            st.clusters[i].name = String(localized: "人物 \(String(ch))")
+        }
+    }
+
+    /// 从状态还原成 UI 用的 Cluster 列表
+    static func clusters(from state: ClusterState) -> [Cluster] {
+        state.clusters.map { c in
+            let samples = c.members.map { m in
+                Sample(recordingID: m.recordingID,
+                       rawSpeaker: m.rawSpeaker,
+                       totalDuration: m.duration,
+                       feature: [],
+                       isNamed: false)
+            }
+            return Cluster(name: c.name,
+                           samples: samples,
+                           centroid: c.centroid,
+                           avgDistance: 0)
+        }
+        .sorted { $0.totalDuration > $1.totalDuration }
+    }
+
     // MARK: - 向量工具
 
     /// 归一化（与 Voiceprint 一致：除以最大绝对值）
