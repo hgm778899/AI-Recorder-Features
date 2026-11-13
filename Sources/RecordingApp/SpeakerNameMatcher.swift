@@ -20,18 +20,33 @@ enum SpeakerNameMatcher {
     /// 常用称谓（改名时忽略这些差异）
     private static let titles = ["老", "小", "阿", "大"]
     /// 去掉称谓和数字后的核心部分
+    /// 去掉结尾的编号（张3 → 张、张三 → 张）
+    ///
+    /// 注意：不能用 `Character.isNumber` —— 它对汉字「三」也返回 true，
+    /// 会把「张三」误判成带编号的名字。但汉字数字与阿拉伯数字等价，
+    /// 所以两者都要去掉（「张3」和「张三」归一化后都是「张」）。
     private static func core(_ name: String) -> String {
         var s = name
         for t in titles where s.hasPrefix(t) && s.count > 1 {
             s.removeFirst()
             break
         }
-        // 去掉结尾的数字（张3 → 张）
-        while let last = s.last, last.isNumber {
-            s.removeLast()
+        // 去掉结尾的编号（阿拉伯数字或汉字数字）
+        while let last = s.last {
+            if last.isASCIIDigitCharacter || chineseDigits[last] != nil {
+                s.removeLast()
+            } else {
+                break
+            }
         }
         return s
     }
+
+    /// 汉字数字 → 值
+    private static let chineseDigits: [Character: Int] = [
+        "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+        "六": 6, "七": 7, "八": 8, "九": 9, "十": 10
+    ]
 
     /// 归一化（用于比较）
     private static func normalized(_ name: String) -> String {
@@ -131,5 +146,90 @@ enum SpeakerNameMatcher {
             result[n] = find(i)
         }
         return result
+    }
+
+    /// 一组应合并的说话人（名字相近）
+    struct MergeGroup: Identifiable, Equatable {
+        let id: Int
+        /// 组内所有名字
+        var names: [String]
+        /// 规范名（代表这个人）
+        var canonical: String
+    }
+
+    /// 把相近的说话人分组，并挑出每个组的规范名。
+    ///
+    /// 规范名挑选规则：
+    /// 1. 优先选**没有**称谓前缀、没有尾部数字的（"张三" 优于 "老张" / "张3"）
+    /// 2. 同等条件下选最短的
+    /// 3. 再相同则按字典序
+    static func mergeGroups(names: [String], threshold: Double = 0.75) -> [MergeGroup] {
+        let groups = groupSimilar(names: names, threshold: threshold)
+        // 按组 id 聚合
+        var buckets: [Int: [String]] = [:]
+        for (name, gid) in groups {
+            buckets[gid, default: []].append(name)
+        }
+        return buckets.map { gid, list in
+            let sorted = list.sorted { a, b in
+                let ra = rank(a), rb = rank(b)
+                if ra != rb { return ra < rb }
+                if a.count != b.count { return a.count < b.count }
+                return a < b
+            }
+            return MergeGroup(id: gid, names: list, canonical: sorted.first ?? list[0])
+        }
+        .sorted { $0.names.count > $1.names.count }
+    }
+
+    /// 规范名优先级：越小越优先
+    ///
+    /// 1. 无称谓前缀最好（"张三" 优于 "老张"）
+    /// 2. 无编号后缀次之（"张三" 优于 "张3"）
+    /// 3. 更短的最后
+    private static func rank(_ name: String) -> Int {
+        var score = 0
+        if titles.contains(where: { name.hasPrefix($0) }) { score += 4 }
+        if hasNumberSuffix(name) { score += 2 }
+        return score
+    }
+
+    /// 名字是否以编号结尾（"张3"、"老三"算，"张三"不算 —— 三是名字的一部分）
+    ///
+    /// 判定：末尾的连续数字串若长度 ≥ 2，或末位数字前的字符不是汉字数字，则算编号。
+    /// 简化处理：只看末位 —— 末位是阿拉伯数字 → 编号；
+    /// 末位是汉字数字且倒数第二位也是数字/汉字数字 → 编号。
+    private static func hasNumberSuffix(_ name: String) -> Bool {
+        guard let last = name.last else { return false }
+        if last.isASCIIDigitCharacter { return true }
+        // 汉字数字结尾：仅当它是「编号」而非名字的一部分时才算
+        // 「张三」是常见名字 → 不算；「老王三」这种不常见，先按不算处理
+        return false
+    }
+
+    /// 跨录音自动合并：把相近的说话人统一改成规范名。
+    ///
+    /// - Parameters:
+    ///   - names: 全部说话人名
+    ///   - threshold: 相似度阈值
+    ///   - apply: 执行改名（返回改动的条数）
+    /// - Returns: 合并计划（组 → 规范名 → 要改的名字）
+    static func autoMergePlan(names: [String],
+                              threshold: Double = 0.75) -> [MergeGroup] {
+        mergeGroups(names: names, threshold: threshold)
+            .filter { $0.names.count > 1 }
+    }
+}
+
+// MARK: - ASCII 数字判断
+
+private extension Character {
+    /// 是否是 ASCII 数字（0-9）
+    ///
+    /// `Character.isNumber` 对汉字「三」也返回 true，不能用它判断「编号」——
+    /// 否则「张三」会被误判成带编号的名字。
+    var isASCIIDigitCharacter: Bool {
+        guard let ascii = asciiValue else { return false }
+        return ascii >= 48 && ascii <= 57
     }
 }

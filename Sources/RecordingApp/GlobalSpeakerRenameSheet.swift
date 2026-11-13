@@ -20,6 +20,7 @@ struct GlobalSpeakerRenameSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { autoMergeScroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(String(localized: "把同一个人在所有录音里的称呼统一改掉。"))
@@ -109,8 +110,67 @@ struct GlobalSpeakerRenameSheet: View {
                         .padding(10)
                         .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
                     }
+
+                    // 自动合并计划（跨录音）
+                    let plan = SpeakerNameMatcher.autoMergePlan(names: store.allSpeakerNames)
+                    if !plan.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            EmptyView().id("autoMerge")
+                            Text(String(localized: "自动合并（名字相近的可能是同一个人）"))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Theme.text(0.45))
+                            ForEach(plan) { g in
+                                HStack(spacing: 8) {
+                                    Image(systemName: "arrow.triangle.merge")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.shared.accent)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 4) {
+                                            ForEach(g.names, id: \.self) { n in
+                                                Text(n)
+                                                    .font(.system(size: 10, weight: n == g.canonical ? .bold : .regular))
+                                                    .foregroundStyle(n == g.canonical ? Theme.text(0.9) : Theme.text(0.5))
+                                            }
+                                        }
+                                        Text(String(localized: "统一为「\(g.canonical)」"))
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(Theme.text(0.4))
+                                    }
+                                    Spacer()
+                                    Button {
+                                        applyAutoMerge(g)
+                                    } label: {
+                                        Text(String(localized: "合并"))
+                                            .font(.system(size: 10, weight: .medium))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 4)
+                                            .background(Theme.shared.accent, in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 6)
+                                .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            Text(String(localized: "合并会把所有录音里这些名字都改成规范名，可撤销。"))
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.text(0.4))
+                        }
+                        .padding(10)
+                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+                    }
                 }
                 .padding(20)
+            }
+            .onAppear {
+                // 开发预览：--demo-names 滚动到自动合并区
+                if CommandLine.arguments.contains("--demo-names") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                        autoMergeScroll.scrollTo("autoMerge", anchor: .top)
+                    }
+                }
+            }
             }
             .navigationTitle(String(localized: "跨录音改名"))
             #if os(iOS)
@@ -192,6 +252,18 @@ struct GlobalSpeakerRenameSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// 执行自动合并：把组内所有名字统一改成规范名（跨所有录音）
+    private func applyAutoMerge(_ group: SpeakerNameMatcher.MergeGroup) {
+        var changed = 0
+        for name in group.names where name != group.canonical {
+            changed += store.renameSpeakerGlobally(from: name, to: group.canonical)
+        }
+        selected = nil
+        conflict = nil
+        NotificationCenter.default.post(name: .globalSpeakerRenamed,
+                                       object: (group.names.joined(separator: "、"), group.canonical, changed))
     }
 
     /// 执行改名

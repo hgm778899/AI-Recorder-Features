@@ -177,7 +177,7 @@ enum SearchResultExporter {
     // MARK: - HTML
 
     /// HTML 主题配色
-    struct HTMLTheme: Equatable {
+    struct HTMLTheme: Equatable, Codable {
         /// 主色（强调色）
         var accent: String = "#0a84ff"
         /// 背景色（留空则跟随系统）

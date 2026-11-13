@@ -88,7 +88,9 @@ struct KnowledgeQAView: View {
         .background(AuroraBackground())
         .sheet(item: $jumpTarget) { e in
             if let rec = store.recordings.first(where: { $0.id == e.recordingID }) {
-                PlayerView(recording: rec, initialSeekTime: e.time)
+                PlayerView(recording: rec,
+                           initialSeekTime: e.time,
+                           highlightText: e.sentences.first?.text ?? e.text)
                     .environmentObject(store)
                     #if os(iOS)
                     .presentationDetents([.large])

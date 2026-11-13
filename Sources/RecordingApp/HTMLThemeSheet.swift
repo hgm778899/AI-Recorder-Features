@@ -10,12 +10,141 @@ struct HTMLThemeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var theme: SearchResultExporter.HTMLTheme
 
+    @ObservedObject private var themeStore = HTMLThemeStore.shared
+    /// 预设名称输入
+    @State private var presetNameDraft = ""
+    /// 正在重命名的预设
+    @State private var editingPreset: HTMLThemeStore.Preset?
+    /// 是否在导入预设
+    @State private var importingPresets = false
+    /// 操作提示
+    @State private var note: String?
+
+    /// 导出预设到文件
+    private func exportPresets() {
+        do {
+            let url = try themeStore.writeExportFile()
+            #if os(iOS)
+            let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+                .rootViewController?.present(vc, animated: true)
+            #elseif os(macOS)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            #endif
+        } catch {
+            note = error.localizedDescription
+        }
+    }
+
+    /// 保存当前主题为预设
+    private func savePreset() {
+        let name = presetNameDraft.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        themeStore.save(name: name, theme: theme)
+        presetNameDraft = ""
+        note = String(localized: "已保存预设「\(name)」")
+    }
+
     /// 可选主题色（跟随 App 的 17 色板）
     private let colorOptions = Theme.presets
 
     var body: some View {
         NavigationStack {
             Form {
+                Section(String(localized: "已保存的预设")) {
+                    if themeStore.presets.isEmpty {
+                        Text(String(localized: "还没有保存的预设"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.text(0.4))
+                    } else {
+                        ForEach(themeStore.presets) { preset in
+                            HStack(spacing: 8) {
+                                Button {
+                                    theme = preset.theme
+                                } label: {
+                                    HStack(spacing: 7) {
+                                        Circle()
+                                            .fill(Color(hex: preset.theme.accent) ?? .blue)
+                                            .frame(width: 12, height: 12)
+                                        Text(preset.name)
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(Theme.text(0.85))
+                                        Spacer()
+                                        Image(systemName: "arrow.down.circle")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(Theme.shared.accent)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(String(localized: "应用这个预设"))
+
+                                Button {
+                                    editingPreset = preset
+                                    presetNameDraft = preset.name
+                                } label: {
+                                    Image(systemName: "pencil")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.text(0.45))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    themeStore.remove(preset)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.text(0.4))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField(String(localized: "预设名称"), text: $presetNameDraft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.text())
+                            .padding(8)
+                            .background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+                            .onSubmit { savePreset() }
+                        Button { savePreset() } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(Theme.shared.accent, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(presetNameDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    .padding(.top, 2)
+
+                    HStack(spacing: 8) {
+                        Button { exportPresets() } label: {
+                            Label(String(localized: "导出预设"), systemImage: "square.and.arrow.up")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.shared.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Theme.shared.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { importingPresets = true } label: {
+                            Label(String(localized: "导入预设"), systemImage: "square.and.arrow.down")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.shared.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Theme.shared.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
                 Section(String(localized: "主色")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 10) {
                         ForEach(colorOptions, id: \.name) { p in
@@ -202,6 +331,44 @@ struct HTMLThemeSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "完成")) { dismiss() }
+                }
+            }
+            .fileImporter(isPresented: $importingPresets, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        let n = try themeStore.importFile(url)
+                        note = String(localized: "已导入 \(n) 个预设")
+                    } catch {
+                        note = error.localizedDescription
+                    }
+                case .failure(let err):
+                    note = err.localizedDescription
+                }
+            }
+            .alert(String(localized: "重命名预设"), isPresented: Binding(
+                get: { editingPreset != nil },
+                set: { if !$0 { editingPreset = nil } }
+            )) {
+                TextField(String(localized: "预设名称"), text: $presetNameDraft)
+                Button(String(localized: "取消"), role: .cancel) { editingPreset = nil }
+                Button(String(localized: "保存")) {
+                    if let p = editingPreset {
+                        themeStore.rename(p, to: presetNameDraft)
+                    }
+                    editingPreset = nil
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let note {
+                    Text(note)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.text())
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
+                        .padding(.bottom, 16)
                 }
             }
         }

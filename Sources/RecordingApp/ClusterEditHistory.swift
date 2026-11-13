@@ -152,6 +152,61 @@ final class ClusterEditHistory: ObservableObject {
         save()
     }
 
+    // MARK: - 导出 / 导入
+
+    /// 导出的包（可分享给同事导入）
+    struct ExportBundle: Codable {
+        var version: Int = 1
+        var exportedAt: Date = Date()
+        var edits: [Edit]
+    }
+
+    /// 导出数据
+    func exportData() -> Data? {
+        try? JSONEncoder().encode(ExportBundle(edits: edits))
+    }
+
+    /// 导出到临时文件
+    func writeExportFile() throws -> URL {
+        guard let data = exportData() else {
+            throw NSError(domain: "ClusterEditHistory", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "导出失败")])
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("聚类纠错历史.json")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    /// 从数据导入（追加到现有历史，id 冲突则跳过）
+    @discardableResult
+    func importData(_ data: Data) throws -> Int {
+        let bundle = try JSONDecoder().decode(ExportBundle.self, from: data)
+        guard !bundle.edits.isEmpty else {
+            throw NSError(domain: "ClusterEditHistory", code: 2,
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "文件里没有纠错记录")])
+        }
+        let existing = Set(edits.map(\.id))
+        var added = 0
+        for e in bundle.edits where !existing.contains(e.id) {
+            edits.append(e)
+            added += 1
+        }
+        edits.sort { $0.date < $1.date }
+        if edits.count > 30 { edits.removeFirst(edits.count - 30) }
+        save()
+        return added
+    }
+
+    /// 从文件导入
+    @discardableResult
+    func importFile(_ url: URL) throws -> Int {
+        let needsStop = url.startAccessingSecurityScopedResource()
+        defer { if needsStop { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        return try importData(data)
+    }
+
     /// 是否有历史
     var hasHistory: Bool { !edits.isEmpty }
 

@@ -69,6 +69,7 @@
 		4351D877AB1D6069EA9DD04C /* AIEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55C8EBB74518C9C83CCD765C /* AIEngine.swift */; };
 		43FD46B52B77512910709C48 /* SpeakerDiarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8F2317969940D629F3840E /* SpeakerDiarizer.swift */; };
 		451EC2ECFACC18758488D20E /* DocumentExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E26EDDCFC6F73EC6935FE04 /* DocumentExporter.swift */; };
+		4544993C77C74ADD1D3CC965 /* HTMLThemeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBCAA4D304DB77044C8B5EC /* HTMLThemeStore.swift */; };
 		4916A2F5693B8F2F66D194EA /* GlobalSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D291F6002353FCC3DC4322 /* GlobalSearch.swift */; };
 		4A7278D858CA16391C8D9F21 /* VideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DB1E1037D59ACE9F76E0604 /* VideoExporter.swift */; };
 		4AA9BE6A02A4D4707044C189 /* QRScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7B49A818DEAAE04F45F456 /* QRScannerSheet.swift */; };
@@ -249,6 +250,7 @@
 		FAB67964098191CD179F0727 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6CF24E58A4640B88D802B28F /* InfoPlist.strings */; };
 		FB1F5A85D460DCD19918059B /* SystemAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BEB0C4599F4B158E157ACCE /* SystemAudioRecorder.swift */; };
 		FB2ED4076CD1ADAB639F6460 /* QRCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 549C8285F5C7AA732DF96BD6 /* QRCodeGenerator.swift */; };
+		FB34A99D5B3612ABC9677641 /* HTMLThemeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBCAA4D304DB77044C8B5EC /* HTMLThemeStore.swift */; };
 		FB3AFBB99EEEFA97EBD740D0 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */; };
 		FC85DF837F9AF36A1F11B3D4 /* AIExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = B345946B1BB53B79D1CBBC19 /* AIExtras.swift */; };
 		FCAD3EF7F9CDD51F7B28CFE9 /* SVGCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F22743F78E917417877C419D /* SVGCharts.swift */; };
@@ -354,6 +356,7 @@
 		4847BAC055A9143D901DCCFA /* RecordingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingStore.swift; sourceTree = "<group>"; };
 		4A6673E73F284B4D2F5BCBDE /* RecordingLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingLiveActivity.swift; sourceTree = "<group>"; };
 		4AA5DF923107861C61CFC582 /* XFYunLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XFYunLive.swift; sourceTree = "<group>"; };
+		4CBCAA4D304DB77044C8B5EC /* HTMLThemeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLThemeStore.swift; sourceTree = "<group>"; };
 		4E26EDDCFC6F73EC6935FE04 /* DocumentExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentExporter.swift; sourceTree = "<group>"; };
 		4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomTemplates.swift; sourceTree = "<group>"; };
 		4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoAudioExtractor.swift; sourceTree = "<group>"; };
@@ -589,6 +592,7 @@
 				1BDCA912B6FC70043EDF6062 /* GlobalSpeakerRenameSheet.swift */,
 				14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */,
 				CAE5CC29747E2E8320C7B7E8 /* HTMLThemeSheet.swift */,
+				4CBCAA4D304DB77044C8B5EC /* HTMLThemeStore.swift */,
 				7E7BC79A840838244CF25624 /* Info.plist */,
 				A993E43109D9DBBDE416B122 /* IntegrationsExporter.swift */,
 				8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */,
@@ -900,6 +904,7 @@
 				1443E9F5D3F54886B7BA60F0 /* GlobalSearch.swift in Sources */,
 				AB5D589AA9717ACC6A7891A4 /* GlobalSpeakerRenameSheet.swift in Sources */,
 				F12A189344CF559BC76DE130 /* HTMLThemeSheet.swift in Sources */,
+				4544993C77C74ADD1D3CC965 /* HTMLThemeStore.swift in Sources */,
 				FB3AFBB99EEEFA97EBD740D0 /* Haptics.swift in Sources */,
 				0511EC0EF67009311A85CED4 /* IOSPolish.swift in Sources */,
 				1C1C5BF4366A25181AABF05B /* IntegrationsExporter.swift in Sources */,
@@ -1025,6 +1030,7 @@
 				4916A2F5693B8F2F66D194EA /* GlobalSearch.swift in Sources */,
 				E11CDC57A557565220EE31A1 /* GlobalSpeakerRenameSheet.swift in Sources */,
 				6C72BBC12E59A1385410BBEA /* HTMLThemeSheet.swift in Sources */,
+				FB34A99D5B3612ABC9677641 /* HTMLThemeStore.swift in Sources */,
 				002FF7B5D2E26F5BC8E3E9D5 /* Haptics.swift in Sources */,
 				BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */,
 				A3912550DCC8B352BF0741CE /* IntegrationsExporter.swift in Sources */,

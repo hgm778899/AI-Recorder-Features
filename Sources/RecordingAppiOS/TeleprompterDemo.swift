@@ -58,6 +58,8 @@ struct DemoListView: View {
                 ]
                 // 相近名字的说话人（验证模糊匹配）
                 d4.segments.append(TranscriptSegment(time: 7400, text: "老张补充了一条词。", speaker: "老张"))
+                d4.segments.append(TranscriptSegment(time: 7500, text: "张3 那边还有样本。", speaker: "张3"))
+                d4.segments.append(TranscriptSegment(time: 7600, text: "张三确认了下周排期。", speaker: "张三"))
                 store.recordings.append(d2)
                 store.recordings.append(d3)
                 store.recordings.append(d4)

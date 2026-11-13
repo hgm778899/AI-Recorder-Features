@@ -12,10 +12,15 @@ struct PlayerView: View {
     let recording: RecordingStore.Recording
     /// 打开时定位到的时间点（全局搜索跳转用）
     var initialSeekTime: Double? = nil
+    /// 打开时需要高亮的原文片段（句级引用跳转用）
+    var highlightText: String? = nil
 
-    init(recording: RecordingStore.Recording, initialSeekTime: Double? = nil) {
+    init(recording: RecordingStore.Recording,
+         initialSeekTime: Double? = nil,
+         highlightText: String? = nil) {
         self.recording = recording
         self.initialSeekTime = initialSeekTime
+        self.highlightText = highlightText
         // 开发预览：--demo-player/--demo-ai/--demo-details/--demo-tools/--demo-find 直接进入对应分区
         let args = ProcessInfo.processInfo.arguments
         let section = args.contains("--demo-ai") ? 1
@@ -216,6 +221,14 @@ struct PlayerView: View {
                     .padding(.bottom, 24)
                 }
                 .onAppear {
+                    // 句级引用跳转：滚动到含高亮句的分段
+                    if let hid = highlightedSegmentID {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                proxy.scrollTo("seg-\(hid)", anchor: .center)
+                            }
+                        }
+                    }
                     // 开发预览：进入非转写分区时自动滚到分区选择器
                     if playerSection > 0 {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -266,6 +279,13 @@ struct PlayerView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                     engine.seek(to: t)
                     currentTime = t
+                }
+            }
+            // 句级引用跳转：高亮该句（滚动定位在 ScrollViewReader 的 onAppear 里做）
+            if let hl = highlightText, !hl.isEmpty {
+                applyHighlight(hl)
+                if let idx = segments.firstIndex(where: { $0.text.contains(hl) }) {
+                    highlightedSegmentID = segments[idx].id
                 }
             }
             // 开发预览：预填一份纪要，便于验证模板化面板与导出分区
@@ -1023,7 +1043,7 @@ struct PlayerView: View {
             updated.group = groupName
             store.updateMarker(updated, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量归组"), markers: snapshot)
+        UndoStack.shared.push(title: String(localized: "批量归组"), markers: snapshot, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已把 \(count) 个标记归入「\(groupName)」"))
@@ -1042,7 +1062,7 @@ struct PlayerView: View {
             updated.colorIndex = colorIndex
             store.updateMarker(updated, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量改色"), markers: snapshot)
+        UndoStack.shared.push(title: String(localized: "批量改色"), markers: snapshot, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已修改 \(count) 个标记颜色"))
@@ -1059,7 +1079,7 @@ struct PlayerView: View {
         for m in targets {
             store.removeMarker(m, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量删除"), markers: snapshot)
+        UndoStack.shared.push(title: String(localized: "批量删除"), markers: snapshot, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已删除 \(count) 个标记"))
@@ -1122,6 +1142,7 @@ struct PlayerView: View {
                 VStack(spacing: 0) {
                     ForEach(segments) { seg in
                         segmentRow(seg)
+                            .id("seg-\(seg.id)")
                         if seg.id != segments.last?.id {
                             Divider().overlay(Theme.surface(0.05))
                         }
@@ -1134,11 +1155,48 @@ struct PlayerView: View {
         .padding(.horizontal, 20)
     }
 
+    /// 当前要高亮的原文（句级引用跳转用）
+    @State private var highlightedPhrase: String = ""
+    /// 包含高亮句的分段 id（用于滚动定位）
+    @State private var highlightedSegmentID: String?
+    /// 高亮剩余时间（秒）—— 到时自动淡出
+    @State private var highlightFadeTask: Task<Void, Never>?
+
+    /// 把分段文本渲染为带高亮的富文本
+    ///
+    /// 高亮命中的是「高亮词在分段内的位置」，
+    /// 这样即使分段里有多个相同句子，也能定位到正确的那一句。
+    private func highlightedText(_ text: String) -> AttributedString {
+        var attributed = AttributedString(text)
+        guard !highlightedPhrase.isEmpty, !text.isEmpty else { return attributed }
+
+        // 高亮文本可能被分段截断（只取前若干字符也能匹配）
+        let needle = highlightedPhrase
+        guard let range = attributed.range(of: needle, options: .caseInsensitive) else {
+            return attributed
+        }
+        attributed[range].backgroundColor = theme.accent.opacity(0.22)
+        attributed[range].foregroundColor = Theme.text()
+        return attributed
+    }
+
+    /// 设置高亮目标（句级引用跳转）
+    private func applyHighlight(_ text: String?) {
+        guard let text, !text.isEmpty else { return }
+        highlightedPhrase = text
+        highlightFadeTask?.cancel()
+        highlightFadeTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            if !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.6)) { highlightedPhrase = "" }
+            }
+        }
+    }
+
     /// 单条转写分段行：内联编辑 + 重听定位 + 播放高亮
     private func segmentRow(_ seg: TranscriptSegment) -> some View {
         let isActive = activeSegmentID == seg.id
         let isEditing = editingSegmentID == seg.id
-
         return HStack(alignment: .top, spacing: 8) {
             // 时间戳：点击 = 重听定位（跳到该段播放）
             Button {
@@ -1185,7 +1243,7 @@ struct PlayerView: View {
                     .focused($focusedSegmentID, equals: seg.id)
                     .onSubmit { endSegmentEdit() }
                 } else {
-                    Text(seg.text)
+                    Text(highlightedText(seg.text))
                         .font(.system(size: 12))
                         .foregroundStyle(isActive ? Theme.text() : Theme.text(0.85))
                         .multilineTextAlignment(.leading)

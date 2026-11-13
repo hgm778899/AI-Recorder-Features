@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 跨录音声纹聚类面板：预览聚类结果，确认后统一重命名所有录音里的说话人。
 struct SpeakerClusterSheet: View {
@@ -13,6 +14,8 @@ struct SpeakerClusterSheet: View {
     @State private var exportNote: String?
     /// 是否展开纠错历史
     @State private var showEditHistory = false
+    /// 是否在导入纠错历史
+    @State private var importingHistory = false
     @ObservedObject private var editHistory = ClusterEditHistory.shared
     @State private var isBusy = false
     @State private var threshold: Double = 0.28
@@ -136,6 +139,35 @@ struct SpeakerClusterSheet: View {
                             .buttonStyle(.plain)
                             .help(String(localized: "合并其它会话里的纠错记录"))
 
+                            Spacer(minLength: 0)
+
+                            // 导出 / 导入
+                            Button {
+                                exportHistory()
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Theme.shared.accent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(Theme.shared.accent.opacity(0.12), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(localized: "导出纠错历史"))
+
+                            Button {
+                                importingHistory = true
+                            } label: {
+                                Image(systemName: "square.and.arrow.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Theme.shared.accent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(Theme.shared.accent.opacity(0.12), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(localized: "导入纠错历史"))
+
                             if showEditHistory {
                                 ForEach(editHistory.edits.reversed()) { edit in
                                     HStack(spacing: 6) {
@@ -235,6 +267,19 @@ struct SpeakerClusterSheet: View {
         .presentationDetents([.large])
         #endif
         .onAppear { run() }
+        .fileImporter(isPresented: $importingHistory, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                do {
+                    let n = try editHistory.importFile(url)
+                    showLocalNote(String(localized: "已导入 \(n) 条纠错记录"))
+                } catch {
+                    showLocalNote(error.localizedDescription)
+                }
+            case .failure(let err):
+                showLocalNote(err.localizedDescription)
+            }
+        }
     }
 
     private func clusterCard(_ c: SpeakerClustering.Cluster) -> some View {
@@ -299,6 +344,23 @@ struct SpeakerClusterSheet: View {
         }
         .padding(11)
         .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    /// 导出纠错历史
+    private func exportHistory() {
+        do {
+            let url = try editHistory.writeExportFile()
+            #if os(iOS)
+            let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+                .rootViewController?.present(vc, animated: true)
+            #elseif os(macOS)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            #endif
+        } catch {
+            showLocalNote(error.localizedDescription)
+        }
     }
 
     /// 把一个簇并入另一个

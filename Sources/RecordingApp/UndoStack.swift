@@ -22,14 +22,17 @@ final class UndoStack: ObservableObject {
         let kind: Kind
         /// 快照负载
         let payload: Payload
+        /// 分组标识（按录音或操作类别分组，便于批量回滚）
+        var group: String = ""
 
         init(id: UUID = UUID(), title: String, date: Date = Date(),
-             kind: Kind, payload: Payload) {
+             kind: Kind, payload: Payload, group: String = "") {
             self.id = id
             self.title = title
             self.date = date
             self.kind = kind
             self.payload = payload
+            self.group = group
         }
 
         enum Kind: String, Codable {
@@ -72,7 +75,12 @@ final class UndoStack: ObservableObject {
     // MARK: - 记录
 
     /// 记录一个可撤销操作（标记快照）
-    func push(title: String, markers: [RecordingMarker]) {
+    ///
+    /// - Parameters:
+    ///   - title: 操作描述
+    ///   - markers: 标记快照
+    ///   - group: 分组标识（一般是录音名），用于按分组批量回滚
+    func push(title: String, markers: [RecordingMarker], group: String = "") {
         let snapshot = markers.map {
             Entry.Payload.MarkerSnapshot(time: $0.time,
                                          name: $0.name,
@@ -80,7 +88,7 @@ final class UndoStack: ObservableObject {
                                          colorIndex: $0.colorIndex)
         }
         entries.append(Entry(title: title, kind: .markers,
-                              payload: .markers(snapshot)))
+                              payload: .markers(snapshot), group: group))
         trim()
         save()
     }
