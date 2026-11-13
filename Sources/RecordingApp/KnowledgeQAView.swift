@@ -88,9 +88,12 @@ struct KnowledgeQAView: View {
         .background(AuroraBackground())
         .sheet(item: $jumpTarget) { e in
             if let rec = store.recordings.first(where: { $0.id == e.recordingID }) {
+                // 高亮：主句 + 同一证据里的其它句子（多句连续高亮）
+                let phrases = e.sentences.map(\.text)
                 PlayerView(recording: rec,
                            initialSeekTime: e.time,
-                           highlightText: e.sentences.first?.text ?? e.text)
+                           highlightText: phrases.first ?? e.text,
+                           extraHighlightTexts: Array(phrases.dropFirst()))
                     .environmentObject(store)
                     #if os(iOS)
                     .presentationDetents([.large])

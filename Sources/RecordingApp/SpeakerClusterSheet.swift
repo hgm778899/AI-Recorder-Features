@@ -16,6 +16,8 @@ struct SpeakerClusterSheet: View {
     @State private var showEditHistory = false
     /// 是否在导入纠错历史
     @State private var importingHistory = false
+    /// 纠错历史筛选（nil = 全部）
+    @State private var editHistoryFilter: ClusterEditHistory.Edit.Kind? = nil
     @ObservedObject private var editHistory = ClusterEditHistory.shared
     @State private var isBusy = false
     @State private var threshold: Double = 0.28
@@ -169,8 +171,9 @@ struct SpeakerClusterSheet: View {
                             .help(String(localized: "导入纠错历史"))
 
                             if showEditHistory {
-                                // 时间线视图
-                                ClusterEditTimelineView(edits: editHistory.edits) { edit in
+                                // 时间线视图（可按类型筛选）
+                                ClusterEditTimelineView(edits: editHistory.edits,
+                                                       filter: $editHistoryFilter) { edit in
                                     rollback(edit)
                                 }
                             }

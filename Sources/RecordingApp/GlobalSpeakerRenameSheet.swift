@@ -16,6 +16,8 @@ struct GlobalSpeakerRenameSheet: View {
     @State private var newName = ""
     /// 冲突提示（新名字已被别的说话人占用）
     @State private var conflict: String?
+    /// 待确认的合并（合并前先展示影响范围）
+    @State private var pendingMerge: SpeakerNameMatcher.MergeGroup?
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -228,7 +230,9 @@ struct GlobalSpeakerRenameSheet: View {
 
     /// 自动合并的一行（含声纹校验）
     private func autoMergeRow(_ g: SpeakerNameMatcher.MergeGroup) -> some View {
-        let verdicts = SpeakerClustering.verifyMergePlan(g, recordings: store.recordings)
+        let verdicts = SpeakerClustering.verifyMergePlan(g,
+                                                           recordings: store.recordings,
+                                                           namedPrints: VoiceprintStore.shared.namedPrints)
         // 全部校验通过才算「声纹确认」
         let confirmed = !verdicts.isEmpty && verdicts.allSatisfy(\.isSamePerson)
         let hasSignal = verdicts.contains { $0.distance != nil }
@@ -252,7 +256,8 @@ struct GlobalSpeakerRenameSheet: View {
                 }
                 Spacer()
                 Button {
-                    applyAutoMerge(g)
+                    // 合并前确认：展示影响范围
+                    pendingMerge = g
                 } label: {
                     Text(String(localized: "合并"))
                         .font(.system(size: 10, weight: .medium))
@@ -281,6 +286,19 @@ struct GlobalSpeakerRenameSheet: View {
                           systemImage: "checkmark.seal.fill")
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(Theme.shared.accent)
+                }
+            }
+
+            // 合并影响范围
+            let impact = SpeakerClustering.mergeImpact(group: g, recordings: store.recordings)
+            if impact.recordingCount > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.4))
+                    Text(String(localized: "影响 \(impact.recordingCount) 条录音 · \(impact.segmentCount) 个段落"))
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.45))
                 }
             }
         }

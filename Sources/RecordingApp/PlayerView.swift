@@ -14,13 +14,17 @@ struct PlayerView: View {
     var initialSeekTime: Double? = nil
     /// 打开时需要高亮的原文片段（句级引用跳转用）
     var highlightText: String? = nil
+    /// 额外的高亮片段（多句连续高亮）
+    var extraHighlightTexts: [String] = []
 
     init(recording: RecordingStore.Recording,
          initialSeekTime: Double? = nil,
-         highlightText: String? = nil) {
+         highlightText: String? = nil,
+         extraHighlightTexts: [String] = []) {
         self.recording = recording
         self.initialSeekTime = initialSeekTime
         self.highlightText = highlightText
+        self.extraHighlightTexts = extraHighlightTexts
         // 开发预览：--demo-player/--demo-ai/--demo-details/--demo-tools/--demo-find 直接进入对应分区
         let args = ProcessInfo.processInfo.arguments
         let section = args.contains("--demo-ai") ? 1
@@ -284,6 +288,8 @@ struct PlayerView: View {
             // 句级引用跳转：高亮该句（滚动定位在 ScrollViewReader 的 onAppear 里做）
             if let hl = highlightText, !hl.isEmpty {
                 applyHighlight(hl)
+                // 其它句子一起高亮（多句连续高亮）
+                extraHighlightPhrases = extraHighlightTexts.filter { !$0.isEmpty }
                 if let idx = segments.firstIndex(where: { $0.text.contains(hl) }) {
                     highlightedSegmentID = segments[idx].id
                 }
@@ -1158,8 +1164,8 @@ struct PlayerView: View {
     @State private var highlightedSegmentID: String?
     /// 高亮剩余时间（秒）—— 到时自动淡出
     @State private var highlightFadeTask: Task<Void, Never>?
-    /// 高亮覆盖的段落集合（句子可能跨多个分段）
-    @State private var highlightedSegments: [String] = []
+    /// 额外的高亮短语（多句连续高亮：一次高亮多句）
+    @State private var extraHighlightPhrases: [String] = []
 
     /// 把分段文本渲染为带高亮的富文本
     ///
@@ -1173,45 +1179,65 @@ struct PlayerView: View {
         var attributed = AttributedString(text)
         guard !highlightedPhrase.isEmpty, !text.isEmpty else { return attributed }
 
-        // 本段落在高亮区间内的字符范围
-        guard let (start, end) = highlightRangeInSegment(text, segmentID: segmentID) else { return attributed }
+        // 本段落在高亮区间内的字符范围（可能多段 → 多句连续高亮）
+        let ranges = highlightRangesInSegment(text, segmentID: segmentID)
+        guard !ranges.isEmpty else { return attributed }
 
         // 用 String 索引定位（AttributedString 的 index 没有 offsetBy）
         let plain = String(attributed.characters)
-        guard start < end, end <= plain.count else { return attributed }
-        let lower = plain.index(plain.startIndex, offsetBy: start)
-        let upper = plain.index(plain.startIndex, offsetBy: end)
-        guard let r = attributed.range(of: String(plain[lower..<upper])) else { return attributed }
-        attributed[r].backgroundColor = theme.accent.opacity(0.22)
-        attributed[r].foregroundColor = Theme.text()
+        for (start, end) in ranges {
+            guard start < end, end <= plain.count else { continue }
+            let lower = plain.index(plain.startIndex, offsetBy: start)
+            let upper = plain.index(plain.startIndex, offsetBy: end)
+            let snippet = String(plain[lower..<upper])
+            guard let r = attributed.range(of: snippet) else { continue }
+            attributed[r].backgroundColor = theme.accent.opacity(0.22)
+            attributed[r].foregroundColor = Theme.text()
+        }
         return attributed
     }
 
-    /// 高亮句在全文中的字符区间
-    private var highlightGlobalRange: (start: Int, end: Int)? {
-        guard !highlightedPhrase.isEmpty else { return nil }
-        let full = segments.map(\.text).joined(separator: "\n")
-        guard let r = full.range(of: highlightedPhrase) else { return nil }
-        let start = full.distance(from: full.startIndex, to: r.lowerBound)
-        let end = full.distance(from: full.startIndex, to: r.upperBound)
-        return (start, end)
+    /// 所有要���亮的短语（主高亮 + 额外多句高亮）
+    private var allHighlightPhrases: [String] {
+        var out: [String] = []
+        if !highlightedPhrase.isEmpty { out.append(highlightedPhrase) }
+        out.append(contentsOf: extraHighlightPhrases.filter { !$0.isEmpty })
+        return out
     }
 
-    /// 高亮句在某个分段内的字符区间（可能为空 —— 该段不在这句里）
-    private func highlightRangeInSegment(_ text: String, segmentID: String) -> (Int, Int)? {
-        guard let (gStart, gEnd) = highlightGlobalRange else { return nil }
+    /// 全文（段文本直接拼接 —— 转写分段是连续切分，中间没有分隔符）
+    private var transcriptFullText: String {
+        segments.map(\.text).joined()
+    }
 
-        // 计算该段在全文中的起始偏移
+    /// 某段在全文中的起始偏移
+    private func segmentOffset(_ segmentID: String) -> Int {
         var offset = 0
         for seg in segments {
             if seg.id == segmentID { break }
-            offset += seg.text.count + 1   // +1 是换行符
+            offset += seg.text.count
         }
+        return offset
+    }
 
-        let sStart = max(0, gStart - offset)
-        let sEnd = min(text.count, gEnd - offset)
-        guard sEnd > sStart else { return nil }
-        return (sStart, sEnd)
+    /// 高亮短语在某个分段内的字符区间集合（支持多句 → 多个区间）
+    private func highlightRangesInSegment(_ text: String, segmentID: String) -> [(Int, Int)] {
+        let full = transcriptFullText
+        let offset = segmentOffset(segmentID)
+        var out: [(Int, Int)] = []
+        for phrase in allHighlightPhrases {
+            var searchStart = full.startIndex
+            while let r = full.range(of: phrase, range: searchStart..<full.endIndex) {
+                let gStart = full.distance(from: full.startIndex, to: r.lowerBound)
+                let gEnd = full.distance(from: full.startIndex, to: r.upperBound)
+                let sStart = max(0, gStart - offset)
+                let sEnd = min(text.count, gEnd - offset)
+                if sEnd > sStart { out.append((sStart, sEnd)) }
+                searchStart = r.upperBound
+                if searchStart >= full.endIndex { break }
+            }
+        }
+        return out.sorted { $0.0 < $1.0 }
     }
 
     /// 设置高亮目标（句级引用跳转）

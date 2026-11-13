@@ -22,7 +22,7 @@ final class ClusterEditHistory: ObservableObject {
         /// 操作后的簇快照
         let afterClusters: [ClusterSnapshot]
 
-        enum Kind: String, Codable {
+        enum Kind: String, Codable, CaseIterable {
             case merge, split, rename
         }
     }

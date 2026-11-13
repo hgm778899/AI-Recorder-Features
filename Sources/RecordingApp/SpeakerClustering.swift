@@ -450,10 +450,18 @@ enum SpeakerClustering {
         let distance: Double?
         /// 是否判定为同一人
         let isSamePerson: Bool
+        /// 命中的已注册姓名锚点（用真实姓名反查确认）
+        let anchorName: String?
         /// 说明文字
         var reason: String {
             guard let d = distance else {
+                if let a = anchorName {
+                    return String(localized: "与「\(a)」的声纹一致")
+                }
                 return String(localized: "无法提取声纹（音频不可用）")
+            }
+            if let a = anchorName {
+                return String(localized: "声纹接近（距离 \(String(format: "%.2f", d))，与「\(a)」一致）")
             }
             if isSamePerson {
                 return String(localized: "声纹接近（距离 \(String(format: "%.2f", d))）")
@@ -492,7 +500,8 @@ enum SpeakerClustering {
     static func verifySameSpeaker(nameA: String,
                                   nameB: String,
                                   recordings: [RecordingStore.Recording],
-                                  threshold: Double = 0.35) -> VoiceprintVerdict {
+                                  threshold: Double = 0.35,
+                                  namedPrints: [String: [Double]] = [:]) -> VoiceprintVerdict {
         // 找出两者都出现过的录音（同一录音里对比最可靠）
         let shared = recordings.filter { rec in
             let speakers = Set(rec.segments.compactMap(\.speaker))
@@ -508,24 +517,127 @@ enum SpeakerClustering {
             distances.append(distance(fa, fb))
         }
 
+        // 已注册姓名锚点：两者是否都对得上同一个真实姓名
+        let anchor = matchAnchor(nameA: nameA, nameB: nameB,
+                                 recordings: useRecords,
+                                 namedPrints: namedPrints,
+                                 threshold: threshold)
+
         guard !distances.isEmpty else {
+            // 提取失败 → 退回「已注册姓名锚点」判断
             return VoiceprintVerdict(nameA: nameA, nameB: nameB,
-                                     distance: nil, isSamePerson: false)
+                                     distance: nil,
+                                     isSamePerson: anchor != nil,
+                                     anchorName: anchor)
         }
         let avg = distances.reduce(0, +) / Double(distances.count)
+
+        // 若都匹配到同一个已注册姓名 → 强证据，判为同一人
+        if let anchor {
+            return VoiceprintVerdict(nameA: nameA, nameB: nameB,
+                                     distance: avg,
+                                     isSamePerson: true,
+                                     anchorName: anchor)
+        }
         return VoiceprintVerdict(nameA: nameA, nameB: nameB,
-                                 distance: avg, isSamePerson: avg < threshold)
+                                 distance: avg,
+                                 isSamePerson: avg < threshold,
+                                 anchorName: nil)
+    }
+
+    /// 用已注册的姓名声纹做锚点确认
+    ///
+    /// 分别算 nameA / nameB 与每个已注册姓名的距离；
+    /// 若两者都最接近同一个已注册姓名，说明它们就是这个人。
+    ///
+    /// - Returns: 命中的姓名（没有则 nil）
+    static func matchAnchor(nameA: String,
+                            nameB: String,
+                            recordings: [RecordingStore.Recording],
+                            namedPrints: [String: [Double]],
+                            threshold: Double = 0.35) -> String? {
+        guard !namedPrints.isEmpty, !recordings.isEmpty else { return nil }
+
+        func closest(_ name: String) -> (String, Double)? {
+            for rec in recordings {
+                guard let f = feature(ofSpeaker: name, in: rec) else { continue }
+                var best: (String, Double)? = nil
+                for (registered, vec) in namedPrints {
+                    guard vec.count == f.count, !vec.isEmpty else { continue }
+                    let d = distance(f, normalize(vec))
+                    if best == nil || d < best!.1 { best = (registered, d) }
+                }
+                if let b = best, b.1 < threshold { return b }
+            }
+            return nil
+        }
+
+        guard let a = closest(nameA), let b = closest(nameB), a.0 == b.0 else { return nil }
+        return a.0
     }
 
     /// 批量校验一组合并计划（逐对比较）
     static func verifyMergePlan(_ group: SpeakerNameMatcher.MergeGroup,
                                  recordings: [RecordingStore.Recording],
-                                 threshold: Double = 0.35) -> [VoiceprintVerdict] {
+                                 threshold: Double = 0.35,
+                                 namedPrints: [String: [Double]] = [:]) -> [VoiceprintVerdict] {
         let others = group.names.filter { $0 != group.canonical }
         return others.map {
             verifySameSpeaker(nameA: $0, nameB: group.canonical,
-                              recordings: recordings, threshold: threshold)
+                              recordings: recordings,
+                              threshold: threshold,
+                              namedPrints: namedPrints)
         }
+    }
+
+    /// 合并影响范围
+    struct MergeImpact {
+        /// 涉及的录音数
+        var recordingCount: Int = 0
+        /// 涉及的段落数
+        var segmentCount: Int = 0
+        /// 涉及的录音标题
+        var recordings: [String] = []
+        /// 其中被改成规范名的原说话人
+        var renamedFrom: [String] = []
+    }
+
+    /// 计算合并的影响范围
+    ///
+    /// 用户点「合并」前要能看清：会动几条录音、多少个段落、哪些名字会被改。
+    static func mergeImpact(group: SpeakerNameMatcher.MergeGroup,
+                             recordings: [RecordingStore.Recording]) -> MergeImpact {
+        var impact = MergeImpact()
+        var recTitles: [String] = []
+        for rec in recordings {
+            let affected = rec.segments.filter { s in
+                guard let spk = s.speaker else { return false }
+                return group.names.contains(spk)
+            }
+            guard !affected.isEmpty else { continue }
+            impact.segmentCount += affected.count
+            recTitles.append(rec.title)
+            for s in affected {
+                if let spk = s.speaker, spk != group.canonical,
+                   !impact.renamedFrom.contains(spk) {
+                    impact.renamedFrom.append(spk)
+                }
+            }
+        }
+        impact.recordingCount = recTitles.count
+        impact.recordings = recTitles
+        return impact
+    }
+
+    /// 合并前提示：说明文字
+    static func mergeImpactText(group: SpeakerNameMatcher.MergeGroup,
+                                 recordings: [RecordingStore.Recording]) -> String {
+        let impact = mergeImpact(group: group, recordings: recordings)
+        guard impact.recordingCount > 0 else {
+            return String(localized: "没有录音用到这些名字，无需合并")
+        }
+        let names = impact.renamedFrom.joined(separator: "、")
+        return String(localized: "将改动 \(impact.recordingCount) 条录音的 \(impact.segmentCount) 个段落：\(names) → \(group.canonical)")
     }
 
     // MARK: - 向量工具

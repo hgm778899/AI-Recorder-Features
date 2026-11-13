@@ -36,7 +36,8 @@ struct RecordingAppApp: App {
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-transcript") {
                 TranscriptPanelDemo()
-            } else if args.contains("--demo-rename") || args.contains("--demo-names") {
+            } else if args.contains("--demo-rename") || args.contains("--demo-names")
+                || args.contains("--demo-merge") || args.contains("--demo-theme") {
                 DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)

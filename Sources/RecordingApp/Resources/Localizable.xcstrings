@@ -13808,6 +13808,150 @@
           }
         }
       }
+    },
+    "与「{name}」的声纹一致": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与「{name}」的声纹一致"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceprint matches \"{name}\""
+          }
+        }
+      }
+    },
+    "声纹接近（距离 {d}，与「{name}」一致）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声纹接近（距离 {d}，与「{name}」一致）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceprints match (distance {d}, same as \"{name}\")"
+          }
+        }
+      }
+    },
+    "拆分": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拆分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split"
+          }
+        }
+      }
+    },
+    "该类型下没有记录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该类型下没有记录"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No records of this type"
+          }
+        }
+      }
+    },
+    "点击应用这个预设": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击应用这个预设"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to apply this preset"
+          }
+        }
+      }
+    },
+    "确认合并": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认合并"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm merge"
+          }
+        }
+      }
+    },
+    "将改动 {count} 条录音的 {count2} 个段落：{names} → {target}": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将改动 {count} 条录音的 {count2} 个段落：{names} → {target}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will change {count2} segments in {count} recordings: {names} → {target}"
+          }
+        }
+      }
+    },
+    "没有录音用到这些名字，无需合并": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有录音用到这些名字，无需合并"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recording uses these names"
+          }
+        }
+      }
+    },
+    "影响 {count} 条录音 · {count2} 个段落": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影响 {count} 条录音 · {count2} 个段落"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affects {count} recordings · {count2} segments"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

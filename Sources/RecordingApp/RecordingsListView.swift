@@ -196,8 +196,14 @@ struct RecordingsListView: View {
                 .environmentObject(store)
         }
         .onAppear {
+            if CommandLine.arguments.contains("--demo-theme") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    showHTMLTheme = true
+                }
+            }
             if CommandLine.arguments.contains("--demo-rename")
-                || CommandLine.arguments.contains("--demo-names") {
+                || CommandLine.arguments.contains("--demo-names")
+                || CommandLine.arguments.contains("--demo-merge") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     showGlobalRename = true
                 }

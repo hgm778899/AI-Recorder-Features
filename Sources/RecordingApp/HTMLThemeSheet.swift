@@ -59,22 +59,27 @@ struct HTMLThemeSheet: View {
                             .foregroundStyle(Theme.text(0.4))
                     } else {
                         ForEach(themeStore.presets) { preset in
-                            HStack(spacing: 8) {
+                            HStack(spacing: 9) {
+                                // 缩略图预览
+                                HTMLThemeThumbnail(theme: preset.theme, size: 62)
+
                                 Button {
                                     theme = preset.theme
                                 } label: {
-                                    HStack(spacing: 7) {
-                                        Circle()
-                                            .fill(Color(hex: preset.theme.accent) ?? .blue)
-                                            .frame(width: 12, height: 12)
-                                        Text(preset.name)
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(Theme.text(0.85))
-                                        Spacer()
-                                        Image(systemName: "arrow.down.circle")
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(Theme.shared.accent)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 5) {
+                                            Circle()
+                                                .fill(Color(hex: preset.theme.accent) ?? .blue)
+                                                .frame(width: 8, height: 8)
+                                            Text(preset.name)
+                                                .font(.system(size: 13))
+                                                .foregroundStyle(Theme.text(0.85))
+                                        }
+                                        Text(String(localized: "点击应用这个预设"))
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.text(0.4))
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -99,6 +104,7 @@ struct HTMLThemeSheet: View {
                                 }
                                 .buttonStyle(.plain)
                             }
+                            .padding(.vertical, 4)
                         }
                     }
 
