@@ -93,6 +93,107 @@ struct HTMLThemeSheet: View {
                         }
                     }
                 }
+
+                Section(String(localized: "排版")) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(String(localized: "圆角"))
+                                .font(.system(size: 11))
+                            Spacer()
+                            Text("\(theme.radius) px")
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Theme.shared.accent)
+                        }
+                        Slider(value: Binding(
+                            get: { Double(theme.radius) },
+                            set: { theme.radius = Int($0) }
+                        ), in: 0...28, step: 2)
+                        .tint(Theme.shared.accent)
+
+                        HStack {
+                            Text(String(localized: "字号"))
+                                .font(.system(size: 11))
+                            Spacer()
+                            Text("\(theme.fontSize) px")
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Theme.shared.accent)
+                        }
+                        Slider(value: Binding(
+                            get: { Double(theme.fontSize) },
+                            set: { theme.fontSize = Int($0) }
+                        ), in: 11...22, step: 1)
+                        .tint(Theme.shared.accent)
+                    }
+                }
+
+                Section {
+                    // 自定义 CSS 变量
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(String(localized: "自定义 CSS 变量"))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.text(0.8))
+                            Spacer()
+                            Button {
+                                theme.customVariables["--my-var"] = "1"
+                            } label: {
+                                Image(systemName: "plus.circle")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.shared.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(localized: "添加一个变量"))
+                        }
+
+                        Text(String(localized: "以 -- 开头，注入到导出的 HTML 的 :root 里"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.text(0.4))
+
+                        ForEach(theme.customVariables.keys.sorted(), id: \.self) { key in
+                            HStack(spacing: 6) {
+                                TextField("--name", text: Binding(
+                                    get: { key },
+                                    set: { newKey in
+                                        if let v = theme.customVariables[key] {
+                                            theme.customVariables.removeValue(forKey: key)
+                                            theme.customVariables[newKey] = v
+                                        }
+                                    }
+                                ))
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Theme.text(0.85))
+                                .frame(width: 110)
+
+                                TextField("value", text: Binding(
+                                    get: { theme.customVariables[key] ?? "" },
+                                    set: { theme.customVariables[key] = $0 }
+                                ))
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Theme.text(0.85))
+
+                                Button {
+                                    theme.customVariables.removeValue(forKey: key)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.text(0.35))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        if !theme.customVariables.isEmpty {
+                            Text(theme.customCSS.trimmingCharacters(in: .whitespacesAndNewlines))
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundStyle(Theme.text(0.4))
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                }
             }
             .navigationTitle(String(localized: "导出主题"))
             #if os(iOS)

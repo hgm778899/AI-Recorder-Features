@@ -41,6 +41,74 @@ struct GlobalSpeakerRenameSheet: View {
                             }
                         }
                     }
+
+                    // 模糊匹配建议
+                    if let s = selected, !s.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            // 改名入口
+                            HStack(spacing: 8) {
+                                Text(s)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Theme.text(0.9))
+                                Spacer()
+                                Button {
+                                    newName = s
+                                    showRenameAlert = true
+                                } label: {
+                                    Label(String(localized: "改名"), systemImage: "pencil")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(Theme.shared.accent)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Theme.shared.accent.opacity(0.12), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Theme.shared.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+
+                            let sugg = SpeakerNameMatcher.suggestions(for: s,
+                                                                      candidates: store.allSpeakerNames)
+                            if !sugg.isEmpty {
+                                Text(String(localized: "名字相近（可能是同一个人）"))
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Theme.text(0.45))
+                                ForEach(sugg.prefix(4)) { sug in
+                                    Button {
+                                        newName = sug.name
+                                        showRenameAlert = true
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            Image(systemName: "arrow.triangle.2.circlepath")
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(Theme.shared.accent)
+                                            Text(sug.name)
+                                                .font(.system(size: 12, weight: .medium))
+                                                .foregroundStyle(Theme.text(0.85))
+                                            Text(sug.reason)
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(Theme.text(0.45))
+                                            Spacer()
+                                            Text(String(format: "%.0f%%", sug.score * 100))
+                                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                                .foregroundStyle(Theme.shared.accent.opacity(0.75))
+                                        }
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 6)
+                                        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                Text(String(localized: "点一下即可把「\(s)」统一改成建议的名字（所有录音一起改）。"))
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Theme.text(0.4))
+                            }
+                        }
+                        .padding(10)
+                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+                    }
                 }
                 .padding(20)
             }
@@ -78,17 +146,27 @@ struct GlobalSpeakerRenameSheet: View {
         #else
         .presentationDetents([.medium, .large])
         #endif
+        .onAppear {
+            // 开发预览：--demo-fuzzy 预选带数字/称谓的说话人
+            if CommandLine.arguments.contains("--demo-names"),
+               let cand = store.allSpeakerNames.first(where: {
+                   $0.contains(where: { $0.isNumber }) || $0.hasPrefix("老") || $0.hasPrefix("小")
+               }) ?? store.allSpeakerNames.first {
+                selected = cand
+                newName = cand
+                conflict = nil
+            }
+        }
     }
 
     private func speakerRow(_ name: String) -> some View {
         let count = store.recordingCount(forSpeaker: name)
         let on = selected == name
         return Button {
-            // 点按直接弹改名框（不自动弹，否则会挡住列表）
+            // 点按只选中（下方会显示相似名建议），再点建议或铅笔才改名
             selected = name
             newName = name
             conflict = nil
-            showRenameAlert = true
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "person.crop.circle.fill")

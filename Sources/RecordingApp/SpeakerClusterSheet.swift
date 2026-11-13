@@ -117,6 +117,25 @@ struct SpeakerClusterSheet: View {
                             }
                             .buttonStyle(.plain)
 
+                            // 跨会话合并
+                            Button {
+                                editHistory.mergeArchived()
+                                showLocalNote(String(localized: "已合并各会话的纠错记录"))
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "arrow.triangle.merge")
+                                        .font(.system(size: 9))
+                                    Text(String(localized: "合并历史"))
+                                        .font(.system(size: 10, weight: .medium))
+                                }
+                                .foregroundStyle(Theme.text(0.55))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Theme.surface(0.07), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(localized: "合并其它会话里的纠错记录"))
+
                             if showEditHistory {
                                 ForEach(editHistory.edits.reversed()) { edit in
                                     HStack(spacing: 6) {

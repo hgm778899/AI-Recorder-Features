@@ -23,6 +23,8 @@ enum KnowledgeQA {
         var score: Double = 0
         /// 片段内的句子级命中（精确到句子）
         var sentences: [SentenceHit] = []
+        /// 片段时长（秒）—— 用于把句子偏移换算成时间戳
+        var duration: Double = 0
 
         /// 句子级命中
         struct SentenceHit: Identifiable, Equatable {
@@ -33,6 +35,8 @@ enum KnowledgeQA {
             var text: String
             /// 该句的相关度
             var score: Double = 0
+            /// 句子在片段内的起始时间（秒）—— 由偏移按字数比例推算
+            var time: Double = 0
         }
     }
 
@@ -196,13 +200,17 @@ enum KnowledgeQA {
                                                text: chunk))
                 }
             } else {
-                for seg in segs {
+                for (i, seg) in segs.enumerated() {
                     let t = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !t.isEmpty else { continue }
+                    // 片段时长：到下一段为止（最后一段到录音结束）
+                    let end = (i + 1 < segs.count) ? segs[i + 1].time : rec.duration
+                    let dur = max(0.5, end - seg.time)
                     candidates.append(Evidence(recordingID: rec.id,
                                                recordingTitle: rec.title,
                                                time: seg.time,
-                                               text: t))
+                                               text: t,
+                                               duration: dur))
                 }
             }
         }
@@ -234,10 +242,13 @@ enum KnowledgeQA {
 
         var results = order.prefix(limit).map { scored[$0] }
 
-        // 句子级精化：把每条证据拆成句子，算出最相关的句子
+        // 句子级精化：把每条证据拆成句子，算出最相关的句子与它的时间戳
         if SemanticSearch.isAvailable {
             for i in results.indices {
-                results[i].sentences = rankSentences(in: results[i].text, query: q)
+                results[i].sentences = rankSentences(in: results[i].text,
+                                                    query: q,
+                                                    baseTime: results[i].time,
+                                                    duration: results[i].duration)
             }
         }
 
@@ -245,19 +256,39 @@ enum KnowledgeQA {
     }
 
     /// 句子级排序：把文本切成句子，按相关度排序（最多返回 3 句）
-    static func rankSentences(in text: String, query: String) -> [Evidence.SentenceHit] {
+    ///
+    /// - Parameters:
+    ///   - text: 片段文本
+    ///   - query: 查询词
+    ///   - baseTime: 片段起始时间（秒）
+    ///   - duration: 片段时长（秒），用于按字数比例把偏移换算成时间
+    static func rankSentences(in text: String,
+                              query: String,
+                              baseTime: Double = 0,
+                              duration: Double = 0) -> [Evidence.SentenceHit] {
         let sentences = splitSentences(text)
+        let totalChars = max(1, text.count)
+
+        /// 把字符偏移换算成时间：按句子在片段中的字数比例线性插值
+        func timeAt(_ offset: Int) -> Double {
+            guard duration > 0 else { return baseTime }
+            let ratio = Double(offset) / Double(totalChars)
+            return baseTime + min(duration, max(0, ratio) * duration)
+        }
+
         guard sentences.count > 1 else {
             // 整段就是一句
             guard let s = sentences.first else { return [] }
             return [Evidence.SentenceHit(offset: 0, text: s.text,
-                                        score: sentenceScore(s.text, query: query))]
+                                        score: sentenceScore(s.text, query: query),
+                                        time: baseTime)]
         }
         let keywords = extractKeywords(query)
         var hits: [Evidence.SentenceHit] = sentences.map { s in
             Evidence.SentenceHit(offset: s.offset,
                                  text: s.text,
-                                 score: sentenceScore(s.text, query: query, keywords: keywords))
+                                 score: sentenceScore(s.text, query: query, keywords: keywords),
+                                 time: timeAt(s.offset))
         }
         // 只保留有信号的句子，取前 3
         let matched = hits.filter { $0.score > 0 }.sorted { $0.score > $1.score }

@@ -41,6 +41,7 @@
 		1EA9AF10A73551D5F7AAF287 /* ASRAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F54A94A5E2CA0C8CB0D2A795 /* ASRAudio.swift */; };
 		1F98062C2603B5A6DA49B6E9 /* EnginePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CE485F33B9807DD0182FED /* EnginePlayer.swift */; };
 		215EC883F9C4955CCDDF7F3E /* ExportHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 483372A616F6F49B7E68D7AE /* ExportHelper.swift */; };
+		22869F83112A63D7CB714981 /* SpeakerNameMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */; };
 		228DA71177D9425D314B0DA5 /* SummaryTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9442890A9A15672F7EBC970 /* SummaryTemplate.swift */; };
 		22A051C55F8BDABF3A476DFE /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9FC9608210D7587C7C411E3 /* OnboardingView.swift */; };
 		23013E5934230C3C70D95A13 /* CalendarLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3653210EA7F29DDCAD91A509 /* CalendarLink.swift */; };
@@ -238,6 +239,7 @@
 		F28141EE9F31F6FE6E536575 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F4D2D8C3BB382D98783F1D /* StatsView.swift */; };
 		F3DE940681B12A496C31C51A /* UndoStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F238B92F422A94D071A898B /* UndoStack.swift */; };
 		F4B30574F5CC1BC4FED3AF4D /* RecordingMarker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C5F75E7B19C8E4914427F0 /* RecordingMarker.swift */; };
+		F545486F5B39A65117A62F28 /* SpeakerNameMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */; };
 		F5A9C8B57410B6B3E7C865A7 /* RecoveryCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D90CDB3205165110B11327 /* RecoveryCenter.swift */; };
 		F615D74EA0B5A3ABD0E9972F /* CalendarLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3653210EA7F29DDCAD91A509 /* CalendarLink.swift */; };
 		F75043468CB8E3BE65927AEE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2765A8E2F987B67242CFF426 /* Assets.xcassets */; };
@@ -340,6 +342,7 @@
 		2E54A5FDE6EB40FC9B38EA8D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2EB9193C7C251ECBACF16D14 /* TableCSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableCSVExporter.swift; sourceTree = "<group>"; };
 		2F238B92F422A94D071A898B /* UndoStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoStack.swift; sourceTree = "<group>"; };
+		300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerNameMatcher.swift; sourceTree = "<group>"; };
 		33542A4331758069956C71DC /* AILanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AILanguage.swift; sourceTree = "<group>"; };
 		3653210EA7F29DDCAD91A509 /* CalendarLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarLink.swift; sourceTree = "<group>"; };
 		3C9FFD61B3E4E9A08A6FB486 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -632,6 +635,7 @@
 				0BD8365256A6395CE8CA2254 /* SpeakerClusterSheet.swift */,
 				DF8F2317969940D629F3840E /* SpeakerDiarizer.swift */,
 				2807456E528622438A8B7C6E /* SpeakerFeatures.swift */,
+				300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */,
 				818D3597C7208F6FDEE3F453 /* SpeechReader.swift */,
 				B777AD696B653BD3912A7326 /* SpeechTranscriber.swift */,
 				C0F4D2D8C3BB382D98783F1D /* StatsView.swift */,
@@ -942,6 +946,7 @@
 				0C182369E4007A0902AADCD6 /* SpeakerClustering.swift in Sources */,
 				43FD46B52B77512910709C48 /* SpeakerDiarizer.swift in Sources */,
 				D864C2D4729C3DFA22DF07BB /* SpeakerFeatures.swift in Sources */,
+				F545486F5B39A65117A62F28 /* SpeakerNameMatcher.swift in Sources */,
 				D0A78562D3CD41EED128BDCA /* SpeechReader.swift in Sources */,
 				361485BE940B0F696DC97ADC /* SpeechTranscriber.swift in Sources */,
 				F28141EE9F31F6FE6E536575 /* StatsView.swift in Sources */,
@@ -1065,6 +1070,7 @@
 				BE0351ECA1B46F9237B9EC23 /* SpeakerClustering.swift in Sources */,
 				4BFCD6778E9F266F6A09F2D6 /* SpeakerDiarizer.swift in Sources */,
 				7F2185A3F518D26FB0785222 /* SpeakerFeatures.swift in Sources */,
+				22869F83112A63D7CB714981 /* SpeakerNameMatcher.swift in Sources */,
 				E1DC5C8254F1BD972CF5E059 /* SpeechReader.swift in Sources */,
 				3E53A61C497C5A56BDF964BA /* SpeechTranscriber.swift in Sources */,
 				7F8E29564F89AC2497B8A71B /* StatsView.swift in Sources */,

@@ -46,8 +46,27 @@ final class ClusterEditHistory: ObservableObject {
     /// 历史记录
     @Published private(set) var edits: [Edit] = []
 
-    /// 存储 key
-    private static let key = "clusterEdit.history"
+    /// 存储位置：App Group 文件（跨会话保留）
+    private static let fileURL: URL = {
+        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
+            ?? FileManager.default.temporaryDirectory
+        return dir.appendingPathComponent("cluster-edit-history.json")
+    }()
+
+    /// 存档文件名（按会话区分，用于跨会话合并）
+    private static func archiveName(for session: String) -> String {
+        "cluster-edit-\(session).json"
+    }
+
+    /// 存档目录
+    private static var archiveDir: URL {
+        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
+            ?? FileManager.default.temporaryDirectory
+        return dir.appendingPathComponent("cluster-edits", isDirectory: true)
+    }
+
+    /// 本次会话标识（启动时生成，重启后不同）
+    private let sessionID: String = UUID().uuidString
 
     private init() {
         load()
@@ -67,6 +86,51 @@ final class ClusterEditHistory: ObservableObject {
         edits.append(edit)
         if edits.count > 30 { edits.removeFirst(edits.count - 30) }
         save()
+        // 同时归档到本会话文件（供下次启动合并）
+        archive(edit)
+    }
+
+    /// 归档一条编辑到本会话文件
+    private func archive(_ edit: Edit) {
+        try? FileManager.default.createDirectory(at: Self.archiveDir,
+                                                 withIntermediateDirectories: true)
+        let url = Self.archiveDir.appendingPathComponent(Self.archiveName(for: sessionID))
+        var list: [Edit] = []
+        if let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode([Edit].self, from: data) {
+            list = decoded
+        }
+        list.append(edit)
+        if let data = try? JSONEncoder().encode(list) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// 合并历史：读取所有会话存档，按 id 去重、按时间排序合并进当前历史。
+    ///
+    /// App 重启后，之前会话的纠错记录仍在（归档文件里），
+    /// 这里把它们合并回来 —— 同一 id 只保留一份（后写的覆盖）。
+    func mergeArchived() {
+        let dir = Self.archiveDir
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir,
+                                                                       includingPropertiesForKeys: nil) else { return }
+        var merged: [UUID: Edit] = [:]
+        // 先放已有的
+        for e in edits { merged[e.id] = e }
+        var imported = 0
+        for file in files where file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file),
+                  let decoded = try? JSONDecoder().decode([Edit].self, from: data) else { continue }
+            for e in decoded where merged[e.id] == nil {
+                merged[e.id] = e
+                imported += 1
+            }
+        }
+        if imported > 0 {
+            edits = merged.values.sorted { $0.date < $1.date }
+            if edits.count > 30 { edits.removeFirst(edits.count - 30) }
+            save()
+        }
     }
 
     /// 回滚某次操作（返回还原后的簇列表）
@@ -126,12 +190,18 @@ final class ClusterEditHistory: ObservableObject {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(edits) else { return }
-        UserDefaults.standard.set(data, forKey: Self.key)
+        try? data.write(to: Self.fileURL, options: .atomic)
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: Self.key),
-              let decoded = try? JSONDecoder().decode([Edit].self, from: data) else { return }
+        guard let data = try? Data(contentsOf: Self.fileURL),
+              let decoded = try? JSONDecoder().decode([Edit].self, from: data) else {
+            // 主文件没有 → 尝试从归档合并
+            mergeArchived()
+            return
+        }
         edits = decoded
+        // 再合并其它会话的归档
+        mergeArchived()
     }
 }

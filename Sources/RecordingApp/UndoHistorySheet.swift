@@ -7,6 +7,15 @@ struct UndoHistorySheet: View {
     @ObservedObject private var stack = UndoStack.shared
     /// 回滚结果提示
     @State private var note: String?
+    /// 勾选要批量回滚的条目
+    @State private var selectedIDs: Set<UUID> = []
+    /// 是否处于批量选择模式
+    @State private var batchMode = false
+
+    /// 被勾选的条目（按时间正序 —— 回滚要从旧到新依次执行）
+    private var selectedEntries: [UndoStack.Entry] {
+        stack.entries.filter { selectedIDs.contains($0.id) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,10 +47,28 @@ struct UndoHistorySheet: View {
                         Section {
                             ForEach(stack.entries.reversed()) { entry in
                                 HStack(spacing: 9) {
-                                    Image(systemName: icon(for: entry.title))
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(Theme.shared.accent)
-                                        .frame(width: 22)
+                                    // 批量模式：勾选框
+                                    if batchMode {
+                                        Button {
+                                            if selectedIDs.contains(entry.id) {
+                                                selectedIDs.remove(entry.id)
+                                            } else {
+                                                selectedIDs.insert(entry.id)
+                                            }
+                                        } label: {
+                                            Image(systemName: selectedIDs.contains(entry.id)
+                                                  ? "checkmark.circle.fill" : "circle")
+                                                .font(.system(size: 15))
+                                                .foregroundStyle(selectedIDs.contains(entry.id)
+                                                                 ? Theme.shared.accent : Theme.text(0.3))
+                                        }
+                                        .buttonStyle(.plain)
+                                    } else {
+                                        Image(systemName: icon(for: entry.title))
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(Theme.shared.accent)
+                                            .frame(width: 22)
+                                    }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.title)
                                             .font(.system(size: 13, weight: .medium))
@@ -51,25 +78,66 @@ struct UndoHistorySheet: View {
                                             .foregroundStyle(Theme.text(0.4))
                                     }
                                     Spacer()
-                                    Button {
-                                        if let e = stack.popSnapshot(), !e.markers.isEmpty {
-                                            store.restoreMarkers(e.markers)
-                                            note = String(localized: "已回滚「\(e.title)」")
+                                    if !batchMode {
+                                        Button {
+                                            if let e = stack.popSnapshot(), !e.markers.isEmpty {
+                                                store.restoreMarkers(e.markers)
+                                                note = String(localized: "已回滚「\(e.title)」")
+                                            }
+                                        } label: {
+                                            Text(String(localized: "回滚"))
+                                                .font(.system(size: 11, weight: .medium))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 5)
+                                                .background(Theme.shared.accent, in: Capsule())
                                         }
-                                    } label: {
-                                        Text(String(localized: "回滚"))
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 5)
-                                            .background(Theme.shared.accent, in: Capsule())
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                                 .padding(.vertical, 2)
                             }
                         } header: {
-                            Text(String(localized: "可回滚的操作"))
+                            HStack {
+                                Text(String(localized: "可回滚的操作"))
+                                Spacer()
+                                Button {
+                                    withAnimation(.easeOut(duration: 0.2)) {
+                                        batchMode.toggle()
+                                        if !batchMode { selectedIDs.removeAll() }
+                                    }
+                                } label: {
+                                    Text(batchMode ? String(localized: "完成") : String(localized: "批量回滚"))
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(Theme.shared.accent)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        if batchMode {
+                            Section {
+                                Button {
+                                    rollbackSelected()
+                                } label: {
+                                    Label(String(localized: "回滚选中的 \(selectedIDs.count) 项"),
+                                          systemImage: "arrow.uturn.backward.circle.fill")
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 9)
+                                        .background(selectedIDs.isEmpty ? Theme.surface(0.1) : Theme.shared.accent,
+                                                    in: RoundedRectangle(cornerRadius: 10))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(selectedIDs.isEmpty)
+
+                                if !selectedIDs.isEmpty {
+                                    Text(String(localized: "将按时间从早到晚依次回滚这些操作。"))
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.text(0.45))
+                                }
+                            }
                         }
 
                         Section {
@@ -98,6 +166,22 @@ struct UndoHistorySheet: View {
         #else
         .presentationDetents([.medium, .large])
         #endif
+    }
+
+    /// 批量回滚选中的操作
+    private func rollbackSelected() {
+        let ids = selectedIDs
+        guard !ids.isEmpty else { return }
+        // 按时间从早到晚依次回滚（后发生的操作先撤销才对得上状态）
+        let picked = stack.popSnapshots(ids: ids)
+        var applied = 0
+        for (_, markers) in picked where !markers.isEmpty {
+            store.restoreMarkers(markers)
+            applied += 1
+        }
+        selectedIDs.removeAll()
+        batchMode = false
+        note = String(localized: "已回滚 \(applied) 项操作")
     }
 
     /// 按标题猜图标

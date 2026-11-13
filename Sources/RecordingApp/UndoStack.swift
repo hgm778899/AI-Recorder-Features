@@ -134,6 +134,26 @@ final class UndoStack: ObservableObject {
         return (e.title, markers)
     }
 
+    /// 批量取出指定条目的快照（按时间正序返回）
+    ///
+    /// - Parameter ids: 要移除的条目 id
+    /// - Returns: (标题, 标记快照) 列表，按时间从早到晚
+    func popSnapshots(ids: Set<UUID>) -> [(title: String, markers: [RecordingMarker])] {
+        // 先按时间正序拿到这些条目
+        let picked = entries.filter { ids.contains($0.id) }
+        // 从栈里移除（并把其余条目保留）
+        entries.removeAll { ids.contains($0.id) }
+        save()
+        return picked.compactMap { e in
+            guard case .markers(let list) = e.payload else { return nil }
+            let markers = list.map {
+                RecordingMarker(time: $0.time, name: $0.name,
+                                group: $0.group, colorIndex: $0.colorIndex)
+            }
+            return (e.title, markers)
+        }
+    }
+
     /// 是否可撤销
     var canUndo: Bool { !entries.isEmpty || !transientUndos.isEmpty }
 

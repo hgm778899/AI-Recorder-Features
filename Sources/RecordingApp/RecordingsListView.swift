@@ -196,7 +196,8 @@ struct RecordingsListView: View {
                 .environmentObject(store)
         }
         .onAppear {
-            if CommandLine.arguments.contains("--demo-rename") {
+            if CommandLine.arguments.contains("--demo-rename")
+                || CommandLine.arguments.contains("--demo-names") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     showGlobalRename = true
                 }

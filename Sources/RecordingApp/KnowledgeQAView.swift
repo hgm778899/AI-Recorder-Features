@@ -163,16 +163,31 @@ struct KnowledgeQAView: View {
                                         .multilineTextAlignment(.leading)
                                 } else {
                                     ForEach(e.sentences.prefix(2)) { s in
-                                        HStack(alignment: .top, spacing: 4) {
-                                            Text("▸")
-                                                .font(.system(size: 8))
-                                                .foregroundStyle(Theme.shared.accent.opacity(0.7))
-                                            Text(s.text)
-                                                .font(.system(size: 10, weight: s.score > 0.5 ? .medium : .regular))
-                                                .foregroundStyle(s.score > 0.5 ? Theme.text(0.85) : Theme.text(0.55))
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.leading)
+                                        Button {
+                                            // 跳到该句的精确时间点
+                                            jumpTarget = KnowledgeQA.Evidence(recordingID: e.recordingID,
+                                                                 recordingTitle: e.recordingTitle,
+                                                                 time: s.time,
+                                                                 text: s.text,
+                                                                 score: s.score)
+                                        } label: {
+                                            HStack(alignment: .top, spacing: 4) {
+                                                Text("▸")
+                                                    .font(.system(size: 8))
+                                                    .foregroundStyle(Theme.shared.accent.opacity(0.7))
+                                                Text(s.text)
+                                                    .font(.system(size: 10, weight: s.score > 0.5 ? .medium : .regular))
+                                                    .foregroundStyle(s.score > 0.5 ? Theme.text(0.85) : Theme.text(0.55))
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                                Spacer(minLength: 4)
+                                                // 句子级时间戳
+                                                Text(formatDuration(s.time))
+                                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                                    .foregroundStyle(Theme.shared.accent.opacity(0.8))
+                                            }
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }

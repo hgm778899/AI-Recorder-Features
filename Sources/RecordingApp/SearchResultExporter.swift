@@ -184,10 +184,20 @@ enum SearchResultExporter {
         var background: String = ""
         /// 文字色（留空则跟随系统）
         var foreground: String = ""
+        /// 次要文字色（留空用默认）
+        var muted: String = ""
+        /// 分隔线 / 描边色（留空用默认）
+        var line: String = ""
+        /// 圆角大小（px）
+        var radius: Int = 12
+        /// 字体大小（px）
+        var fontSize: Int = 15
         /// 是否强制浅色（不跟随系统暗色）
         var forceLight: Bool = false
         /// 是否在导出文件里放「深色模式切换按钮」
         var showToggleButton: Bool = false
+        /// 额外自定义 CSS 变量（键值对，直接注入 :root）
+        var customVariables: [String: String] = [:]
 
         /// 从主题名生成（复用 App 的 17 色板）
         static func fromThemeName(_ name: String) -> HTMLTheme {
@@ -195,6 +205,16 @@ enum SearchResultExporter {
             let hex = String(format: "#%02X%02X%02X",
                              Int(rgb.r * 255), Int(rgb.g * 255), Int(rgb.b * 255))
             return HTMLTheme(accent: hex)
+        }
+
+        /// 自定义变量的 CSS 片段
+        var customCSS: String {
+            guard !customVariables.isEmpty else { return "" }
+            let lines = customVariables
+                .sorted { $0.key < $1.key }
+                .map { "\($0.key): \($0.value);" }
+                .joined(separator: " ")
+            return "  \(lines)\n"
         }
     }
 
@@ -250,21 +270,24 @@ enum SearchResultExporter {
         <title>搜索结果：\(escapeHTML(query))</title>
         <style>
           :root { --fg:\(theme.foreground.isEmpty ? "#1a1a1f" : theme.foreground);
-                 --muted:#6b6b76; --line:#e6e6ec; --accent:\(theme.accent); }
-          \(theme.forceLight ? "" : """
+                 --muted:\(theme.muted.isEmpty ? "#6b6b76" : theme.muted);
+                 --line:\(theme.line.isEmpty ? "#e6e6ec" : theme.line);
+                 --accent:\(theme.accent);
+                 --radius:\(theme.radius)px; --fs:\(theme.fontSize)px; }
+        \(theme.customCSS)\(theme.forceLight ? "" : """
           @media (prefers-color-scheme: dark) {
             :root { --fg:#f2f2f7; --muted:#9a9aa6; --line:#2a2a32; --accent:\(theme.accent); }
           }
           """)
           * { box-sizing: border-box; }
           body { margin:0; padding:32px 20px; background:\(theme.background.isEmpty ? "#fff" : theme.background); color:var(--fg);
-                 font:15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+                 font:var(--fs)/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
           \(theme.background.isEmpty && !theme.forceLight ? "@media (prefers-color-scheme: dark) { body { background:#0d0d12; } }" : "")
           .wrap { max-width: 980px; margin: 0 auto; }
           h1 { font-size: 22px; margin: 0 0 4px; }
           .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
           .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:26px; }
-          .tile { flex:1 1 130px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+          .tile { flex:1 1 130px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius); }
           .tile b { display:block; font-size:20px; font-weight:600; }
           .tile span { color:var(--muted); font-size:12px; }
           h2 { font-size:15px; margin:26px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
@@ -274,6 +297,7 @@ enum SearchResultExporter {
           .chart text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
           table { width:100%; border-collapse: collapse; font-size:13px; }
           th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+          th:first-child, td:first-child { border-top-left-radius:var(--radius); border-top-right-radius:var(--radius); }
           th { font-weight:600; color:var(--muted); font-size:12px; }
           td.time { font-family: ui-monospace, Menlo, monospace; color:var(--accent); white-space:nowrap; }
           td.rec { font-weight:500; white-space:nowrap; }

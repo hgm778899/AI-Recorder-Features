@@ -56,6 +56,8 @@ struct DemoListView: View {
                     TranscriptSegment(time: 7200, text: "还要加黄山话老录音样本。", speaker: "说话人1"),
                     TranscriptSegment(time: 7300, text: "方言的准确率得实测。", speaker: "说话人3")
                 ]
+                // 相近名字的说话人（验证模糊匹配）
+                d4.segments.append(TranscriptSegment(time: 7400, text: "老张补充了一条词。", speaker: "老张"))
                 store.recordings.append(d2)
                 store.recordings.append(d3)
                 store.recordings.append(d4)
