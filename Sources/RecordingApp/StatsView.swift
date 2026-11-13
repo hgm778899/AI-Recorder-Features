@@ -107,8 +107,7 @@ struct StatsView: View {
                         y: .value("条数", item.count)
                     )
                     .foregroundStyle(
-                        LinearGradient(colors: [Theme.shared.accent, Theme.shared.accent2],
-                                       startPoint: .bottom, endPoint: .top)
+                        Theme.shared.accent
                     )
                     .cornerRadius(3)
                 }
@@ -182,8 +181,7 @@ struct StatsView: View {
                                 .lineLimit(1)
                             GeometryReader { geo in
                                 Capsule()
-                                    .fill(LinearGradient(colors: [Theme.shared.accent2.opacity(0.7), Theme.shared.accent.opacity(0.7)],
-                                                         startPoint: .leading, endPoint: .trailing))
+                                    .fill(Theme.shared.accent)
                                     .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
                             }
                             .frame(height: 8)

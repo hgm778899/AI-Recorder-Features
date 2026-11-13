@@ -136,21 +136,17 @@ struct ShareCardView: View {
         }
         .padding(28)
         .frame(width: 640, height: 420)
-        .background(
-            LinearGradient(
-                colors: [Color(red: 0.10, green: 0.06, blue: 0.20),
-                         Color(red: 0.20, green: 0.08, blue: 0.34),
-                         Color(red: 0.07, green: 0.08, blue: 0.12)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .strokeBorder(Theme.surface(0.12), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
+        
     }
 
     private func statCell(value: String, unit: String) -> some View {

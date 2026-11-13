@@ -18,9 +18,9 @@ func lerpRGB(_ r1: Double, _ g1: Double, _ b1: Double,
 }
 
 // 波形渐变：跟随主题色（accent2 → accent → accent2），各主题下保持协调
-var waveColorLow: Color { Theme.shared.accent2.opacity(0.9) }
+var waveColorLow: Color { Theme.shared.accent.opacity(0.55) }
 var waveColorMid: Color { Theme.shared.accent }
-var waveColorHigh: Color { Theme.shared.accent2 }
+var waveColorHigh: Color { Theme.shared.accent }
 
 /// 跨平台线性混色
 func blendColor(_ c1: Color, _ c2: Color, _ amount: Double) -> Color {
@@ -92,7 +92,7 @@ struct WaveformView: View {
                 rects.append(CGRect(x: x, y: y, width: barWidth, height: h))
             }
 
-            let alpha: CGFloat = active ? 1.0 : 0.30
+            let alpha: CGFloat = active ? 1.0 : 0.45
 
             context.withCGContext { cg in
                 let path = CGMutablePath()
@@ -104,11 +104,12 @@ struct WaveformView: View {
                 cg.addPath(path)
                 cg.clip()
 
+                let colors: [CGColor] = active
+                    ? [cgColor(waveColorLow), cgColor(waveColorMid), cgColor(waveColorHigh)]
+                    : [cgColor(Theme.text(0.22)), cgColor(Theme.text(0.22)), cgColor(Theme.text(0.22))]
                 if let gradient = CGGradient(
                     colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                    colors: [cgColor(waveColorLow),
-                             cgColor(waveColorMid),
-                             cgColor(waveColorHigh)] as CFArray,
+                    colors: colors as CFArray,
                     locations: [0, 0.5, 1]
                 ) {
                     cg.setAlpha(alpha)
@@ -210,22 +211,13 @@ struct LevelMeterView: View {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(.ultraThinMaterial)
+                            .fill(Theme.surface(0.055))
                         Capsule()
                             .fill(
-                                LinearGradient(
-                                    colors: [Theme.surface(0.2), Theme.surface(0.04)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing
-                                )
+                                Theme.surface(0.06)
                             )
                         Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [waveColorLow, waveColorMid, waveColorHigh],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
+                            .fill(waveColorMid)
                             // 用 scaleEffect 代替改宽度，避免每帧触发布局
                             .scaleEffect(x: max(0.001, CGFloat(min(1, meter.level))), y: 1, anchor: .leading)
                             .opacity(meter.level > 0.01 ? 1 : 0)

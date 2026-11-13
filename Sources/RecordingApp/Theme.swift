@@ -37,16 +37,17 @@ final class Theme: ObservableObject {
     var accent: Color { Self.color(for: accentName) }
     var accent2: Color { Self.secondary(for: accentName) }
 
+    /// 强调色渐变 —— un-slop：已改为同色实心（保留类型以兼容调用点）
     var gradient: LinearGradient {
-        LinearGradient(colors: [accent, accent2],
+        LinearGradient(colors: [accent, accent],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     // MARK: - 语义色（浅色自动反相，保持原有视觉层级）
 
-    /// 主文字：深色模式白，浅色模式深灰。opacity 保留原有层级。
+    /// 主文字：深色模式白，浅色模式近黑。opacity 保留原有层级。
     static func text(_ opacity: Double = 1) -> Color {
-        isLightFlag ? Color(red: 0.12, green: 0.12, blue: 0.15).opacity(opacity)
+        isLightFlag ? Color(red: 0.09, green: 0.09, blue: 0.11).opacity(opacity)
                     : Color.white.opacity(opacity)
     }
 
@@ -55,11 +56,29 @@ final class Theme: ObservableObject {
         isLightFlag ? Color.black.opacity(opacity * 0.85) : Color.white.opacity(opacity)
     }
 
-    /// 页面底色
+    /// 页面底色（un-slop：中性灰，不带色相）
     static var pageBackground: Color {
-        isLightFlag ? Color(red: 0.955, green: 0.955, blue: 0.965)
-                    : Color(red: 0.05, green: 0.055, blue: 0.11)
+        isLightFlag ? Color(red: 0.965, green: 0.965, blue: 0.972)
+                    : Color(red: 0.055, green: 0.055, blue: 0.065)
     }
+
+    /// 卡片底色（实心，替代玻璃）
+    static var card: Color {
+        isLightFlag ? Color.white
+                    : Color(red: 0.098, green: 0.098, blue: 0.112)
+    }
+
+    /// 卡片描边（发丝线）
+    static var cardBorder: Color {
+        isLightFlag ? Color.black.opacity(0.075)
+                    : Color.white.opacity(0.09)
+    }
+
+    /// 卡片圆角上限（un-slop：8~12，不再用 18~26）
+    static let cardRadius: CGFloat = 10
+
+    /// 元素间距基准
+    static let gap: CGFloat = 12
 
     private static var isLightFlag: Bool {
         UserDefaults.standard.integer(forKey: "settings.appearance") == 1
@@ -85,7 +104,7 @@ final class Theme: ObservableObject {
     /// 分类色·中（主功能）
     static var shadeBase: Color { Theme.shared.accent }
     /// 分类色·暗（次级功能）
-    static var shadeDeep: Color { adjustBrightness(Theme.shared.accent2, by: -0.10) }
+    static var shadeDeep: Color { adjustBrightness(Theme.shared.accent, by: -0.22) }
 
     /// 调整亮度并轻微降饱和（用于派生同色相色阶）
     static func adjustBrightness(_ c: Color, by delta: CGFloat) -> Color {

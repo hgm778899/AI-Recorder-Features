@@ -322,8 +322,8 @@ struct WaveformEditorView: View {
                             .foregroundStyle(.orange)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                                 .strokeBorder(Color.orange.opacity(0.4), lineWidth: 1))
                     }.buttonStyle(.plain)
                 }
@@ -335,9 +335,8 @@ struct WaveformEditorView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(
-                            LinearGradient(colors: [Theme.shared.accent, Theme.shared.accent2],
-                                             startPoint: .leading, endPoint: .trailing),
-                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            Theme.shared.accent,
+                            in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                         )
                 }.buttonStyle(.plain)
             }

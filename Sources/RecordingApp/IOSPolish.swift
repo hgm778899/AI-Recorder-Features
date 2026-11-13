@@ -20,12 +20,13 @@ struct PulsingIcon: View {
 }
 
 /// 按压缩放样式
+/// 按压反馈（un-slop：不做弹性缩放，只做轻微变暗）
 struct ScalePressStyle: ButtonStyle {
-    var scale: CGFloat = 0.93
+    var scale: CGFloat = 1   // 保留参数以兼容调用点，不再使用
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -75,7 +76,7 @@ struct SwipeRow<Content: View>: View {
                 .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             // 未滑动时完全隐藏操作按钮：
             // 卡片是半透明玻璃，按钮若始终存在会透过卡片显形（彩色涂抹）。
             // 用 offset 让按钮随内容一起滑出，仅在滑动时露出。

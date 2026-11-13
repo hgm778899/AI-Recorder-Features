@@ -438,14 +438,11 @@ struct PlayerView: View {
                     .padding(.vertical, 7)
                     .background {
                         if playerSection == idx {
-                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                                Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
-                                    .glassTag("playerSection", in: glassNS)
-                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
-                            } else {
-                                Capsule().fill(theme.accent.opacity(0.18))
-                            }
+                            Capsule()
+                                .fill(theme.accent.opacity(0.14))
+                                .overlay(
+                                    Capsule().strokeBorder(theme.accent.opacity(0.22), lineWidth: 1)
+                                )
                         }
                     }
                     .contentShape(Capsule())
@@ -457,11 +454,9 @@ struct PlayerView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                Capsule().glassEffect(.regular, in: .capsule)
-            } else {
-                Capsule().fill(.ultraThinMaterial)
-            }
+            Capsule()
+                .fill(Theme.surface(0.045))
+                .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
         }
         .glassGroup(id: "playerBar", namespace: glassNS)
         .padding(.horizontal, 24)
@@ -596,14 +591,13 @@ struct PlayerView: View {
     private var playButton: some View {
         Button { togglePlay() } label: {
             ZStack {
-                Circle().fill(theme.accent.opacity(0.18)).frame(width: 74, height: 74)
                 Circle()
-                    .fill(theme.gradient)
+                    .fill(theme.accent)
                     .frame(width: 60, height: 60)
-                    .shadow(color: theme.accent2.opacity(0.5), radius: 14, y: 4)
+
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(Theme.text())
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.white)
                     .offset(x: engine.isPlaying ? 0 : 2)
             }
         }
@@ -1803,8 +1797,8 @@ struct PlayerView: View {
                 .foregroundStyle(Theme.text(0.8))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.surface(0.055)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1963,8 +1957,8 @@ struct PlayerView: View {
                     .foregroundStyle(Theme.text(0.8))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1982,8 +1976,8 @@ struct PlayerView: View {
             .foregroundStyle(Theme.text(0.8))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -2391,8 +2385,8 @@ struct PlayerView: View {
                     .foregroundStyle(Theme.text(0.8))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -3047,13 +3041,12 @@ struct PlayerView: View {
             .foregroundStyle(highlighted ? theme.accent : Theme.surface(0.8))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.surface(0.055)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .fill(Theme.surface(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .strokeBorder(highlighted ? theme.accent.opacity(0.5) : Theme.surface(0.2), lineWidth: 1))
-            .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
+            
         }
         .buttonStyle(.plain)
     }

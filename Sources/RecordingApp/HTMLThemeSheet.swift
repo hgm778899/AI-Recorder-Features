@@ -372,7 +372,7 @@ struct HTMLThemeSheet: View {
                         .foregroundStyle(Theme.text())
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(Theme.surface(0.06), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
                         .padding(.bottom, 16)
                 }

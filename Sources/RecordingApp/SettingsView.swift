@@ -160,14 +160,11 @@ struct SettingsView: View {
                     .padding(.vertical, 8)
                     .background {
                         if category == idx {
-                            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                                Capsule()
-                                    .glassEffect(.regular.interactive().tint(theme.accent.opacity(0.30)), in: .capsule)
-                                    .glassTag("settingsCategory", in: glassNS)
-                                    .glassEffectTransition(GlassRuntime.isOffscreenPreview ? .identity : .materialize)
-                            } else {
-                                Capsule().fill(theme.accent.opacity(0.18))
-                            }
+                            Capsule()
+                                .fill(theme.accent.opacity(0.14))
+                                .overlay(
+                                    Capsule().strokeBorder(theme.accent.opacity(0.22), lineWidth: 1)
+                                )
                         }
                     }
                     .contentShape(Capsule())
@@ -179,11 +176,9 @@ struct SettingsView: View {
         }
         .padding(5)
         .background {
-            if #available(macOS 26.0, iOS 26.0, *), !GlassRuntime.isOffscreenPreview {
-                Capsule().glassEffect(.regular, in: .capsule)
-            } else {
-                Capsule().fill(.ultraThinMaterial)
-            }
+            Capsule()
+                .fill(Theme.surface(0.045))
+                .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
         }
         .glassGroup(id: "settingsBar", namespace: glassNS)
     }
@@ -192,7 +187,7 @@ struct SettingsView: View {
     @ViewBuilder private var generalSections: some View {
         // 外观
         settingsSection("外观", icon: "paintpalette") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 9), spacing: 10) {
                 ForEach(Theme.presets, id: \.name) { preset in
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
@@ -201,10 +196,8 @@ struct SettingsView: View {
                     } label: {
                         VStack(spacing: 4) {
                             Circle()
-                                .fill(LinearGradient(
-                                    colors: [Theme.color(for: preset.name), Theme.secondary(for: preset.name)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 27, height: 27)
+                                .fill(Theme.color(for: preset.name))
+                                .frame(width: 20, height: 20)
                                 .overlay(
                                     Circle().strokeBorder(
                                         theme.accentName == preset.name
@@ -212,11 +205,10 @@ struct SettingsView: View {
                                             : AnyShapeStyle(Theme.surface(0.10)),
                                         lineWidth: theme.accentName == preset.name ? 2.5 : 1)
                                 )
-                                .shadow(color: Theme.color(for: preset.name).opacity(0.5),
-                                        radius: theme.accentName == preset.name ? 8 : 0)
-                            Text(preset.label)
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(Theme.text(theme.accentName == preset.name ? 0.9 : 0.4))
+                            Text(theme.accentName == preset.name ? preset.label : " ")
+                                .font(.system(size: 8, weight: .medium))
+                                .foregroundStyle(Theme.text(0.55))
+                                .lineLimit(1)
                         }
                     }
                     .buttonStyle(.plain)
@@ -810,12 +802,12 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(theme.gradient.opacity(0.22))
-                        .frame(width: 26, height: 26)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Theme.surface(0.06))
+                        .frame(width: 24, height: 24)
                     Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.accent)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.text(0.55))
                 }
                 Text(title)
                     .font(.system(size: 14, weight: .bold))

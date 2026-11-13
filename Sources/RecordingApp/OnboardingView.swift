@@ -22,7 +22,6 @@ struct OnboardingView: View {
             Image(systemName: pages[page].icon)
                 .font(.system(size: 56))
                 .foregroundStyle(theme.gradient)
-                .symbolEffect(.bounce, value: page)
                 .accessibilityHidden(true)
             Text(pages[page].title)
                 .font(.system(size: 24, weight: .bold))
@@ -54,10 +53,10 @@ struct OnboardingView: View {
             } label: {
                 Text(page < pages.count - 1 ? "下一步" : "开始使用")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text())
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .background(theme.gradient, in: Capsule())
+                    .background(theme.gradient, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 32)

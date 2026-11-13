@@ -350,7 +350,7 @@ struct RecorderView: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.text(0.8))
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Capsule().fill(.ultraThinMaterial))
+                .background(Capsule().fill(Theme.surface(0.055)))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -469,13 +469,10 @@ struct LiveCaptionToggle: View {
                 .foregroundStyle(Theme.text())
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Capsule().fill(.ultraThinMaterial))
+                .background(Capsule().fill(Theme.surface(0.055)))
                 .overlay(
                     Capsule().fill(
-                        LinearGradient(
-                            colors: [Theme.surface(0.25), Theme.surface(0.05)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
+                        Theme.surface(0.06)
                     )
                 )
                 .overlay(
@@ -503,7 +500,7 @@ struct LiveCaptionToggle: View {
                                     )
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
-                                    .background(Capsule().fill(.ultraThinMaterial))
+                                    .background(Capsule().fill(Theme.surface(0.055)))
                                     .overlay(
                                         Capsule().strokeBorder(
                                             liveTranscriber.selectedLanguage == lang
@@ -615,8 +612,7 @@ struct RecordingStatusCard: View {
                 Text(formatDuration(recorder.durationSeconds))
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
                     .foregroundStyle(
-                        LinearGradient(colors: [theme.accent2, theme.accent],
-                                       startPoint: .leading, endPoint: .trailing)
+                        theme.accent
                     )
                     .contentTransition(.numericText())
                     .animation(.spring(response: 0.5, dampingFraction: 0.8), value: recorder.durationSeconds)
@@ -670,7 +666,6 @@ struct RecordButton: View {
     /// 语音收集的要点/待办/结论（录音结束写进备注）
     @ObservedObject var liveNotes: LiveNotesCollector
 
-    @State private var pulse = false
     @State private var showSaved = false
 
     var body: some View {
@@ -679,83 +674,30 @@ struct RecordButton: View {
                 handleAction()
             } label: {
                 ZStack {
-                    // 呼吸光晕
+                    // 录制中：单圈静态红环（不做呼吸/扩散动画）
                     if recorder.isRecording && !recorder.isPaused {
                         Circle()
-                            .fill(Color.red.opacity(0.18))
+                            .stroke(Color.red.opacity(0.35), lineWidth: 2)
                             .frame(width: 138, height: 138)
-                            .opacity(pulse ? 0.45 : 1.0)
-                        Circle()
-                            .stroke(theme.accent.opacity(0.45), lineWidth: 2)
-                            .frame(width: 124, height: 124)
-                            .scaleEffect(pulse ? 1.35 : 1.0)
-                            .opacity(pulse ? 0.1 : 0.6)
-                        Circle()
-                            .stroke(theme.accent.opacity(0.3), lineWidth: 1.5)
-                            .frame(width: 124, height: 124)
-                            .scaleEffect(pulse ? 1.6 : 1.0)
-                            .opacity(pulse ? 0.05 : 0.4)
                     }
 
-                    // 玻璃外环
+                    // 外环：发丝描边
                     Circle()
-                        .fill(.ultraThinMaterial)
-                        .frame(width: 124, height: 124)
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Theme.surface(0.32), Theme.surface(0.04)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 124, height: 124)
-                    Circle()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Theme.surface(0.5), Theme.surface(0.08)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1.2
-                        )
+                        .strokeBorder(Theme.cardBorder, lineWidth: 1)
                         .frame(width: 124, height: 124)
 
-                    // 核心
+                    // 核心：实心色块，无高光叠层
                     ZStack {
                         Circle()
                             .fill(recorder.isRecording
                                   ? (recorder.isPaused ? Color.orange : Color.red)
-                                  : Color.clear)
+                                  : theme.accent)
                             .frame(width: 86, height: 86)
-
-                        if !recorder.isRecording {
-                            Circle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [theme.accent, theme.accent2],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing
-                                    )
-                                )
-                                .frame(width: 86, height: 86)
-                        }
-
-                        // 核心高光
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Theme.surface(0.45), .clear],
-                                    startPoint: .top, endPoint: .bottom
-                                )
-                            )
-                            .frame(width: 86, height: 86)
-                            .clipShape(Circle())
 
                         Image(systemName: icon)
-                            .font(.system(size: 30, weight: .bold))
-                            .foregroundStyle(Theme.text())
-                            .symbolEffect(.bounce, value: recorder.isRecording)
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(.white)
                     }
-                    .shadow(color: recorder.isRecording ? Color.red.opacity(0.45) : theme.accent2.opacity(0.5),
-                            radius: 18, y: 6)
                 }
             }
             .buttonStyle(ScalePressStyle())
@@ -845,9 +787,7 @@ struct RecordButton: View {
                     .transition(.opacity)
             }
         }
-        .onAppear { syncPulse() }
         .onChange(of: recorder.isRecording) { _, _ in
-            syncPulse()
             // 录音意外停止时清理字幕引擎
             if !recorder.isRecording && showLiveCaptions && liveTranscriber.isActive {
                 Task {
@@ -856,25 +796,12 @@ struct RecordButton: View {
                 }
             }
         }
-        .onChange(of: recorder.isPaused) { _, _ in syncPulse() }
     }
 
     private var icon: String {
         if recorder.isRecording && !recorder.isPaused { return "pause.fill" }
         if recorder.isRecording && recorder.isPaused { return "play.fill" }
         return "mic.fill"
-    }
-
-    private func syncPulse() {
-        let shouldPulse = recorder.isRecording && !recorder.isPaused
-        if shouldPulse {
-            pulse = false
-            withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.2)) { pulse = false }
-        }
     }
 
     private func handleAction() {
@@ -981,13 +908,10 @@ struct TimerPanelButton: View {
             .foregroundStyle(Theme.text())
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Capsule().fill(.ultraThinMaterial))
+            .background(Capsule().fill(Theme.surface(0.055)))
             .overlay(
                 Capsule().fill(
-                    LinearGradient(
-                        colors: [Theme.surface(0.25), Theme.surface(0.05)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
+                    Theme.surface(0.06)
                 )
             )
             .overlay(

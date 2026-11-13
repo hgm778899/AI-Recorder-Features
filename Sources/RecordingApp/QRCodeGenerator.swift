@@ -49,7 +49,7 @@ enum QRCodeGenerator {
         }
         .padding(12)
         .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 直接用 CoreImage 渲染 PNG（两端通用，避免 UIKit/AppKit 差异）

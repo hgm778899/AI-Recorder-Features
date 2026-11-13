@@ -48,7 +48,7 @@ struct QRScannerSheet: View {
 
                 // 取景框提示
                 VStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: Theme.cardRadius)
                         .strokeBorder(.white.opacity(0.85), lineWidth: 3)
                         .frame(width: 220, height: 220)
                     Text(String(localized: "把二维码放进取景框"))

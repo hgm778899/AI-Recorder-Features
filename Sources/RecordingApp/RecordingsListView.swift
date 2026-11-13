@@ -413,25 +413,10 @@ struct RecordingsListView: View {
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(highlighted ? theme.accent : Theme.surface(0.75))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(.ultraThinMaterial))
-                .overlay(
-                    Circle().fill(
-                        LinearGradient(
-                            colors: [Theme.surface(0.22), Theme.surface(0.03)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                    )
-                )
-                .overlay(
-                    Circle().strokeBorder(
-                        highlighted ? theme.accent.opacity(0.6) : Theme.surface(0.22),
-                        lineWidth: 1
-                    )
-                )
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(highlighted ? theme.accent : Theme.text(0.62))
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
@@ -452,18 +437,10 @@ struct RecordingsListView: View {
             }
         } label: {
             Image(systemName: "arrow.up.arrow.down")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text(0.75))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(.ultraThinMaterial))
-                .overlay(
-                    Circle().fill(
-                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                )
-                .overlay(Circle().strokeBorder(Theme.surface(0.22), lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text(0.62))
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -499,18 +476,10 @@ struct RecordingsListView: View {
             }
         } label: {
             Image(systemName: store.isInICloudDrive ? "icloud.fill" : "icloud")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(store.isInICloudDrive ? Color.cyan : Theme.surface(0.75))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(.ultraThinMaterial))
-                .overlay(
-                    Circle().fill(
-                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                )
-                .overlay(Circle().strokeBorder(store.isInICloudDrive ? Color.cyan.opacity(0.5) : Theme.surface(0.22), lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(store.isInICloudDrive ? theme.accent : Theme.text(0.62))
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -551,18 +520,10 @@ struct RecordingsListView: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text(0.75))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(.ultraThinMaterial))
-                .overlay(
-                    Circle().fill(
-                        LinearGradient(colors: [Theme.surface(0.22), Theme.surface(0.03)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                )
-                .overlay(Circle().strokeBorder(Theme.surface(0.22), lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text(0.62))
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -716,9 +677,8 @@ struct RecordingsListView: View {
             .foregroundStyle(danger ? Color.red.opacity(0.9) : Theme.surface(0.85))
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Capsule().fill(.ultraThinMaterial))
-            .overlay(Capsule().fill(LinearGradient(colors: [Theme.surface(0.2), Theme.surface(0.04)],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .background(Capsule().fill(Theme.surface(0.055)))
+            .overlay(Capsule().fill(Theme.surface(0.06)))
             .overlay(Capsule().strokeBorder(Theme.surface(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -970,7 +930,7 @@ struct RecordingsListView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 11)
-        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 发送全局搜索结果到 Notion
@@ -1267,9 +1227,9 @@ struct RecordingsListView: View {
     }
 
     private var dropOverlay: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
+        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             .strokeBorder(theme.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-            .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             .overlay(
                 VStack(spacing: 8) {
                     Image(systemName: "arrow.down.doc.fill")
@@ -1625,11 +1585,10 @@ private struct RecordingRow: View {
                     .foregroundStyle(isSelected ? theme.accent : Theme.surface(0.3))
             }
 
-            // 渐变缩略图块
+            // 缩略图块：中性底 + 主题色波形
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(colors: [theme.accent.opacity(0.30), theme.accent2.opacity(0.14)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .fill(Theme.surface(0.055))
                     .frame(width: 46, height: 46)
                 MiniWaveform(bars: waveform ?? Self.placeholder)
                     .frame(width: 32, height: 22)
@@ -1675,9 +1634,9 @@ private struct RecordingRow: View {
                         ForEach(recording.tags.prefix(3), id: \.self) { tag in
                             Text(tag)
                                 .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(theme.accent)
+                                .foregroundStyle(Theme.text(0.5))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(theme.accent.opacity(0.15), in: Capsule())
+                                .background(Theme.surface(0.06), in: Capsule())
                         }
                     }
                 }
@@ -1704,14 +1663,14 @@ private struct RecordingRow: View {
         .padding(.vertical, 11)
         .glass(radius: 16)
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .strokeBorder(
                     isSelected ? theme.accent.opacity(0.7)
                                : (hovering ? Theme.surface(0.35) : Color.clear),
                     lineWidth: 1.5
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .highPriorityGesture(TapGesture().onEnded { _ in onTap() })
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)

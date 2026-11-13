@@ -21,10 +21,7 @@ struct TeleprompterView: View {
     var body: some View {
         ZStack {
             // 背景：主题色渐变，弱化干扰
-            LinearGradient(
-                colors: [Theme.shared.accent.opacity(0.12), Theme.shared.accent2.opacity(0.18)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )
+            Theme.shared.accent
             .ignoresSafeArea()
 
             VStack(spacing: 0) {

@@ -41,10 +41,10 @@ struct RootView: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if !recorder.isRecording {
+                    Rectangle()
+                        .fill(Theme.cardBorder)
+                        .frame(height: 0.5)
                     tabBar
-                        .padding(.horizontal, 28)
-                        .padding(.top, 8)
-                        .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -52,9 +52,9 @@ struct RootView: View {
             #else
             VStack(spacing: 0) {
                 tabBar
-                    .padding(.horizontal, 20)
-                    .padding(.top, 14)
-                    .padding(.bottom, 6)
+                Rectangle()
+                    .fill(Theme.cardBorder)
+                    .frame(height: 0.5)
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -81,7 +81,7 @@ struct RootView: View {
                 .foregroundStyle(Theme.text())
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(Theme.surface(0.06), in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
                 .padding(.top, 12)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -122,10 +122,10 @@ struct RootView: View {
                 } label: {
                     Label("解锁", systemImage: "lock.open.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.text())
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 28)
                         .padding(.vertical, 12)
-                        .background(theme.gradient, in: Capsule())
+                        .background(theme.gradient, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -171,10 +171,10 @@ struct RootView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             ForEach(AppTab.allCases) { item in
                 Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    withAnimation(.easeOut(duration: 0.18)) {
                         tab = item
                     }
                     Haptics.impact()
@@ -183,53 +183,31 @@ struct RootView: View {
                         if iOS {
                             VStack(spacing: 3) {
                                 Image(systemName: item.icon)
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .symbolEffect(.bounce, value: tab)
+                                    .font(.system(size: 18, weight: .medium))
                                 Text(LocalizedStringKey(item.rawValue))
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.system(size: 10, weight: .medium))
                             }
                         } else {
-                            HStack(spacing: 7) {
+                            HStack(spacing: 6) {
                                 Image(systemName: item.icon)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .symbolEffect(.bounce, value: tab)
+                                    .font(.system(size: 12, weight: .medium))
                                 Text(LocalizedStringKey(item.rawValue))
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: 12, weight: .medium))
                             }
                         }
                     }
-                    .foregroundStyle(tab == item ? theme.accent : Theme.navIdle)
-                    .padding(.horizontal, iOS ? 18 : 16)
-                    .padding(.vertical, iOS ? 8 : 9)
-                    .background {
-                        if tab == item {
-                            // 选中：独立药丸（浅色=白，深色=淡主题色），不与栏体融合
-                            Capsule()
-                                .fill(Theme.isLightAppearance ? Color.white.opacity(0.98) : theme.accent.opacity(0.28))
-                                .overlay(
-                                    Capsule().strokeBorder(Color.black.opacity(Theme.isLightAppearance ? 0.05 : 0), lineWidth: 1)
-                                )
-                                .shadow(color: .black.opacity(Theme.isLightAppearance ? 0.10 : 0), radius: 7, y: 3)
-                                .matchedGeometryEffect(id: "tabIndicator", in: tabNS)
-                        }
-                    }
-                    .contentShape(Capsule())
+                    .foregroundStyle(tab == item ? theme.accent : Theme.navIdle.opacity(0.65))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, iOS ? 7 : 9)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.rawValue)
                 .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : [.isButton])
             }
         }
-        .padding(5)
-        .background {
-            Capsule()
-                .fill(Color.white.opacity(Theme.isLightAppearance ? 0.86 : 0.10))
-                .overlay(
-                    Capsule().strokeBorder(Color.white.opacity(Theme.isLightAppearance ? 0.95 : 0.14), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(Theme.isLightAppearance ? 0.10 : 0.30), radius: 14, y: 6)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.horizontal, iOS ? 8 : 16)
+        .background(Theme.card)
     }
 
     private var iOS: Bool {
