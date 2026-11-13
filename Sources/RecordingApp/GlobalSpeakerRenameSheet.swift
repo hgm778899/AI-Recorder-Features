@@ -120,35 +120,7 @@ struct GlobalSpeakerRenameSheet: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Theme.text(0.45))
                             ForEach(plan) { g in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "arrow.triangle.merge")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(Theme.shared.accent)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 4) {
-                                            ForEach(g.names, id: \.self) { n in
-                                                Text(n)
-                                                    .font(.system(size: 10, weight: n == g.canonical ? .bold : .regular))
-                                                    .foregroundStyle(n == g.canonical ? Theme.text(0.9) : Theme.text(0.5))
-                                            }
-                                        }
-                                        Text(String(localized: "统一为「\(g.canonical)」"))
-                                            .font(.system(size: 9))
-                                            .foregroundStyle(Theme.text(0.4))
-                                    }
-                                    Spacer()
-                                    Button {
-                                        applyAutoMerge(g)
-                                    } label: {
-                                        Text(String(localized: "合并"))
-                                            .font(.system(size: 10, weight: .medium))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 9)
-                                            .padding(.vertical, 4)
-                                            .background(Theme.shared.accent, in: Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                                autoMergeRow(g)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 6)
                                 .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
@@ -254,11 +226,94 @@ struct GlobalSpeakerRenameSheet: View {
         .buttonStyle(.plain)
     }
 
+    /// 自动合并的一行（含声纹校验）
+    private func autoMergeRow(_ g: SpeakerNameMatcher.MergeGroup) -> some View {
+        let verdicts = SpeakerClustering.verifyMergePlan(g, recordings: store.recordings)
+        // 全部校验通过才算「声纹确认」
+        let confirmed = !verdicts.isEmpty && verdicts.allSatisfy(\.isSamePerson)
+        let hasSignal = verdicts.contains { $0.distance != nil }
+
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.merge")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.shared.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        ForEach(g.names, id: \.self) { n in
+                            Text(n)
+                                .font(.system(size: 10, weight: n == g.canonical ? .bold : .regular))
+                                .foregroundStyle(n == g.canonical ? Theme.text(0.9) : Theme.text(0.5))
+                        }
+                    }
+                    Text(String(localized: "统一为「\(g.canonical)」"))
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.4))
+                }
+                Spacer()
+                Button {
+                    applyAutoMerge(g)
+                } label: {
+                    Text(String(localized: "合并"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Theme.shared.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            // 声纹校验结果
+            if hasSignal {
+                ForEach(verdicts, id: \.nameA) { v in
+                    HStack(spacing: 4) {
+                        Image(systemName: v.isSamePerson ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(v.isSamePerson ? Theme.shared.accent : Color.orange.opacity(0.85))
+                        Text("\(v.nameA) ↔ \(v.nameB)：\(v.reason)")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Theme.text(0.5))
+                    }
+                }
+                if confirmed {
+                    Label(String(localized: "声纹确认是同一个人"),
+                          systemImage: "checkmark.seal.fill")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(Theme.shared.accent)
+                }
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 9))
+    }
+
     /// 执行自动合并：把组内所有名字统一改成规范名（跨所有录音）
+    ///
+    /// 合并会记入撤销栈，可以一步还原。
     private func applyAutoMerge(_ group: SpeakerNameMatcher.MergeGroup) {
         var changed = 0
+        var snapshots: [RecordingStore.SpeakerRenameSnapshot] = []
         for name in group.names where name != group.canonical {
-            changed += store.renameSpeakerGlobally(from: name, to: group.canonical)
+            // 先取逐段快照（改名前），再改名
+            let snapshot = store.snapshotSpeakerRenames(from: name, to: group.canonical)
+            let n = store.renameSpeakerGlobally(from: name, to: group.canonical)
+            if n > 0 {
+                changed += n
+                snapshots.append(snapshot)
+            }
+        }
+        if !snapshots.isEmpty {
+            // 合并成一条撤销记录：oldName 记第一个变体名（用于转写前缀还原）
+            var merged = RecordingStore.SpeakerRenameSnapshot(oldName: group.canonical,
+                                                              newName: group.canonical)
+            merged.items = snapshots.flatMap(\.items)
+            // 记录每个变体的原名，便于精确还原转写里的「[名字]」前缀
+            merged.variants = group.names.filter { $0 != group.canonical }
+            UndoStack.shared.push(title: String(localized: "合并说话人"),
+                                  speakerRenames: merged,
+                                  group: group.canonical)
         }
         selected = nil
         conflict = nil

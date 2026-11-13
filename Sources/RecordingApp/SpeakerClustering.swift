@@ -441,6 +441,93 @@ enum SpeakerClustering {
         .sorted { $0.totalDuration > $1.totalDuration }
     }
 
+    /// 声纹校验结果：两个说话人是不是同一个人
+    struct VoiceprintVerdict {
+        /// 两个说话人名
+        let nameA: String
+        let nameB: String
+        /// 声纹距离（越小越像；nil = 提取失败）
+        let distance: Double?
+        /// 是否判定为同一人
+        let isSamePerson: Bool
+        /// 说明文字
+        var reason: String {
+            guard let d = distance else {
+                return String(localized: "无法提取声纹（音频不可用）")
+            }
+            if isSamePerson {
+                return String(localized: "声纹接近（距离 \(String(format: "%.2f", d))）")
+            }
+            return String(localized: "声纹不同（距离 \(String(format: "%.2f", d))）")
+        }
+    }
+
+    /// 提取某条录音里某个说话人的声纹特征（取其说话最长的片段）
+    ///
+    /// - Returns: 归一化后的特征向量
+    static func feature(ofSpeaker speaker: String,
+                        in recording: RecordingStore.Recording) -> [Double]? {
+        let segs = recording.segments.sorted { $0.time < $1.time }
+        var ranges: [(Double, Double)] = []
+        for (i, seg) in segs.enumerated() {
+            guard seg.speaker == speaker else { continue }
+            let end = (i + 1 < segs.count) ? segs[i + 1].time : recording.duration
+            guard end > seg.time else { continue }
+            ranges.append((seg.time, end))
+        }
+        guard let longest = ranges.max(by: { ($0.1 - $0.0) < ($1.1 - $1.0) }) else { return nil }
+        guard let f = SpeakerFeatures.extract(url: recording.url,
+                                             start: longest.0,
+                                             end: longest.1) else { return nil }
+        return normalize(f)
+    }
+
+    /// 校验两个说话人名是否可能是同一个人（用声纹距离二次确认）
+    ///
+    /// - Parameters:
+    ///   - nameA / nameB: 两个说话人名
+    ///   - recordings: 录音列表
+    ///   - threshold: 距离阈值（小于则判为同一人）
+    /// - Returns: 校验结果
+    static func verifySameSpeaker(nameA: String,
+                                  nameB: String,
+                                  recordings: [RecordingStore.Recording],
+                                  threshold: Double = 0.35) -> VoiceprintVerdict {
+        // 找出两者都出现过的录音（同一录音里对比最可靠）
+        let shared = recordings.filter { rec in
+            let speakers = Set(rec.segments.compactMap(\.speaker))
+            return speakers.contains(nameA) && speakers.contains(nameB)
+        }
+        let useRecords = shared.isEmpty ? recordings : shared
+
+        var distances: [Double] = []
+        for rec in useRecords {
+            let fa = feature(ofSpeaker: nameA, in: rec)
+            let fb = feature(ofSpeaker: nameB, in: rec)
+            guard let fa, let fb, fa.count == fb.count, !fa.isEmpty else { continue }
+            distances.append(distance(fa, fb))
+        }
+
+        guard !distances.isEmpty else {
+            return VoiceprintVerdict(nameA: nameA, nameB: nameB,
+                                     distance: nil, isSamePerson: false)
+        }
+        let avg = distances.reduce(0, +) / Double(distances.count)
+        return VoiceprintVerdict(nameA: nameA, nameB: nameB,
+                                 distance: avg, isSamePerson: avg < threshold)
+    }
+
+    /// 批量校验一组合并计划（逐对比较）
+    static func verifyMergePlan(_ group: SpeakerNameMatcher.MergeGroup,
+                                 recordings: [RecordingStore.Recording],
+                                 threshold: Double = 0.35) -> [VoiceprintVerdict] {
+        let others = group.names.filter { $0 != group.canonical }
+        return others.map {
+            verifySameSpeaker(nameA: $0, nameB: group.canonical,
+                              recordings: recordings, threshold: threshold)
+        }
+    }
+
     // MARK: - 向量工具
 
     /// 归一化（与 Voiceprint 一致：除以最大绝对值）

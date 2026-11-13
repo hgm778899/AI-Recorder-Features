@@ -169,31 +169,9 @@ struct SpeakerClusterSheet: View {
                             .help(String(localized: "导入纠错历史"))
 
                             if showEditHistory {
-                                ForEach(editHistory.edits.reversed()) { edit in
-                                    HStack(spacing: 6) {
-                                        Image(systemName: icon(for: edit.kind))
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(Theme.text(0.45))
-                                        Text(edit.title)
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(Theme.text(0.7))
-                                            .lineLimit(1)
-                                        Spacer()
-                                        Button {
-                                            rollback(edit)
-                                        } label: {
-                                            Text(String(localized: "回滚"))
-                                                .font(.system(size: 10, weight: .medium))
-                                                .foregroundStyle(Color.white)
-                                                .padding(.horizontal, 7)
-                                                .padding(.vertical, 3)
-                                                .background(Theme.text(0.55), in: Capsule())
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 6)
-                                    .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 8))
+                                // 时间线视图
+                                ClusterEditTimelineView(edits: editHistory.edits) { edit in
+                                    rollback(edit)
                                 }
                             }
                         }

@@ -771,8 +771,9 @@ struct PlayerView: View {
                 // 撤销（批量操作后常驻，直到退出多选或被新操作覆盖）
                 if undoStack.canUndo, !markerSelectionMode {
                     Button {
-                        if let (title, snapshot) = undoStack.popSnapshot(), !snapshot.isEmpty {
-                            restoreMarkers(snapshot)
+                        if let (title, snapshot, renames) = undoStack.popSnapshot() {
+                            if !snapshot.isEmpty { restoreMarkers(snapshot) }
+                            for r in renames { store.restoreSpeakerRenames(r) }
                             showToast(String(localized: "已撤销「\(title)」"))
                             Haptics.impact()
                         }
@@ -979,16 +980,12 @@ struct PlayerView: View {
                 // 撤销
                 if UndoStack.shared.canUndo {
                     Button {
-                        if let (title, snapshot) = undoStack.popSnapshot(), !snapshot.isEmpty {
-                            // 还原快照：还在的标记 → 改回原字段；已删的标记 → 重新添加
-                            let currentIDs = Set(markers.map(\.id))
-                            for m in snapshot {
-                                if currentIDs.contains(m.id) {
-                                    store.updateMarker(m, for: recording)
-                                } else {
-                                    store.addMarker(m, for: recording)
-                                }
+                        if let (title, snapshot, renames) = undoStack.popSnapshot() {
+                            if !snapshot.isEmpty {
+                                // 还原快照：还在的标记 → 改回原字段；已删的标记 → 重新添加
+                                restoreMarkers(snapshot)
                             }
+                            for r in renames { store.restoreSpeakerRenames(r) }
                             showToast(String(localized: "已撤销「\(title)」"))
                             Haptics.impact()
                         }
@@ -1161,23 +1158,60 @@ struct PlayerView: View {
     @State private var highlightedSegmentID: String?
     /// 高亮剩余时间（秒）—— 到时自动淡出
     @State private var highlightFadeTask: Task<Void, Never>?
+    /// 高亮覆盖的段落集合（句子可能跨多个分段）
+    @State private var highlightedSegments: [String] = []
 
     /// 把分段文本渲染为带高亮的富文本
     ///
     /// 高亮命中的是「高亮词在分段内的位置」，
     /// 这样即使分段里有多个相同句子，也能定位到正确的那一句。
-    private func highlightedText(_ text: String) -> AttributedString {
+    ///
+    /// 句子跨多个分段时（转写切分点落在句子中间）：
+    /// 用「段落滑窗」找出高亮句在全文中的位置，再把每个分段与该位置求交集，
+    /// 因此高亮可以连续跨过段落边界。
+    private func highlightedText(_ text: String, segmentID: String) -> AttributedString {
         var attributed = AttributedString(text)
         guard !highlightedPhrase.isEmpty, !text.isEmpty else { return attributed }
 
-        // 高亮文本可能被分段截断（只取前若干字符也能匹配）
-        let needle = highlightedPhrase
-        guard let range = attributed.range(of: needle, options: .caseInsensitive) else {
-            return attributed
-        }
-        attributed[range].backgroundColor = theme.accent.opacity(0.22)
-        attributed[range].foregroundColor = Theme.text()
+        // 本段落在高亮区间内的字符范围
+        guard let (start, end) = highlightRangeInSegment(text, segmentID: segmentID) else { return attributed }
+
+        // 用 String 索引定位（AttributedString 的 index 没有 offsetBy）
+        let plain = String(attributed.characters)
+        guard start < end, end <= plain.count else { return attributed }
+        let lower = plain.index(plain.startIndex, offsetBy: start)
+        let upper = plain.index(plain.startIndex, offsetBy: end)
+        guard let r = attributed.range(of: String(plain[lower..<upper])) else { return attributed }
+        attributed[r].backgroundColor = theme.accent.opacity(0.22)
+        attributed[r].foregroundColor = Theme.text()
         return attributed
+    }
+
+    /// 高亮句在全文中的字符区间
+    private var highlightGlobalRange: (start: Int, end: Int)? {
+        guard !highlightedPhrase.isEmpty else { return nil }
+        let full = segments.map(\.text).joined(separator: "\n")
+        guard let r = full.range(of: highlightedPhrase) else { return nil }
+        let start = full.distance(from: full.startIndex, to: r.lowerBound)
+        let end = full.distance(from: full.startIndex, to: r.upperBound)
+        return (start, end)
+    }
+
+    /// 高亮句在某个分段内的字符区间（可能为空 —— 该段不在这句里）
+    private func highlightRangeInSegment(_ text: String, segmentID: String) -> (Int, Int)? {
+        guard let (gStart, gEnd) = highlightGlobalRange else { return nil }
+
+        // 计算该段在全文中的起始偏移
+        var offset = 0
+        for seg in segments {
+            if seg.id == segmentID { break }
+            offset += seg.text.count + 1   // +1 是换行符
+        }
+
+        let sStart = max(0, gStart - offset)
+        let sEnd = min(text.count, gEnd - offset)
+        guard sEnd > sStart else { return nil }
+        return (sStart, sEnd)
     }
 
     /// 设置高亮目标（句级引用跳转）
@@ -1243,7 +1277,7 @@ struct PlayerView: View {
                     .focused($focusedSegmentID, equals: seg.id)
                     .onSubmit { endSegmentEdit() }
                 } else {
-                    Text(highlightedText(seg.text))
+                    Text(highlightedText(seg.text, segmentID: seg.id))
                         .font(.system(size: 12))
                         .foregroundStyle(isActive ? Theme.text() : Theme.text(0.85))
                         .multilineTextAlignment(.leading)

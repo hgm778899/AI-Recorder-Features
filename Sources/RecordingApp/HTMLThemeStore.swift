@@ -30,29 +30,49 @@ final class HTMLThemeStore: ObservableObject {
     private static let key = "htmlTheme.presets"
 
     private init() {
+        let stored: [Preset]
         if let data = UserDefaults.standard.data(forKey: Self.key),
-           let decoded = try? JSONDecoder().decode([Preset].self, from: data),
-           !decoded.isEmpty {
-            presets = decoded
+           let decoded = try? JSONDecoder().decode([Preset].self, from: data) {
+            stored = decoded
         } else {
-            // 内置几个常用预设
-            presets = [
-                Preset(name: String(localized: "默认（跟随系统）"),
-                       theme: SearchResultExporter.HTMLTheme()),
-                Preset(name: String(localized: "打印版（黑白）"),
-                       theme: SearchResultExporter.HTMLTheme(accent: "#333333",
-                                                            background: "#FFFFFF",
-                                                            foreground: "#000000",
-                                                            forceLight: true)),
-                Preset(name: String(localized: "深色汇报"),
-                       theme: SearchResultExporter.HTMLTheme(accent: "#5AC8FA",
-                                                            background: "#0D0D12",
-                                                            foreground: "#F2F2F7",
-                                                            forceLight: true))
-            ]
-            save()
+            stored = []
         }
+        // 内置预设 + 用户保存的预设（同名以用户的为准）
+        var names = Set(stored.map(\.name))
+        var merged = stored
+        for p in Self.builtIn where !names.contains(p.name) {
+            merged.append(p)
+            names.insert(p.name)
+        }
+        presets = merged
+        save()
     }
+
+    /// 内置行业预设
+    static let builtIn: [Preset] = [
+        Preset(name: String(localized: "默认（跟随系统）"),
+               theme: SearchResultExporter.HTMLTheme()),
+        Preset(name: String(localized: "会议纪要（蓝）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#0A84FF")),
+        Preset(name: String(localized: "访谈记录（紫）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#7C5CFF")),
+        Preset(name: String(localized: "复盘总结（橙）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#F0803C")),
+        Preset(name: String(localized: "客户跟进（青）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#30B0A0")),
+        Preset(name: String(localized: "教学讲义（绿）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#30D158")),
+        Preset(name: String(localized: "打印版（黑白）"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#333333",
+                                                    background: "#FFFFFF",
+                                                    foreground: "#000000",
+                                                    forceLight: true)),
+        Preset(name: String(localized: "深色汇报"),
+               theme: SearchResultExporter.HTMLTheme(accent: "#5AC8FA",
+                                                    background: "#0D0D12",
+                                                    foreground: "#F2F2F7",
+                                                    forceLight: true))
+    ]
 
     private func save() {
         if let data = try? JSONEncoder().encode(presets) {

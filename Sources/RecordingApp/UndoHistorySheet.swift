@@ -132,9 +132,8 @@ struct UndoHistorySheet: View {
                                         Spacer()
                                         if !batchMode {
                                             Button {
-                                                if let e = stack.popSnapshot(), !e.markers.isEmpty {
-                                                    store.restoreMarkers(e.markers)
-                                                    note = String(localized: "已回滚「\(e.title)」")
+                                                if let e = stack.popSnapshot() {
+                                                    applyRollback(e)
                                                 }
                                             } label: {
                                                 Text(String(localized: "回滚"))
@@ -238,9 +237,10 @@ struct UndoHistorySheet: View {
         let ids = Set(entries.map(\.id))
         let picked = stack.popSnapshots(ids: ids)
         var applied = 0
-        for (_, markers) in picked where !markers.isEmpty {
-            store.restoreMarkers(markers)
-            applied += 1
+        for (title, markers, renames) in picked {
+            if !markers.isEmpty { store.restoreMarkers(markers); applied += 1 }
+            for r in renames { store.restoreSpeakerRenames(r); applied += 1 }
+            _ = title
         }
         note = String(localized: "已回滚 \(applied) 项操作")
     }
@@ -252,13 +252,23 @@ struct UndoHistorySheet: View {
         // 按时间从早到晚依次回滚（后发生的操作先撤销才对得上状态）
         let picked = stack.popSnapshots(ids: ids)
         var applied = 0
-        for (_, markers) in picked where !markers.isEmpty {
-            store.restoreMarkers(markers)
-            applied += 1
+        for (title, markers, renames) in picked {
+            if !markers.isEmpty { store.restoreMarkers(markers); applied += 1 }
+            for r in renames { store.restoreSpeakerRenames(r); applied += 1 }
+            _ = title
         }
         selectedIDs.removeAll()
         batchMode = false
         note = String(localized: "已回滚 \(applied) 项操作")
+    }
+
+    /// 执行一次回滚（标记或说话人改名）
+    private func applyRollback(_ e: (title: String, markers: [RecordingMarker], renames: [RecordingStore.SpeakerRenameSnapshot])) {
+        if !e.markers.isEmpty {
+            store.restoreMarkers(e.markers)
+        }
+        for r in e.renames { store.restoreSpeakerRenames(r) }
+        note = String(localized: "已回滚「\(e.title)」")
     }
 
     /// 按标题猜图标

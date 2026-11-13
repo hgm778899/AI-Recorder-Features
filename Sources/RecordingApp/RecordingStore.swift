@@ -540,6 +540,73 @@ final class RecordingStore: ObservableObject {
         return changed
     }
 
+    /// 还原说话人改名（撤销用）
+    ///
+    /// 注意：不能靠「新名 → 原名」反推 —— 合并后多个原名都变成了同一个新名，
+    /// 反推会把它们全改成同一个。要靠**逐段快照**精确还原。
+    ///
+    /// - Parameter snapshot: 每条录音每个分段的原说话人
+    func restoreSpeakerRenames(_ snapshot: SpeakerRenameSnapshot) {
+        guard !snapshot.items.isEmpty else { return }
+        for item in snapshot.items {
+            guard let i = recordings.firstIndex(where: { $0.id == item.recordingID }) else { continue }
+            var segments = recordings[i].segments
+            var touched = false
+            // 按段落 id 还原（id 由时间构成，稳定）
+            for (idx, seg) in segments.enumerated() {
+                guard let original = item.speakers[seg.id] else { continue }
+                if seg.speaker != original {
+                    segments[idx].speaker = original
+                    touched = true
+                }
+            }
+            guard touched else { continue }
+            // 转写全文按段落重建（全局替换前缀会丢失对应关系 ——
+            // 合并后多个名字都成了同一个，全局替换无法区分谁原本是谁）
+            let rebuilt = recordings[i].segments
+                .map { seg in
+                    let speaker = seg.speaker ?? ""
+                    return speaker.isEmpty ? seg.text : "[\(speaker)]\(seg.text)"
+                }
+                .joined(separator: "\n")
+            setTranscript(rebuilt, segments: segments, for: recordings[i])
+        }
+    }
+
+    /// 说话人改名的逐段快照
+    struct SpeakerRenameSnapshot: Codable, Equatable {
+        /// 原名（合并前的代表名）
+        var oldName: String
+        /// 新名
+        var newName: String
+        /// 逐段快照
+        var items: [Item] = []
+        /// 合并前的所有变体名（撤销时用来还原转写里的「[名字]」前缀）
+        var variants: [String] = []
+
+        /// 一条录音的快照
+        struct Item: Codable, Equatable {
+            var recordingID: UUID
+            /// 段落 id → 原说话人
+            var speakers: [String: String]
+        }
+    }
+
+    /// 生成说话人改名的逐段快照（改名前调用）
+    func snapshotSpeakerRenames(from oldName: String, to newName: String) -> SpeakerRenameSnapshot {
+        var items: [SpeakerRenameSnapshot.Item] = []
+        for rec in recordings {
+            let affected = rec.segments.filter { $0.speaker == oldName }
+            guard !affected.isEmpty else { continue }
+            var speakers: [String: String] = [:]
+            for seg in affected {
+                speakers[seg.id] = seg.speaker
+            }
+            items.append(SpeakerRenameSnapshot.Item(recordingID: rec.id, speakers: speakers))
+        }
+        return SpeakerRenameSnapshot(oldName: oldName, newName: newName, items: items)
+    }
+
     /// 全部录音里出现过的说话人（去重，按出现次数降序）
     var allSpeakerNames: [String] {
         var counts: [String: Int] = [:]

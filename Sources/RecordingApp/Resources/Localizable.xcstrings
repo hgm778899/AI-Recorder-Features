@@ -13600,6 +13600,214 @@
           }
         }
       }
+    },
+    "合并说话人": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合并说话人"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge speakers"
+          }
+        }
+      }
+    },
+    "会议纪要（蓝）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会议纪要（蓝）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting notes (blue)"
+          }
+        }
+      }
+    },
+    "访谈记录（紫）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访谈记录（紫）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interview (purple)"
+          }
+        }
+      }
+    },
+    "复盘总结（橙）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复盘总结（橙）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrospective (orange)"
+          }
+        }
+      }
+    },
+    "客户跟进（青）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户跟进（青）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer follow-up (teal)"
+          }
+        }
+      }
+    },
+    "教学讲义（绿）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教学讲义（绿）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture notes (green)"
+          }
+        }
+      }
+    },
+    "还没有纠错记录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有纠错记录"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No edit records yet"
+          }
+        }
+      }
+    },
+    "影响 {count} 个分组": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影响 {count} 个分组"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affects {count} groups"
+          }
+        }
+      }
+    },
+    "声纹接近（距离 {d}）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声纹接近（距离 {d}）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceprints match (distance {d})"
+          }
+        }
+      }
+    },
+    "声纹不同（距离 {d}）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声纹不同（距离 {d}）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceprints differ (distance {d})"
+          }
+        }
+      }
+    },
+    "无法提取声纹（音频不可用）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法提取声纹（音频不可用）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not extract voiceprint (audio unavailable)"
+          }
+        }
+      }
+    },
+    "声纹确认是同一个人": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声纹确认是同一个人"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceprint confirms same person"
+          }
+        }
+      }
+    },
+    "{a} ↔ {b}：{reason}": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{a} ↔ {b}：{reason}"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{a} ↔ {b}: {reason}"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
