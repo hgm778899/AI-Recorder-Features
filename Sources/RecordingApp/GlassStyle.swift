@@ -66,6 +66,9 @@ extension View {
 // 现在只输出一个中性底色，附带一条极淡的顶部渐隐（避免大面积纯色死板）。
 
 struct AuroraBackground: View {
+    // 观察主题：切换深浅色时背景需要立即重绘
+    @ObservedObject private var theme = Theme.shared
+
     var body: some View {
         ZStack {
             Theme.pageBackground

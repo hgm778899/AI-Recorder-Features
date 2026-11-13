@@ -56,13 +56,13 @@ struct StatsView: View {
             HStack(spacing: 10) {
                 statCard(icon: "mic.fill", color: Theme.shared.accent,
                          value: "\(store.recordings.count)", unit: "条录音")
-                statCard(icon: "clock.fill", color: .cyan,
+                statCard(icon: "clock.fill", color: Theme.text(0.45),
                          value: formatDuration(totalDur), unit: "总时长")
             }
             HStack(spacing: 10) {
-                statCard(icon: "text.quote", color: .purple,
+                statCard(icon: "text.quote", color: Theme.text(0.45),
                          value: "\(totalWords)", unit: "总字数")
-                statCard(icon: "checkmark.seal.fill", color: .green,
+                statCard(icon: "checkmark.seal.fill", color: Theme.text(0.45),
                          value: "\(transcribed)/\(store.recordings.count)", unit: "已转写")
             }
         }

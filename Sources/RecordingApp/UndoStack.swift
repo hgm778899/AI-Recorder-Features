@@ -42,8 +42,8 @@ final class UndoStack: ObservableObject {
 
         /// 快照负载
         enum Payload: Codable {
-            /// 标记点（时间 + 名称 + 分组 + 颜色）
-            case markers([MarkerSnapshot])
+            /// 标记点（所属录音 + 快照列表）
+            case markers(recordingID: UUID, items: [MarkerSnapshot])
             /// 说话人改名（逐段快照）
             case speakerRename(RecordingStore.SpeakerRenameSnapshot)
 
@@ -94,7 +94,10 @@ final class UndoStack: ObservableObject {
     ///   - title: 操作描述
     ///   - markers: 标记快照
     ///   - group: 分组标识（一般是录音名），用于按分组批量回滚
-    func push(title: String, markers: [RecordingMarker], group: String = "") {
+    func push(title: String,
+              markers: [RecordingMarker],
+              recordingID: UUID,
+              group: String = "") {
         let snapshot = markers.map {
             Entry.Payload.MarkerSnapshot(time: $0.time,
                                          name: $0.name,
@@ -102,7 +105,8 @@ final class UndoStack: ObservableObject {
                                          colorIndex: $0.colorIndex)
         }
         entries.append(Entry(title: title, kind: .markers,
-                              payload: .markers(snapshot), group: group))
+                              payload: .markers(recordingID: recordingID, items: snapshot),
+                              group: group))
         trim()
         save()
     }
@@ -132,7 +136,7 @@ final class UndoStack: ObservableObject {
         // 优先撤销内存态闭包
         if let t = transientUndos.popLast() {
             t.undo()
-            return Entry(title: t.title, kind: .markers, payload: .markers([]))
+            return Entry(title: t.title, kind: .markers, payload: .markers(recordingID: UUID(), items: []))
         }
         guard let e = entries.popLast() else { return nil }
         save()
@@ -142,24 +146,24 @@ final class UndoStack: ObservableObject {
     /// 取出最近一条的快照（供调用方回写）
     ///
     /// - Returns: (标题, 标记快照, 说话人改名列表) —— 按实际负载填充对应项
-    func popSnapshot() -> (title: String, markers: [RecordingMarker], renames: [RecordingStore.SpeakerRenameSnapshot])? {
+    func popSnapshot() -> (title: String, markers: [RecordingMarker], recordingID: UUID?, renames: [RecordingStore.SpeakerRenameSnapshot])? {
         // 内存态闭包优先
         if !transientUndos.isEmpty {
             let t = transientUndos.removeLast()
             t.undo()
-            return (t.title, [], [])
+            return (t.title, [], nil, [])
         }
         guard let e = entries.popLast() else { return nil }
         save()
         switch e.payload {
-        case .markers(let list):
+        case .markers(let rid, let list):
             let markers = list.map {
                 RecordingMarker(time: $0.time, name: $0.name,
                                 group: $0.group, colorIndex: $0.colorIndex)
             }
-            return (e.title, markers, [])
+            return (e.title, markers, rid, [])
         case .speakerRename(let snapshot):
-            return (e.title, [], [snapshot])
+            return (e.title, [], nil, [snapshot])
         }
     }
 
@@ -167,7 +171,7 @@ final class UndoStack: ObservableObject {
     ///
     /// - Parameter ids: 要移除的条目 id
     /// - Returns: (标题, 标记快照, 说话人改名列表) 列表，按时间从早到晚
-    func popSnapshots(ids: Set<UUID>) -> [(title: String, markers: [RecordingMarker], renames: [RecordingStore.SpeakerRenameSnapshot])] {
+    func popSnapshots(ids: Set<UUID>) -> [(title: String, markers: [RecordingMarker], recordingID: UUID?, renames: [RecordingStore.SpeakerRenameSnapshot])] {
         // 先按时间正序拿到这些条目
         let picked = entries.filter { ids.contains($0.id) }
         // 从栈里移除（并把其余条目保留）
@@ -175,14 +179,14 @@ final class UndoStack: ObservableObject {
         save()
         return picked.compactMap { e in
             switch e.payload {
-            case .markers(let list):
+            case .markers(let rid, let list):
                 let markers = list.map {
                     RecordingMarker(time: $0.time, name: $0.name,
                                     group: $0.group, colorIndex: $0.colorIndex)
                 }
-                return (e.title, markers, [])
+                return (e.title, markers, rid, [])
             case .speakerRename(let snapshot):
-                return (e.title, [], [snapshot])
+                return (e.title, [], nil, [snapshot])
             }
         }
     }

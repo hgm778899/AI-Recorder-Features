@@ -2,20 +2,15 @@ import SwiftUI
 
 // MARK: - iOS 专属小控件（macOS 上也可用，均为纯视觉/交互增强）
 
-/// 呼吸图标（空状态、欢迎等）
+/// 空状态图标（un-slop：去掉常驻呼吸动画，静态呈现）
 struct PulsingIcon: View {
     let systemName: String
     var size: CGFloat = 52
-    @State private var animate = false
 
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: size))
             .foregroundStyle(Theme.text(0.16))
-            .scaleEffect(animate ? 1.12 : 0.92)
-            .opacity(animate ? 0.5 : 0.2)
-            .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: animate)
-            .onAppear { animate = true }
     }
 }
 

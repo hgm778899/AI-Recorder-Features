@@ -771,10 +771,12 @@ struct PlayerView: View {
                 // 撤销（批量操作后常驻，直到退出多选或被新操作覆盖）
                 if undoStack.canUndo, !markerSelectionMode {
                     Button {
-                        if let (title, snapshot, renames) = undoStack.popSnapshot() {
-                            if !snapshot.isEmpty { restoreMarkers(snapshot) }
-                            for r in renames { store.restoreSpeakerRenames(r) }
-                            showToast(String(localized: "已撤销「\(title)」"))
+                        if let popped = undoStack.popSnapshot() {
+                            if !popped.markers.isEmpty {
+                                restoreMarkers(popped.markers, recordingID: popped.recordingID)
+                            }
+                            for r in popped.renames { store.restoreSpeakerRenames(r) }
+                            showToast(String(localized: "已撤销「\(popped.title)」"))
                             Haptics.impact()
                         }
                     } label: {
@@ -980,13 +982,12 @@ struct PlayerView: View {
                 // 撤销
                 if UndoStack.shared.canUndo {
                     Button {
-                        if let (title, snapshot, renames) = undoStack.popSnapshot() {
-                            if !snapshot.isEmpty {
-                                // 还原快照：还在的标记 → 改回原字段；已删的标记 → 重新添加
-                                restoreMarkers(snapshot)
+                        if let popped = undoStack.popSnapshot() {
+                            if !popped.markers.isEmpty {
+                                restoreMarkers(popped.markers, recordingID: popped.recordingID)
                             }
-                            for r in renames { store.restoreSpeakerRenames(r) }
-                            showToast(String(localized: "已撤销「\(title)」"))
+                            for r in popped.renames { store.restoreSpeakerRenames(r) }
+                            showToast(String(localized: "已撤销「\(popped.title)」"))
                             Haptics.impact()
                         }
                     } label: {
@@ -1015,7 +1016,12 @@ struct PlayerView: View {
     /// 还原一组标记快照（撤销用）
     ///
     /// 快照里的标记若还存在 → 改回原字段；已不存在 → 重新添加。
-    private func restoreMarkers(_ snapshot: [RecordingMarker]) {
+    private func restoreMarkers(_ snapshot: [RecordingMarker], recordingID: UUID? = nil) {
+        // 快照属于别的录音 → 交给 store 按录音还原
+        if let recordingID, recordingID != recording.id {
+            store.restoreMarkers(snapshot, recordingID: recordingID)
+            return
+        }
         let currentIDs = Set(markers.map(\.id))
         for m in snapshot {
             if currentIDs.contains(m.id) {
@@ -1040,7 +1046,7 @@ struct PlayerView: View {
             updated.group = groupName
             store.updateMarker(updated, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量归组"), markers: snapshot, group: recording.title)
+        UndoStack.shared.push(title: String(localized: "批量归组"), markers: snapshot, recordingID: recording.id, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已把 \(count) 个标记归入「\(groupName)」"))
@@ -1059,7 +1065,7 @@ struct PlayerView: View {
             updated.colorIndex = colorIndex
             store.updateMarker(updated, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量改色"), markers: snapshot, group: recording.title)
+        UndoStack.shared.push(title: String(localized: "批量改色"), markers: snapshot, recordingID: recording.id, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已修改 \(count) 个标记颜色"))
@@ -1076,7 +1082,7 @@ struct PlayerView: View {
         for m in targets {
             store.removeMarker(m, for: recording)
         }
-        UndoStack.shared.push(title: String(localized: "批量删除"), markers: snapshot, group: recording.title)
+        UndoStack.shared.push(title: String(localized: "批量删除"), markers: snapshot, recordingID: recording.id, group: recording.title)
         selectedMarkerIDs.removeAll()
         markerSelectionMode = false
         showToast(String(localized: "已删除 \(count) 个标记"))
@@ -1242,7 +1248,11 @@ struct PlayerView: View {
         highlightFadeTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 12_000_000_000)
             if !Task.isCancelled {
-                withAnimation(.easeOut(duration: 0.6)) { highlightedPhrase = "" }
+                // 主句与额外多句一起淡出，避免残留高亮
+                withAnimation(.easeOut(duration: 0.6)) {
+                    highlightedPhrase = ""
+                    extraHighlightPhrases = []
+                }
             }
         }
     }
@@ -1974,10 +1984,12 @@ struct PlayerView: View {
                 Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
             }
             .foregroundStyle(Theme.text(0.8))
-            .frame(maxWidth: .infinity)
+            // 不给 maxWidth: .infinity —— FlowRow 里会导致无法换行、被裁切
+            .frame(minWidth: 58)
             .padding(.vertical, 8)
+            .padding(.horizontal, 8)
             .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.cardBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }

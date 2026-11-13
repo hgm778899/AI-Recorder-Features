@@ -57,7 +57,7 @@ struct SettingsView: View {
                     Text("设置")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(Theme.text())
-                    Text("v3.0")
+                    Text("v4.5")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(theme.accent)
                 }
@@ -187,37 +187,48 @@ struct SettingsView: View {
     @ViewBuilder private var generalSections: some View {
         // 外观
         settingsSection("外观", icon: "paintpalette") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 9), spacing: 10) {
+            // 固定列宽 + 左对齐：17 色排成整齐网格，不因末行缺项而拉伸
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 10), count: 8),
+                      alignment: .leading, spacing: 12) {
                 ForEach(Theme.presets, id: \.name) { preset in
                     Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            theme.accentName = preset.name
-                        }
+                        theme.accentName = preset.name
                     } label: {
-                        VStack(spacing: 4) {
-                            Circle()
-                                .fill(Theme.color(for: preset.name))
-                                .frame(width: 20, height: 20)
-                                .overlay(
-                                    Circle().strokeBorder(
-                                        theme.accentName == preset.name
-                                            ? AnyShapeStyle(.white)
-                                            : AnyShapeStyle(Theme.surface(0.10)),
-                                        lineWidth: theme.accentName == preset.name ? 2.5 : 1)
-                                )
-                            Text(theme.accentName == preset.name ? preset.label : " ")
-                                .font(.system(size: 8, weight: .medium))
-                                .foregroundStyle(Theme.text(0.55))
-                                .lineLimit(1)
-                        }
+                        Circle()
+                            .fill(Theme.color(for: preset.name))
+                            .frame(width: 22, height: 22)
+                            .overlay(
+                                Circle().strokeBorder(
+                                    theme.accentName == preset.name
+                                        ? AnyShapeStyle(Theme.text(0.9))
+                                        : AnyShapeStyle(Theme.surface(0.10)),
+                                    lineWidth: theme.accentName == preset.name ? 2 : 1)
+                            )
+                            .overlay {
+                                if theme.accentName == preset.name {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 26, height: 26)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(preset.label)主题")
                     .accessibilityAddTraits(theme.accentName == preset.name ? [.isSelected, .isButton] : [.isButton])
-                    }
                 }
+            }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // 当前主题名（替代每格文字，避免撑高网格）
+            Text(Theme.presets.first(where: { $0.name == theme.accentName })?.label ?? "")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Theme.text(0.45))
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
 
             // 外观模式：深色 / 浅色
             HStack(spacing: 10) {
@@ -310,7 +321,7 @@ struct SettingsView: View {
         // 关于
         settingsSection("关于", icon: "info.circle") {
             settingsRow("版本", icon: "tag") {
-                Text("3.0 (30)")
+                Text("4.5 (45)")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.text(0.6))
             }

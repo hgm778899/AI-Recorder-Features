@@ -108,7 +108,11 @@ struct SubtitleFormatSheet: View {
                 .padding(.vertical, 8)
         }
         .padding(20)
+        #if os(macOS)
         .frame(width: 380)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
         .background(Theme.pageBackground)
     }
 }

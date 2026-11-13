@@ -20,9 +20,9 @@ struct TeleprompterView: View {
 
     var body: some View {
         ZStack {
-            // 背景：主题色渐变，弱化干扰
-            Theme.shared.accent
-            .ignoresSafeArea()
+            // 背景：固定近黑（提词器专用低干扰阅读环境，不跟随 App 主题）
+            Color(red: 0.035, green: 0.035, blue: 0.045)
+                .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 // 顶栏
@@ -73,11 +73,11 @@ struct TeleprompterView: View {
                     .buttonStyle(.plain)
                     .help(String(localized: "关闭提词镜"))
                 }
-                .foregroundStyle(Theme.text(0.8))
+                .foregroundStyle(.white.opacity(0.82))
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
 
-                Divider().overlay(Theme.surface(0.08))
+                Divider().overlay(Color.white.opacity(0.10))
 
                 // 字幕正文
                 ScrollViewReader { proxy in
@@ -86,19 +86,19 @@ struct TeleprompterView: View {
                             if liveTranscriber.finalText.isEmpty && liveTranscriber.partialText.isEmpty {
                                 Text("等待语音输入…")
                                     .font(.system(size: 20 * fontScale, weight: .medium))
-                                    .foregroundStyle(Theme.text(0.3))
+                                    .foregroundStyle(.white.opacity(0.32))
                                     .id("empty")
                             } else {
                                 Text(liveTranscriber.finalText)
                                     .font(.system(size: 22 * fontScale, weight: .semibold))
-                                    .foregroundStyle(Theme.text(0.95))
+                                    .foregroundStyle(.white.opacity(0.96))
                                     .lineSpacing(6 * fontScale)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .id("final")
                                 if !liveTranscriber.partialText.isEmpty {
                                     Text(liveTranscriber.partialText)
                                         .font(.system(size: 22 * fontScale, weight: .semibold))
-                                        .foregroundStyle(Theme.text(0.42))
+                                        .foregroundStyle(.white.opacity(0.48))
                                         .italic()
                                         .lineSpacing(6 * fontScale)
                                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -6,7 +6,8 @@ enum DemoData {
     /// 是否处于任一开发预览模式（--demo-*），用于跳过权限请求等。
     static var isDemo: Bool {
         let args = CommandLine.arguments
-        return args.contains { $0.hasPrefix("--demo-") }
+        // --tab 也是开发预览参数（直接进入某个分类）
+        return args.contains { $0.hasPrefix("--demo-") } || args.contains("--tab")
     }
 
     static func recording() -> RecordingStore.Recording {

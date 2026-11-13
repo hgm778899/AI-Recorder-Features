@@ -28,6 +28,19 @@ struct RootView: View {
     @State private var tab: AppTab = .recorder
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
+
+    init() {
+        // 开发预览：--tab list|stats|settings 直接进入对应分类
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--tab"), i + 1 < args.count {
+            switch args[i + 1] {
+            case "list": _tab = State(initialValue: .list)
+            case "stats": _tab = State(initialValue: .stats)
+            case "settings": _tab = State(initialValue: .settings)
+            default: break
+            }
+        }
+    }
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject private var shareImporter = TemplateShareImporter.shared
     @State private var shareToast: String?
@@ -67,7 +80,8 @@ struct RootView: View {
         }
         .sheet(isPresented: $showOnboarding) { OnboardingView() }
         .onAppear {
-            if !didOnboard { showOnboarding = true }
+            // 开发预览模式不弹引导页，避免遮挡 UI 验证
+            if !didOnboard && !DemoData.isDemo { showOnboarding = true }
         }
         .overlay(alignment: .top) {
             // 分享链接导入提示

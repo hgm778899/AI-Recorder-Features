@@ -1863,7 +1863,11 @@ struct TagEditorView: View {
             Spacer()
         }
         .padding(20)
+        #if os(macOS)
         .frame(width: 380, height: 340)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
         .background(AuroraBackground())
     }
 

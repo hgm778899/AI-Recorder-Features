@@ -484,8 +484,21 @@ final class RecordingStore: ObservableObject {
     ///
     /// 批量操作可能发生在不同录音里，历史面板的「回滚」要作用于对应的录音，
     /// 所以这里由 store 统一处理：按标记 id 找到所属录音再还原。
-    func restoreMarkers(_ snapshot: [RecordingMarker]) {
+    /// 还原标记快照
+    ///
+    /// - Parameter recordingID: 快照所属录音；有值时**只**还原到这条录音，
+    ///   避免撤销「批量删除」时把标记塞进别的录音（原来的实现会落到第一条录音）。
+    func restoreMarkers(_ snapshot: [RecordingMarker], recordingID: UUID? = nil) {
         guard !snapshot.isEmpty else { return }
+        if let recordingID,
+           let rec = recordings.first(where: { $0.id == recordingID }) {
+            let existing = Set(rec.markers.map(\.id))
+            for m in snapshot {
+                if existing.contains(m.id) { updateMarker(m, for: rec) }
+                else { addMarker(m, for: rec) }
+            }
+            return
+        }
         for rec in recordings {
             let targets = snapshot.filter { m in
                 rec.markers.contains { $0.id == m.id }
@@ -500,16 +513,8 @@ final class RecordingStore: ObservableObject {
                 }
             }
         }
-        // 快照里完全不在现有录音中的（已被彻底删除的）→ 记入第一条录音
-        let owned = Set(snapshot.map(\.id))
-        let orphans = snapshot.filter { m in
-            !recordings.contains { rec in rec.markers.contains { $0.id == m.id } }
-        }
-        if let first = recordings.first, !orphans.isEmpty {
-            for m in orphans where !owned.isEmpty {
-                addMarker(m, for: first)
-            }
-        }
+        // 未指定录音且快照里的标记已不存在 → 无法判断归属，直接跳过
+        // （旧实现会塞进第一条录音，导致跨录音串数据）
     }
 
     /// 标记重命名（全局：所有录音里同名说话人一起改）
@@ -561,15 +566,22 @@ final class RecordingStore: ObservableObject {
                 }
             }
             guard touched else { continue }
-            // 转写全文按段落重建（全局替换前缀会丢失对应关系 ——
-            // 合并后多个名字都成了同一个，全局替换无法区分谁原本是谁）
-            let rebuilt = recordings[i].segments
-                .map { seg in
-                    let speaker = seg.speaker ?? ""
-                    return speaker.isEmpty ? seg.text : "[\(speaker)]\(seg.text)"
-                }
-                .joined(separator: "\n")
-            setTranscript(rebuilt, segments: segments, for: recordings[i])
+            // 转写全文按段落重建（用**还原后**的 segments，否则名字改不回去）。
+            // 注意：全局替换前缀无法区分「合并后同名」的多个原名，必须逐段重建。
+            let transcript: String
+            if segments.isEmpty {
+                // 没有分段（纯文本转写）：退回前缀替换，避免把正文清空
+                transcript = (recordings[i].transcript ?? "")
+                    .replacingOccurrences(of: "[\(snapshot.newName)]", with: "[\(snapshot.oldName)]")
+            } else {
+                transcript = segments
+                    .map { seg in
+                        let speaker = seg.speaker ?? ""
+                        return speaker.isEmpty ? seg.text : "[\(speaker)]\(seg.text)"
+                    }
+                    .joined(separator: "\n")
+            }
+            setTranscript(transcript, segments: segments, for: recordings[i])
         }
     }
 

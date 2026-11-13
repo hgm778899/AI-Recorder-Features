@@ -84,7 +84,11 @@ struct KnowledgeQAView: View {
             }
         }
         .padding(20)
+        #if os(macOS)
         .frame(width: 440, height: 500)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
         .background(AuroraBackground())
         .sheet(item: $jumpTarget) { e in
             if let rec = store.recordings.first(where: { $0.id == e.recordingID }) {

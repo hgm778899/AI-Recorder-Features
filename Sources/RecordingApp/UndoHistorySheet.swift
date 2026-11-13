@@ -7,6 +7,14 @@ struct UndoHistorySheet: View {
     @ObservedObject private var stack = UndoStack.shared
     /// 回滚结果提示
     @State private var note: String?
+
+    /// 撤销载荷（用具名结构体，避免 SwiftUI 对 4 元组类型推断超时）
+    private struct Payload {
+        var title: String
+        var markers: [RecordingMarker]
+        var recordingID: UUID?
+        var renames: [RecordingStore.SpeakerRenameSnapshot]
+    }
     /// 勾选要批量回滚的条目
     @State private var selectedIDs: Set<UUID> = []
     /// 是否处于批量选择模式
@@ -132,8 +140,11 @@ struct UndoHistorySheet: View {
                                         Spacer()
                                         if !batchMode {
                                             Button {
-                                                if let e = stack.popSnapshot() {
-                                                    applyRollback(e)
+                                                if let raw = stack.popSnapshot() {
+                                                    applyRollback(Payload(title: raw.title,
+                                                                          markers: raw.markers,
+                                                                          recordingID: raw.recordingID,
+                                                                          renames: raw.renames))
                                                 }
                                             } label: {
                                                 Text(String(localized: "回滚"))
@@ -237,10 +248,12 @@ struct UndoHistorySheet: View {
         let ids = Set(entries.map(\.id))
         let picked = stack.popSnapshots(ids: ids)
         var applied = 0
-        for (title, markers, renames) in picked {
-            if !markers.isEmpty { store.restoreMarkers(markers); applied += 1 }
-            for r in renames { store.restoreSpeakerRenames(r); applied += 1 }
-            _ = title
+        for item in picked {
+            if !item.markers.isEmpty {
+                store.restoreMarkers(item.markers, recordingID: item.recordingID)
+                applied += 1
+            }
+            for r in item.renames { store.restoreSpeakerRenames(r); applied += 1 }
         }
         note = String(localized: "已回滚 \(applied) 项操作")
     }
@@ -252,10 +265,12 @@ struct UndoHistorySheet: View {
         // 按时间从早到晚依次回滚（后发生的操作先撤销才对得上状态）
         let picked = stack.popSnapshots(ids: ids)
         var applied = 0
-        for (title, markers, renames) in picked {
-            if !markers.isEmpty { store.restoreMarkers(markers); applied += 1 }
-            for r in renames { store.restoreSpeakerRenames(r); applied += 1 }
-            _ = title
+        for item in picked {
+            if !item.markers.isEmpty {
+                store.restoreMarkers(item.markers, recordingID: item.recordingID)
+                applied += 1
+            }
+            for r in item.renames { store.restoreSpeakerRenames(r); applied += 1 }
         }
         selectedIDs.removeAll()
         batchMode = false
@@ -263,9 +278,9 @@ struct UndoHistorySheet: View {
     }
 
     /// 执行一次回滚（标记或说话人改名）
-    private func applyRollback(_ e: (title: String, markers: [RecordingMarker], renames: [RecordingStore.SpeakerRenameSnapshot])) {
+    private func applyRollback(_ e: Payload) {
         if !e.markers.isEmpty {
-            store.restoreMarkers(e.markers)
+            store.restoreMarkers(e.markers, recordingID: e.recordingID)
         }
         for r in e.renames { store.restoreSpeakerRenames(r) }
         note = String(localized: "已回滚「\(e.title)」")
