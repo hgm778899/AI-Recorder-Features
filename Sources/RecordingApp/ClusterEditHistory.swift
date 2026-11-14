@@ -47,11 +47,7 @@ final class ClusterEditHistory: ObservableObject {
     @Published private(set) var edits: [Edit] = []
 
     /// 存储位置：App Group 文件（跨会话保留）
-    private static let fileURL: URL = {
-        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
-            ?? FileManager.default.temporaryDirectory
-        return dir.appendingPathComponent("cluster-edit-history.json")
-    }()
+    private static let fileURL: URL = SharedStorage.file("cluster-edit-history.json")
 
     /// 存档文件名（按会话区分，用于跨会话合并）
     private static func archiveName(for session: String) -> String {
@@ -60,9 +56,7 @@ final class ClusterEditHistory: ObservableObject {
 
     /// 存档目录
     private static var archiveDir: URL {
-        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
-            ?? FileManager.default.temporaryDirectory
-        return dir.appendingPathComponent("cluster-edits", isDirectory: true)
+        SharedStorage.subdirectory("cluster-edits")
     }
 
     /// 本次会话标识（启动时生成，重启后不同）
@@ -130,6 +124,28 @@ final class ClusterEditHistory: ObservableObject {
             edits = merged.values.sorted { $0.date < $1.date }
             if edits.count > 30 { edits.removeFirst(edits.count - 30) }
             save()
+        }
+        pruneArchives(keep: 20)
+    }
+
+    /// 清理过旧的会话归档文件
+    ///
+    /// 每次启动会新建一个归档文件，不清理会无限增长。
+    /// 按修改时间保留最近的若干个（更早的内容已合并进主文件）。
+    private func pruneArchives(keep: Int) {
+        let dir = Self.archiveDir
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir,
+                                                                       includingPropertiesForKeys: [.contentModificationDateKey])
+        else { return }
+        let sorted = files.sorted { a, b in
+            let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return da > db
+        }
+        for old in sorted.dropFirst(keep) {
+            // 不删本会话文件
+            if old.lastPathComponent == Self.archiveName(for: sessionID) { continue }
+            try? FileManager.default.removeItem(at: old)
         }
     }
 

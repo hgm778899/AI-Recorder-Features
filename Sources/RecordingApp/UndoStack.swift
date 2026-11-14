@@ -64,11 +64,7 @@ final class UndoStack: ObservableObject {
     private let limit = 20
 
     /// 落盘位置（App Group，跨 App 共享且重启后保留）
-    private static let fileURL: URL = {
-        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.nick.recordingapp")
-            ?? FileManager.default.temporaryDirectory
-        return dir.appendingPathComponent("undo-stack.json")
-    }()
+    private static let fileURL: URL = SharedStorage.file("undo-stack.json")
 
     private init() {
         load()

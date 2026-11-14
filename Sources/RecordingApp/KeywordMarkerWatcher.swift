@@ -21,6 +21,7 @@ final class KeywordMarkerWatcher: ObservableObject {
     private var lastFinalLen = 0
     private var lastPartialLen = 0
     private var lastFinalText = ""
+    private var lastPartialText = ""
     private var recentHitTimes: [String: TimeInterval] = [:]
     /// 已打点过的「关键词@文本位置」，避免同一处文本重复打点
     private var seenPositions: Set<String> = []
@@ -51,6 +52,7 @@ final class KeywordMarkerWatcher: ObservableObject {
         lastFinalLen = 0
         lastPartialLen = 0
         lastFinalText = ""
+        lastPartialText = ""
         recentHitTimes.removeAll()
         seenPositions.removeAll()
     }
@@ -61,17 +63,31 @@ final class KeywordMarkerWatcher: ObservableObject {
     ///   - partialText: 尚未确认的部分（部分引擎会先出 partial）
     ///   - now: 当前录音时间（秒）
     ///   - onHit: 命中回调
+    /// 求新增部分：取 new 相对 old 的最长公共前缀之后的子串
+    static func appendedDelta(old: String, new: String) -> String {
+        guard !new.isEmpty else { return "" }
+        guard !old.isEmpty else { return new }
+        let a = Array(old), b = Array(new)
+        var i = 0
+        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
+        guard i < b.count else { return "" }
+        return String(b[i...])
+    }
+
     func check(finalText: String, partialText: String, now: TimeInterval, onHit: (String) -> Void) {
         guard isEnabled else { return }
 
         // final / partial 分开跟踪新增部分：
         // 两者拼接后再比较长度不稳（partial 变短时总长会缩小，导致漏检）。
-        let finalDelta = finalText.count > lastFinalLen
-            ? String(finalText.dropFirst(lastFinalLen)) : ""
-        let partialDelta = partialText.count > lastPartialLen
-            ? String(partialText.dropFirst(lastPartialLen)) : ""
-        lastFinalLen = max(lastFinalLen, finalText.count)
-        lastPartialLen = max(lastPartialLen, partialText.count)
+        //
+        // 用「最长公共前缀」而不是「已处理长度」：
+        // 识别结果被修正变短时，旧长度会永久挡住后续文本，关键词再也打不上点。
+        let finalDelta = Self.appendedDelta(old: lastFinalText, new: finalText)
+        let partialDelta = Self.appendedDelta(old: lastPartialText, new: partialText)
+        lastFinalText = finalText
+        lastPartialText = partialText
+        lastFinalLen = finalText.count
+        lastPartialLen = partialText.count
 
         let newParts = [finalDelta, partialDelta].filter { !$0.isEmpty }
         guard !newParts.isEmpty else { return }

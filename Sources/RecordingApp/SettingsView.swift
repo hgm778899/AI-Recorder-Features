@@ -31,7 +31,18 @@ struct SettingsView: View {
     @State private var webdavPassword = ""
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
-    @State private var category = 0
+    @State private var category = {
+        // 开发预览：--settings-cat ai|sync 直接进入对应分类
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--settings-cat"), i + 1 < args.count {
+            switch args[i + 1] {
+            case "ai": return 1
+            case "sync": return 2
+            default: return 0
+            }
+        }
+        return 0
+    }()
     @State private var keywordInput = ""
     @State private var markerKeywords: [String] = KeywordMarkerPrefs.keywords
     @State private var markerCooldown: Double = KeywordMarkerPrefs.cooldown

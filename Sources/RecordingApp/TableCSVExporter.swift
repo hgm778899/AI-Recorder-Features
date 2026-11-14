@@ -54,7 +54,7 @@ enum TableCSVExporter {
         }
     ]
 
-    /// 生成 CSV 文本（UTF-8 BOM，Excel 打开不乱码）
+    /// 生成 CSV 文本（不含 BOM；写文件时由 write() 补 BOM，Excel 打开不乱码）
     static func csv(records: [RecordingStore.Recording],
                     includeHeader: Bool = true) -> String {
         var out = ""

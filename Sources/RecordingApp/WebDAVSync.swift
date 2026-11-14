@@ -42,7 +42,9 @@ final class WebDAVSync: ObservableObject {
     private func endpoint(_ path: String) -> URL? {
         var base = serverURL.trimmingCharacters(in: .whitespaces)
         if !base.hasSuffix("/") { base += "/" }
-        return URL(string: base + path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        // 地址非法时返回 nil（调用点已用 guard 处理），不能强解包 —— 会崩
+        return URL(string: base + encoded)
     }
 
     // MARK: - 连接测试

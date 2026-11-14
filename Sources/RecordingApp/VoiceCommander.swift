@@ -44,8 +44,10 @@ final class VoiceCommander: ObservableObject {
     private var task: SFSpeechRecognitionTask?
     /// 上一次执行的录音控制命令（用于去重，避免同一句反复触发）
     private var lastTransportCommand = ""
-    /// 已处理过的文本长度（只处理新增内容）
-    private var processedLength = 0
+    /// 上一次的完整识别文本（用公共前缀算增量，避免识别结果被修正变短后漏检）
+    private var lastText = ""
+    /// 最近一次已触发的指令 + 时间（2 秒内相同指令去重）
+    private var lastFired: (command: VoiceCommand, at: Date)?
 
     func toggle() { listening ? stop() : start() }
 
@@ -79,8 +81,9 @@ final class VoiceCommander: ObservableObject {
                 self?.handle(text)
             }
             self.listening = true
-            self.processedLength = 0
+            self.lastText = ""
             self.lastTransportCommand = ""
+            self.lastFired = nil
         }
     }
 
@@ -95,16 +98,42 @@ final class VoiceCommander: ObservableObject {
             NotificationCenter.default.post(name: .watchRecordingCommand, object: cmd)
         }
 
-        // 2) 结构化指令（只处理新增文本，避免重复触发）
-        guard text.count > processedLength else { return }
-        let delta = String(text.dropFirst(processedLength))
-        processedLength = text.count
+        // 2) 结构化指令（只处理变化的部分）
+        //
+        // 注意：实时识别结果会被修正（可能变短），不能用「已处理长度」做基准 ——
+        // 那样一旦变短，后续所有文本都会被判为"没有新增"而永久漏检。
+        // 这里改用最长公共前缀：只有真正新增/改写的尾部才会被解析。
+        let delta = Self.appendedDelta(old: lastText, new: text)
+        lastText = text
+        guard !delta.isEmpty,
+              let parsed = Self.parseStructureCommand(delta) else { return }
 
-        guard let parsed = Self.parseStructureCommand(delta) else { return }
+        // 同一指令 2 秒内只触发一次（识别结果反复修正时会重复产出相同 delta）
+        if let last = lastFired,
+           last.command == parsed,
+           Date().timeIntervalSince(last.at) < 2.0 {
+            return
+        }
+        lastFired = (parsed, Date())
+
         DispatchQueue.main.async {
             self.lastCommand = parsed
             NotificationCenter.default.post(name: .voiceStructureCommand, object: parsed)
         }
+    }
+
+    /// 求新增部分：取 new 相对 old 的最长公共前缀之后的子串
+    ///
+    /// - 若 new 是 old 的延长 → 返回追加部分
+    /// - 若 new 被修正（变短/改写）→ 返回改写后的尾部
+    static func appendedDelta(old: String, new: String) -> String {
+        guard !new.isEmpty else { return "" }
+        guard !old.isEmpty else { return new }
+        let a = Array(old), b = Array(new)
+        var i = 0
+        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
+        guard i < b.count else { return "" }
+        return String(b[i...])
     }
 
     /// 解析结构化指令
@@ -165,7 +194,8 @@ final class VoiceCommander: ObservableObject {
         request?.endAudio()
         request = nil
         task = nil
-        processedLength = 0
+        lastText = ""
+        lastFired = nil
         DispatchQueue.main.async { self.listening = false }
     }
 }

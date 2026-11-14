@@ -47,7 +47,9 @@ final class LocalASR: ObservableObject {
         try fm.createDirectory(at: Self.modelDir, withIntermediateDirectories: true)
 
         // 枚举仓库文件树
-        let treeURL = URL(string: "https://huggingface.co/api/models/\(Self.repo)/tree/main?recursive=true")!
+        guard let treeURL = URL(string: "https://huggingface.co/api/models/\(Self.repo)/tree/main?recursive=true") else {
+            throw NSError(domain: "LocalASR", code: 3, userInfo: [NSLocalizedDescriptionKey: String(localized: "模型地址无效")])
+        }
         let (treeData, _) = try await URLSession.shared.data(from: treeURL)
         guard let tree = try JSONSerialization.jsonObject(with: treeData) as? [[String: Any]] else {
             throw NSError(domain: "LocalASR", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "无法获取模型文件列表")])
@@ -62,7 +64,11 @@ final class LocalASR: ObservableObject {
             throw NSError(domain: "LocalASR", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "未找到模型文件")])
         }
         for (i, path) in files.enumerated() {
-            let url = URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path)")!
+            guard let url = URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path)")
+                    ?? URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed))")
+            else {
+                throw NSError(domain: "LocalASR", code: 4, userInfo: [NSLocalizedDescriptionKey: String(localized: "模型文件地址无效")])
+            }
             let (data, _) = try await URLSession.shared.data(from: url)
             let dest = Self.modelDir.appendingPathComponent(path)
             try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
