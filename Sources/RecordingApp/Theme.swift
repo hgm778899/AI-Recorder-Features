@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// 3.0 设计系统：统一主题色 / 渐变 / 玻璃质感。
 /// 主题色可在「设置」里切换，全局实时生效。
@@ -15,9 +18,55 @@ final class Theme: ObservableObject {
         }
     }
 
-    /// 是否浅色外观
-    @Published var isLight: Bool {
+    /// 外观模式：跟随系统 / 浅色 / 深色
+    enum AppearanceMode: String, CaseIterable {
+        case system, light, dark
+
+        var title: String {
+            switch self {
+            case .system: return String(localized: "跟随系统")
+            case .light: return String(localized: "浅色")
+            case .dark: return String(localized: "深色")
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .system: return "circle.lefthalf.filled"
+            case .light: return "sun.max.fill"
+            case .dark: return "moon.fill"
+            }
+        }
+    }
+
+    /// 当前外观模式（持久化；默认跟随系统）
+    /// 初始化期间不写盘（避免 --light/--dark 调试参数把外观模式持久化）
+    private var isBootstrapping = true
+
+    @Published var appearanceMode: AppearanceMode = .system {
+        didSet {
+            guard !isBootstrapping else { return }
+            UserDefaults.standard.set(appearanceMode.rawValue, forKey: "settings.appearanceMode")
+            // 兼容旧版本：Widget / Watch / 旧代码读 settings.appearance
+            UserDefaults.standard.set(isLight, forKey: "settings.appearance")
+        }
+    }
+
+    /// 是否浅色外观（已解析结果：跟随系统时等于系统当前外观）
+    @Published private(set) var isLight: Bool {
         didSet { UserDefaults.standard.set(isLight, forKey: "settings.appearance") }
+    }
+
+    /// 系统当前是否浅色（由 AppearanceResolver 从 SwiftUI 环境同步）
+    private var systemIsLight = true
+
+    /// 供 `preferredColorScheme` 使用：nil 表示跟随系统
+    var preferredScheme: ColorScheme? {
+        switch appearanceMode {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
 
     /// 外观切换遮罩（由 RootView 渲染）：用页面同色遮住系统级硬切，再淡出
@@ -25,23 +74,31 @@ final class Theme: ObservableObject {
     @Published var veilOpacity: Double = 0
     private var isSwitchingAppearance = false
 
-    /// 带「隐入底色」过渡的外观切换。
+    /// 切换外观模式。
     ///
-    /// `preferredColorScheme` 的系统级切换无法动画，直接改会「啪」地一下变白/变黑。
-    /// 这里先淡入一层页面底色盖住切换瞬间，切换主题后再淡出，
-    /// 观感接近系统设置里的深浅色切换。
-    func switchAppearance(to light: Bool) {
-        guard light != isLight, !isSwitchingAppearance else { return }
-        isSwitchingAppearance = true
+    /// 显式切到浅/深色时，`preferredColorScheme` 的系统级切换无法动画，
+    /// 用「先隐入页面底色 → 切换 → 淡出」掩盖硬切；切到「跟随系统」由系统负责过渡。
+    func setAppearance(_ mode: AppearanceMode) {
+        guard mode != appearanceMode, !isSwitchingAppearance else { return }
+        // 被显式指定过外观时，SwiftUI 环境里的 colorScheme 是「被强制」的值，
+        // 不能拿来当系统值 —— 这里直接读屏幕 / 应用的系统外观。
+        if mode == .system { systemIsLight = Self.currentSystemIsLight }
+        let targetLight = (mode == .system) ? systemIsLight : (mode == .light)
+        guard targetLight != isLight else {
+            appearanceMode = mode
+            return
+        }
 
-        veilColor = light
-            ? Color(red: 0.965, green: 0.965, blue: 0.972)
-            : Color(red: 0.055, green: 0.055, blue: 0.065)
+        isSwitchingAppearance = true
+        veilColor = targetLight ? Self.lightBackground : Self.darkBackground
         withAnimation(.easeIn(duration: 0.14)) { veilOpacity = 1 }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
-            withAnimation(.easeInOut(duration: 0.20)) { self.isLight = light }
+            withAnimation(.easeInOut(duration: 0.20)) {
+                self.appearanceMode = mode
+                self.isLight = targetLight
+            }
             withAnimation(.easeOut(duration: 0.28)) { self.veilOpacity = 0 }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
                 self.isSwitchingAppearance = false
@@ -49,9 +106,30 @@ final class Theme: ObservableObject {
         }
     }
 
+    /// 系统外观变化（RootView 从 SwiftUI 环境同步）：只有「跟随系统」时才跟着变
+    func syncSystemScheme(_ light: Bool) {
+        guard appearanceMode == .system else { return }
+        systemIsLight = light
+        guard isLight != light else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { isLight = light }
+    }
+
+    private static let lightBackground = Color(red: 0.965, green: 0.965, blue: 0.972)
+    private static let darkBackground = Color(red: 0.055, green: 0.055, blue: 0.065)
+
     init() {
         accentName = UserDefaults.standard.string(forKey: Self.key) ?? "pink"
-        isLight = UserDefaults.standard.integer(forKey: "settings.appearance") == 1
+
+        let storedMode = UserDefaults.standard.string(forKey: "settings.appearanceMode")
+            .flatMap(AppearanceMode.init(rawValue:))
+        let mode = storedMode ?? .system
+        switch mode {
+        case .light: isLight = true
+        case .dark: isLight = false
+        case .system: isLight = Self.currentSystemIsLight
+        }
+        systemIsLight = Self.currentSystemIsLight
+        appearanceMode = mode
 
         // 开发调试：--theme <name> / --light / --dark 启动参数临时覆盖（不落盘）
         let args = CommandLine.arguments
@@ -59,8 +137,20 @@ final class Theme: ObservableObject {
             let name = args[i + 1]
             if Self.palette.contains(where: { $0.name == name }) { accentName = name }
         }
-        if args.contains("--light") { isLight = true }
-        if args.contains("--dark") { isLight = false }
+        if args.contains("--light") { appearanceMode = .light; isLight = true }
+        if args.contains("--dark") { appearanceMode = .dark; isLight = false }
+        isBootstrapping = false
+    }
+
+    /// 系统当前外观（不受本 App 的 preferredColorScheme 强制值影响）
+    private static var currentSystemIsLight: Bool {
+        #if os(iOS)
+        return UIScreen.main.traitCollection.userInterfaceStyle != .dark
+        #elseif os(macOS)
+        return NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua
+        #else
+        return true
+        #endif
     }
 
     var accent: Color { Self.color(for: accentName) }
@@ -132,9 +222,7 @@ final class Theme: ObservableObject {
     /// 元素间距基准
     static let gap: CGFloat = 12
 
-    private static var isLightFlag: Bool {
-        UserDefaults.standard.integer(forKey: "settings.appearance") == 1
-    }
+    private static var isLightFlag: Bool { Theme.shared.isLight }
 
     /// 浅色外观（静态读取，供玻璃调色等非响应式场景使用）
     static var isLightAppearance: Bool { isLightFlag }
@@ -218,4 +306,23 @@ final class Theme: ObservableObject {
     }
 
     static let presets: [(name: String, label: String)] = palette.map { ($0.name, $0.label) }
+}
+
+/// 把系统外观（colorScheme）同步给 Theme。
+/// 挂在 WindowGroup 内容最外层，所有页面（含 demo 分支）都能跟随系统深浅色。
+private struct SystemSchemeSync: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { Theme.shared.syncSystemScheme(scheme == .light) }
+            .onChange(of: scheme) { _, newScheme in
+                Theme.shared.syncSystemScheme(newScheme == .light)
+            }
+    }
+}
+
+extension View {
+    /// 让 Theme 解析后的外观跟随系统（仅在「跟随系统」模式下生效）
+    func syncSystemColorScheme() -> some View { modifier(SystemSchemeSync()) }
 }

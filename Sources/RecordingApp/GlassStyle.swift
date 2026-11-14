@@ -22,6 +22,10 @@ enum GlassRuntime {
 }
 
 struct GlassPanel: ViewModifier {
+    // 观察主题：系统深浅色切换时卡片底色/描边要跟着重绘
+    // （只读全局静态色、自身不观察时，SwiftUI 会跳过 modifier body，出现"半浅半深"）
+    @ObservedObject private var theme = Theme.shared
+
     var radius: CGFloat = 18
     var highlight: Double = 0.9
     var stroke: Double = 0.35
@@ -115,6 +119,8 @@ struct GlassButtonStyle: ButtonStyle {
 ///
 /// un-slop：不再是胶囊，改为 10px 圆角矩形 + 发丝描边（更接近桌面软件的工具条）
 struct GlassCapsule: ViewModifier {
+    @ObservedObject private var theme = Theme.shared
+
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 12)

@@ -25,17 +25,17 @@ struct RecordingAppApp: App {
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-settings") {
                 SettingsView()
                     .environmentObject(recorder)
                     .environmentObject(store)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-teleprompter") {
                 TeleprompterDemo()
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-transcript") {
                 TranscriptPanelDemo()
@@ -45,27 +45,27 @@ struct RecordingAppApp: App {
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-cluster") {
                 DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else if args.contains("--demo-list") {                DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
             } else {
                 RootView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)
-                    .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+                    // 外观由 RootView 内部根据 Theme.preferredScheme 决定（可响应切换）
                     .tint(Theme.shared.accent)
                     .onAppear { AppReviewHelper.onLaunch() }
                     .onReceive(NotificationCenter.default.publisher(for: .showRecordSelfTest)) { _ in

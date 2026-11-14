@@ -13,7 +13,7 @@ struct TranscriptPanelDemo: View {
                 .environmentObject(recorder)
                 .environmentObject(store)
         }
-        .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
+        .preferredColorScheme(Theme.shared.preferredScheme)
         .tint(Theme.shared.accent)
     }
 }

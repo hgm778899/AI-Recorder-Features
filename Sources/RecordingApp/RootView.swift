@@ -74,9 +74,11 @@ struct RootView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .preferredColorScheme(theme.preferredScheme)
+        // 跟随系统：把当前系统外观同步给 Theme（显式浅/深色时该回调不生效）
+        .syncSystemColorScheme()
         .overlay {
-            // 外观切换过渡遮罩（Theme.switchAppearance 驱动）
+            // 外观切换过渡遮罩（Theme.setAppearance 驱动）
             theme.veilColor
                 .opacity(theme.veilOpacity)
                 .ignoresSafeArea()

@@ -25,7 +25,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(recorder)
             .environmentObject(store)
             .environmentObject(systemAudio)
-            .preferredColorScheme(.dark)
+            // 外观由 RootView 内部根据 Theme.preferredScheme 决定（跟随系统 / 浅色 / 深色）
             .tint(Theme.shared.accent)
 
         window = NSWindow(

@@ -242,10 +242,11 @@ struct SettingsView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 4)
 
-            // 外观模式：深色 / 浅色
-            HStack(spacing: 10) {
-                appearanceButton("深色", icon: "moon.fill", light: false)
-                appearanceButton("浅色", icon: "sun.max.fill", light: true)
+            // 外观模式：跟随系统 / 浅色 / 深色
+            HStack(spacing: 8) {
+                appearanceButton("跟随系统", icon: "circle.lefthalf.filled", mode: .system)
+                appearanceButton("浅色", icon: "sun.max.fill", mode: .light)
+                appearanceButton("深色", icon: "moon.fill", mode: .dark)
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
@@ -1167,29 +1168,33 @@ struct SettingsView: View {
         keywordInput = ""
     }
 
-    private func appearanceButton(_ title: String, icon: String, light: Bool) -> some View {
-        Button {
-            theme.switchAppearance(to: light)
+    private func appearanceButton(_ title: String, icon: String, mode: Theme.AppearanceMode) -> some View {
+        let selected = theme.appearanceMode == mode
+        return Button {
+            theme.setAppearance(mode)
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 12, weight: .semibold))
-                Text(title).font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(theme.isLight == light ? Theme.text() : Theme.text(0.55))
+            .foregroundStyle(selected ? Theme.text() : Theme.text(0.55))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(theme.isLight == light ? theme.accent.opacity(0.20) : Theme.surface(0.05))
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .fill(selected ? theme.accent.opacity(0.20) : Theme.surface(0.05))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(theme.isLight == light ? theme.accent.opacity(0.55) : Theme.surface(0.10), lineWidth: 1)
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .strokeBorder(selected ? theme.accent.opacity(0.55) : Theme.surface(0.10), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title)外观")
-        .accessibilityAddTraits(theme.isLight == light ? [.isSelected, .isButton] : [.isButton])
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
     }
 
     private func settingsRow(_ title: String, icon: String,
