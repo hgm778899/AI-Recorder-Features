@@ -1958,6 +1958,7 @@ struct PlayerView: View {
                 Button("Word 文档") { exportWordDoc() }
                 Button("发送到 Notion") { sendNotion() }
                 Button("发送到飞书") { sendFeishu() }
+                Button("保存到飞书文档") { saveFeishuDoc() }
                 Button("导出 Notion 格式") { exportNotionFile() }
                 Button("导出飞书格式") { exportFeishuFile() }
                 Button("导出到 Obsidian") { exportObsidian() }
@@ -2317,6 +2318,34 @@ struct PlayerView: View {
                                                           segments: segments,
                                                           duration: totalDuration)
                 showToast(String(localized: "已发送到飞书"))
+            } catch { errorText = error.localizedDescription }
+        }
+    }
+
+    /// 用飞书开放平台把当前录音写成一篇云文档（docx）
+    private func saveFeishuDoc() {
+        guard FeishuAPI.shared.isConfigured else {
+            errorText = String(localized: "请先在设置 › 同步与集成 › 飞书应用 里填写 App ID 和 App Secret")
+            return
+        }
+        Task {
+            do {
+                let url = try await FeishuAPI.shared.createMeetingDoc(
+                    title: recording.title,
+                    createdAt: recording.createdAt,
+                    duration: totalDuration,
+                    segments: segments,
+                    summary: summary,
+                    markers: recording.markers
+                )
+                if let url {
+                    #if os(iOS)
+                    UIPasteboard.general.string = url.absoluteString
+                    #endif
+                    showToast(String(localized: "已保存到飞书文档，链接已复制"))
+                } else {
+                    showToast(String(localized: "已保存到飞书文档"))
+                }
             } catch { errorText = error.localizedDescription }
         }
     }

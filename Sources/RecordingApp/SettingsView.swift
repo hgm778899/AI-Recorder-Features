@@ -10,6 +10,7 @@ struct SettingsView: View {
     @ObservedObject private var webdav = WebDAVSync.shared
     @ObservedObject private var llm = LLMSettings.shared
     @ObservedObject private var integrations = Integrations.shared
+    @ObservedObject private var feishuAPI = FeishuAPI.shared
     @ObservedObject private var customTemplates = CustomTemplates.shared
     @ObservedObject private var xf = XFYunASR.shared
     @ObservedObject private var customASR = CustomASR.shared
@@ -775,6 +776,47 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+        }
+
+        // 飞书应用（云文档 / 妙记）
+        settingsSection("飞书应用", icon: "doc.text") {
+            VStack(spacing: 8) {
+                TextField("App ID（cli_ 开头）", text: $feishuAPI.appID)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
+                    .padding(8).background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    #endif
+                SecureField("App Secret", text: $feishuAPI.appSecret)
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
+                    .padding(8).background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await feishuAPI.testConnection() }
+                    } label: {
+                        Text(feishuAPI.isTesting ? "连接中…" : "测试连接")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.text())
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(theme.accent.opacity(0.7), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(feishuAPI.isTesting)
+                    if !feishuAPI.statusText.isEmpty {
+                        Text(feishuAPI.statusText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(feishuAPI.statusText == String(localized: "连接成功") ? .green : Theme.text(0.5))
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                }
+                Text("在飞书开放平台 › 自建应用 › 凭证与基础信息获取。需要权限：docx:document、drive:drive.metadata:readonly、minutes:minutes.basic:read、minutes:minutes.media:export、minutes:minutes.transcript:export。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text(0.35))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
         }
 
         // 集成与报告

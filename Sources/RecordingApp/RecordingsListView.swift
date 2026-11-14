@@ -64,6 +64,8 @@ struct RecordingsListView: View {
     @State private var tagTarget: RecordingStore.Recording?
     @State private var showMap = false
     @State private var showKnowledge = false
+    /// 从飞书妙记导入
+    @State private var importingMinute = false
     @StateObject private var pipeline = BatchPipeline()
 
     var body: some View {
@@ -161,6 +163,12 @@ struct RecordingsListView: View {
         }
         .sheet(isPresented: $showKnowledge) {
             KnowledgeQAView().environmentObject(store)
+        }
+        .sheet(isPresented: $importingMinute) {
+            MinuteImportSheet { title in
+                showToast(String(localized: "已导入妙记：\(title)"))
+            }
+            .environmentObject(store)
         }
         .sheet(item: $subtitleFormatTarget) { rec in
             SubtitleFormatSheet(recording: rec) { fmt in
@@ -507,6 +515,11 @@ struct RecordingsListView: View {
                 showKnowledge = true
             } label: {
                 Label("问所有录音", systemImage: "books.vertical.fill")
+            }
+            Button {
+                importingMinute = true
+            } label: {
+                Label("从飞书妙记导入", systemImage: "waveform.badge.plus")
             }
             Button {
                 showSpeakerCluster = true

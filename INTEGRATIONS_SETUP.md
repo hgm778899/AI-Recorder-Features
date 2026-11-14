@@ -59,7 +59,58 @@ iOS 端已在 `Info.plist` 声明：
 - **飞书 Markdown**：播放页「导出飞书格式」生成 `*-feishu.md`，
   可直接粘贴进飞书文档（时间轴 + 说话人 + 待办）。
 
-### 妙记 API（自动转写，未内置）
+### 飞书开放平台（文档 / 妙记）—— 已内置
 
-录音豆录完自动同步到本 App 需要走飞书开放平台自建应用（`minutes` / `drive` 权限 +
-`App ID / App Secret`）。当前未内置，如需深度对接请提供自建应用凭据。
+在 **设置 › 同步与集成 › 飞书应用** 里填自建应用的 `App ID` / `App Secret`，
+点「测试连接」即可校验（App Secret 只存本机 Keychain）。
+
+**需要开通的权限**
+
+| 权限 | 用途 |
+|---|---|
+| `docx:document` | 创建并写入新版文档 |
+| `drive:drive.metadata:readonly` | 取创建后的文档链接 |
+| `drive:permission.public:write` | （可选）把文档设成组织内可阅读 |
+| `minutes:minutes.basic:read` | 读妙记标题 / 时长 |
+| `minutes:minutes.media:export` | 下载妙记音视频 |
+| `minutes:minutes.transcript:export` | 导出妙记文字记录 |
+
+**用法一：录音 → 飞书文档**
+播放页 → 分享菜单 → **保存到飞书文档**。会新建一篇 docx，按
+`摘要 / 要点 / 决议 / 待办 / 标记 / 转写全文` 分块写入（每段带时间轴与说话人），
+完成后链接自动复制到剪贴板。
+
+> 文档由应用身份创建，默认只有应用可见；代码会尽力把它设为「组织内可阅读」。
+> 若组织禁止应用改公开权限，请在飞书云文档里手动把文档共享给自己。
+
+**用法二：妙记 → 录音**
+录音列表右上角 `···` → **从飞书妙记导入** → 粘贴妙记链接或 24 位 Token。
+App 会自动：拉取标题/时长 → 下载音视频 → 入库 → 导出文字记录并拆成带时间的段落。
+
+**接口说明（均为 tenant_access_token）**
+
+```
+POST /open-apis/auth/v3/tenant_access_token/internal
+POST /open-apis/docx/v1/documents
+POST /open-apis/docx/v1/documents/{id}/blocks/{id}/children   （单次 ≤ 50 块）
+POST /open-apis/drive/v1/metas/batch_query                    （with_url=true）
+GET  /open-apis/minutes/v1/minutes/{token}
+GET  /open-apis/minutes/v1/minutes/{token}/media
+GET  /open-apis/minutes/v1/minutes/{token}/transcript?need_speaker=true&need_timestamp=true&file_format=txt
+```
+
+实现：`Sources/RecordingApp/FeishuAPI.swift`（客户端 + docx 块构造 + 妙记导入解析）、
+`Sources/RecordingApp/MinuteImportSheet.swift`（导入面板）。
+
+### 常见错误
+
+| 错误码 | 含义 | 处理 |
+|---|---|---|
+| `99991663` / `99991661` | access token 失效 | 代码会自动刷新；仍失败就检查 App ID / Secret |
+| `99991400` | 触发频率限制（3 次/秒） | 代码已按 350ms 间隔分块写入 |
+| `2091005` | 没有这篇妙记的阅读权限 | 妙记默认属于个人，需在飞书里把妙记分享给该应用 / 机器人，或改用用户身份（user_access_token） |
+| `2091003` | 妙记还在转写中 | 等飞书转写完成再导入 |
+| `970003` | 没有文档元数据权限 | 补 `drive:drive.metadata:readonly` |
+
+> 妙记的「导入云盘文件生成妙记」只能使用**用户身份**（user_access_token），
+> 需要 OAuth 授权流程，本 App 未内置；当前只做「妙记 → 本 App」方向。

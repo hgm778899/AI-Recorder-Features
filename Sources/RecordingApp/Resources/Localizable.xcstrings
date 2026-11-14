@@ -13984,6 +13984,566 @@
           }
         }
       }
+    },
+    "请先在设置里填写飞书 App ID 和 App Secret": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在设置里填写飞书 App ID 和 App Secret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please fill in the Feishu App ID and App Secret in Settings first"
+          }
+        }
+      }
+    },
+    "飞书接口错误 %lld：%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "飞书接口错误 %lld：%@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feishu API error %lld: %@"
+          }
+        }
+      }
+    },
+    "获取 tenant_access_token 失败": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取 tenant_access_token 失败"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to get tenant_access_token"
+          }
+        }
+      }
+    },
+    "正在连接…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting…"
+          }
+        }
+      }
+    },
+    "接口地址无效": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接口地址无效"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid API URL"
+          }
+        }
+      }
+    },
+    "创建飞书文档失败": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建飞书文档失败"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to create the Feishu document"
+          }
+        }
+      }
+    },
+    "妙记信息为空": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "妙记信息为空"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutes info is empty"
+          }
+        }
+      }
+    },
+    "没有拿到妙记音视频下载链接": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有拿到妙记音视频下载链接"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No download link for the Minutes media"
+          }
+        }
+      }
+    },
+    "文字记录为空或编码无法识别": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字记录为空或编码无法识别"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript is empty or uses an unsupported encoding"
+          }
+        }
+      }
+    },
+    "（还没有转写内容）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（还没有转写内容）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(No transcript yet)"
+          }
+        }
+      }
+    },
+    "（其余 %lld 段已省略）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（其余 %lld 段已省略）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(The remaining %lld segments are omitted)"
+          }
+        }
+      }
+    },
+    "正在导入中，请稍候": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在导入中，请稍候"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import in progress, please wait"
+          }
+        }
+      }
+    },
+    "妙记链接或 Token 无效": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "妙记链接或 Token 无效"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid Minutes link or token"
+          }
+        }
+      }
+    },
+    "正在读取妙记信息…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取妙记信息…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading Minutes info…"
+          }
+        }
+      }
+    },
+    "正在下载妙记音视频…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载妙记音视频…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading Minutes media…"
+          }
+        }
+      }
+    },
+    "正在导入录音…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在导入录音…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importing recording…"
+          }
+        }
+      }
+    },
+    "音频导入失败（格式不支持）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频导入失败（格式不支持）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to import audio (unsupported format)"
+          }
+        }
+      }
+    },
+    "导入后找不到这条录音": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入后找不到这条录音"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not find the imported recording"
+          }
+        }
+      }
+    },
+    "正在获取文字记录…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在获取文字记录…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching the transcript…"
+          }
+        }
+      }
+    },
+    "飞书应用": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "飞书应用"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feishu app"
+          }
+        }
+      }
+    },
+    "App ID（cli_ 开头）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App ID（cli_ 开头）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App ID (starts with cli_)"
+          }
+        }
+      }
+    },
+    "App Secret": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Secret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Secret"
+          }
+        }
+      }
+    },
+    "连接中…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接中…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting…"
+          }
+        }
+      }
+    },
+    "在飞书开放平台 › 自建应用 › 凭证与基础信息获取。需要权限：docx:document、drive:drive.metadata:readonly、minutes:minutes.basic:read、minutes:minutes.media:export、minutes:minutes.transcript:export。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在飞书开放平台 › 自建应用 › 凭证与基础信息获取。需要权限：docx:document、drive:drive.metadata:readonly、minutes:minutes.basic:read、minutes:minutes.media:export、minutes:minutes.transcript:export。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find it in Feishu Open Platform › Custom app › Credentials & Basic Info. Required scopes: docx:document, drive:drive.metadata:readonly, minutes:minutes.basic:read, minutes:minutes.media:export, minutes:minutes.transcript:export."
+          }
+        }
+      }
+    },
+    "保存到飞书文档": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到飞书文档"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Feishu doc"
+          }
+        }
+      }
+    },
+    "请先在设置 › 同步与集成 › 飞书应用 里填写 App ID 和 App Secret": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在设置 › 同步与集成 › 飞书应用 里填写 App ID 和 App Secret"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please fill in the App ID and App Secret in Settings › Sync & Integrations › Feishu app first"
+          }
+        }
+      }
+    },
+    "已保存到飞书文档，链接已复制": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存到飞书文档，链接已复制"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to a Feishu doc, link copied"
+          }
+        }
+      }
+    },
+    "已保存到飞书文档": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存到飞书文档"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to a Feishu doc"
+          }
+        }
+      }
+    },
+    "已导入妙记：%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导入妙记：%@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported Minutes: %@"
+          }
+        }
+      }
+    },
+    "从飞书妙记导入": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从飞书妙记导入"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import from Feishu Minutes"
+          }
+        }
+      }
+    },
+    "粘贴妙记链接（https://…/minutes/…）或 24 位 Token，会自动下载音视频并写入文字记录。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴妙记链接（https://…/minutes/…）或 24 位 Token，会自动下载音视频并写入文字记录。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a Minutes link (https://…/minutes/…) or a 24-character token. The media and transcript will be imported automatically."
+          }
+        }
+      }
+    },
+    "妙记链接或 Token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "妙记链接或 Token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutes link or token"
+          }
+        }
+      }
+    },
+    "请先在 设置 › 同步与集成 › 飞书应用 里填写 App ID 和 App Secret。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 设置 › 同步与集成 › 飞书应用 里填写 App ID 和 App Secret。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please fill in the App ID and App Secret in Settings › Sync & Integrations › Feishu app."
+          }
+        }
+      }
+    },
+    "导入中…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入中…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importing…"
+          }
+        }
+      }
+    },
+    "开始导入": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始导入"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start import"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
