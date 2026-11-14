@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0</string>
+	<string>4.5</string>
 	<key>CFBundleVersion</key>
-	<string>20</string>
+	<string>45</string>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>com.nick.recordingapp-ios</string>
 	<key>UISupportedInterfaceOrientations</key>

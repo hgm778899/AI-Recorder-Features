@@ -62,14 +62,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios
         PRODUCT_NAME: RecordingApp
-        MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "30"
-        DEVELOPMENT_TEAM: ""
+        MARKETING_VERSION: "4.5"
+        CURRENT_PROJECT_VERSION: "45"
+        DEVELOPMENT_TEAM: "SU9ZSVF988"
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_IDENTITY: "Apple Development"
         CODE_SIGNING_ALLOWED: YES
-        CODE_SIGNING_REQUIRED: NO
-        CODE_SIGNING_REQUIREMENT: ""
+        CODE_SIGNING_REQUIRED: YES
         INFOPLIST_FILE: Sources/RecordingAppiOS/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "5.0"
@@ -89,12 +88,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.shared
         PRODUCT_NAME: RecordingShared
-        MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "30"
+        MARKETING_VERSION: "4.5"
+        CURRENT_PROJECT_VERSION: "45"
+        DEVELOPMENT_TEAM: "SU9ZSVF988"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_ALLOWED: YES
-        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_REQUIRED: YES
         SKIP_INSTALL: YES
         DEFINES_MODULE: YES
         SWIFT_VERSION: "5.0"
@@ -112,13 +112,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.widget
         PRODUCT_NAME: RecordingWidget
-        MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "30"
+        MARKETING_VERSION: "4.5"
+        CURRENT_PROJECT_VERSION: "45"
+        DEVELOPMENT_TEAM: "SU9ZSVF988"
         INFOPLIST_FILE: Sources/RecordingWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
         CODE_SIGNING_ALLOWED: YES
-        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_REQUIRED: YES
         SKIP_INSTALL: YES
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
@@ -136,14 +138,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.watchkitapp
         PRODUCT_NAME: RecordingWatch
-        MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "30"
+        MARKETING_VERSION: "4.5"
+        CURRENT_PROJECT_VERSION: "45"
+        DEVELOPMENT_TEAM: "SU9ZSVF988"
         INFOPLIST_FILE: Sources/RecordingWatch/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_ALLOWED: YES
-        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_REQUIRED: YES
         SKIP_INSTALL: YES
         SWIFT_VERSION: "5.0"
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
