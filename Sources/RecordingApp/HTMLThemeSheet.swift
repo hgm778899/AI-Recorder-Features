@@ -171,7 +171,7 @@ struct HTMLThemeSheet: View {
                                                 .foregroundStyle(.white)
                                         }
                                     }
-                                    .overlay(Circle().strokeBorder(Theme.text(0.15), lineWidth: 1))
+                                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(p.label)
@@ -221,7 +221,7 @@ struct HTMLThemeSheet: View {
                             RoundedRectangle(cornerRadius: 6)
                                 .fill(Color(hex: theme.background) ?? .white)
                                 .frame(width: 40, height: 18)
-                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.hairline, lineWidth: 1))
                             Text(String(localized: "导出文件会使用这套配色"))
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.text(0.45))
@@ -373,7 +373,7 @@ struct HTMLThemeSheet: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .background(Theme.surface(0.06), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                         .padding(.bottom, 16)
                 }
             }

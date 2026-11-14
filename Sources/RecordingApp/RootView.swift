@@ -96,7 +96,7 @@ struct RootView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .background(Theme.surface(0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.surface(0.15), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                 .padding(.top, 12)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .zIndex(10)

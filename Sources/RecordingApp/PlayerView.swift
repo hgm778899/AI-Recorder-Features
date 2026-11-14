@@ -471,9 +471,9 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.text(0.9))
-                    .frame(width: 32, height: 32)
-                    .background(Theme.surface(0.08), in: Circle())
+                    .foregroundStyle(Theme.icon())
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .a11y("返回", hint: "关闭播放页")
@@ -484,10 +484,10 @@ struct PlayerView: View {
                 exportVideo()
             } label: {
                 Image(systemName: "film")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text(0.8))
-                    .frame(width: 30, height: 30)
-                    .background(Theme.surface(0.07), in: Circle())
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.icon())
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("导出波形+字幕视频")
@@ -497,10 +497,10 @@ struct PlayerView: View {
                 shareCard()
             } label: {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text(0.8))
-                    .frame(width: 30, height: 30)
-                    .background(Theme.surface(0.07), in: Circle())
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.icon())
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("生成分享卡片")
@@ -1657,7 +1657,7 @@ struct PlayerView: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .bold))
                 }
-                .foregroundStyle(Theme.text(0.8))
+                .foregroundStyle(Theme.icon())
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(Theme.surface(0.06), in: Capsule())
@@ -1808,7 +1808,7 @@ struct PlayerView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.surface(0.055)))
-                .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1964,11 +1964,11 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "square.and.arrow.up.on.square")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text(0.8))
+                    .foregroundStyle(Theme.icon())
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.hairline, lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -1983,7 +1983,7 @@ struct PlayerView: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .medium))
                 Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium))
             }
-            .foregroundStyle(Theme.text(0.8))
+            .foregroundStyle(Theme.icon())
             // 不给 maxWidth: .infinity —— FlowRow 里会导致无法换行、被裁切
             .frame(minWidth: 58)
             .padding(.vertical, 8)
@@ -2394,11 +2394,11 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text(0.8))
+                    .foregroundStyle(Theme.icon())
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: Theme.cardRadius).fill(Theme.surface(0.055)))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.surface(0.2), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.hairline, lineWidth: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -2413,7 +2413,7 @@ struct PlayerView: View {
                 .foregroundStyle(s.score > 0.6 ? Color.green : (s.score < 0.4 ? Color.orange : Color.cyan))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text("情绪·\(s.label)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text(0.8))
+                    Text("情绪·\(s.label)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.icon())
                     Text("\(Int(s.score * 100))% 积极").font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text(0.5))
                 }
                 if !s.note.isEmpty {
@@ -3041,7 +3041,7 @@ struct PlayerView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 6)
         .background(Capsule().fill(highlighted ? theme.accent.opacity(0.16) : Theme.surface(0.07)))
-        .overlay(Capsule().strokeBorder(Theme.surface(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
     }
 
     private func actionButton(icon: String, title: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
@@ -3057,7 +3057,7 @@ struct PlayerView: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.surface(0.06)))
             .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(highlighted ? theme.accent.opacity(0.5) : Theme.surface(0.2), lineWidth: 1))
+                .strokeBorder(highlighted ? theme.accent.opacity(0.5) : Theme.hairline, lineWidth: 1))
             
         }
         .buttonStyle(.plain)
@@ -3067,10 +3067,10 @@ struct PlayerView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: size * 0.42, weight: .medium))
-                .foregroundStyle(Theme.text(0.8))
+                .foregroundStyle(Theme.icon())
                 .frame(width: size, height: size)
-                .background(Theme.surface(0.07), in: Circle())
-                .overlay(Circle().strokeBorder(Theme.surface(0.08), lineWidth: 1))
+                .background(Theme.card, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(icon == "gobackward.15" ? "后退15秒" : (icon == "goforward.15" ? "前进15秒" : icon))

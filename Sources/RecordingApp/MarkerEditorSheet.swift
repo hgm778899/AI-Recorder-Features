@@ -147,7 +147,8 @@ struct MarkerEditorSheet: View {
                         marker.colorIndex = -1
                     } label: {
                         Circle()
-                            .strokeBorder(Theme.text(0.3), lineWidth: marker.colorIndex == -1 ? 2 : 1)
+                            .strokeBorder(marker.colorIndex == -1 ? Theme.accentHairline : Theme.hairline,
+                                              lineWidth: marker.colorIndex == -1 ? 2 : 1)
                             .overlay {
                                 Image(systemName: "link")
                                     .font(.system(size: 10, weight: .semibold))

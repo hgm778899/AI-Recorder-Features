@@ -414,7 +414,7 @@ struct RecordingsListView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(highlighted ? theme.accent : Theme.text(0.62))
+                .foregroundStyle(highlighted ? theme.accent : Theme.icon())
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
@@ -438,7 +438,7 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: "arrow.up.arrow.down")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.text(0.62))
+                .foregroundStyle(Theme.icon())
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
@@ -477,7 +477,7 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: store.isInICloudDrive ? "icloud.fill" : "icloud")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(store.isInICloudDrive ? theme.accent : Theme.text(0.62))
+                .foregroundStyle(store.isInICloudDrive ? theme.accent : Theme.icon())
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
@@ -521,7 +521,7 @@ struct RecordingsListView: View {
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.text(0.62))
+                .foregroundStyle(Theme.icon())
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
@@ -679,7 +679,7 @@ struct RecordingsListView: View {
             .padding(.vertical, 5)
             .background(Capsule().fill(Theme.surface(0.055)))
             .overlay(Capsule().fill(Theme.surface(0.06)))
-            .overlay(Capsule().strokeBorder(Theme.surface(0.2), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -1652,9 +1652,9 @@ private struct RecordingRow: View {
                 Button(action: onDelete) {
                     Image(systemName: "trash")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.5))
+                        .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.45))
                         .padding(6)
-                        .background(Theme.surface(0.06), in: Circle())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

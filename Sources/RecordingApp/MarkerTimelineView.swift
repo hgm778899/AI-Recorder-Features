@@ -124,7 +124,7 @@ struct MarkerTimelineView: View {
                             .overlay {
                                 if isSelected {
                                     Circle()
-                                        .strokeBorder(Theme.text(0.95), lineWidth: 2)
+                                        .strokeBorder(Theme.accentHairline, lineWidth: 2)
                                         .frame(width: isDragging ? 20 : 14, height: isDragging ? 20 : 14)
                                 } else if isDragging {
                                     Circle()

@@ -145,7 +145,7 @@ struct IconPicker: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.shared.accent)
                 .frame(width: 28, height: 28)
-                .background(Theme.shared.accent.opacity(0.12), in: Circle())
+                .background(Theme.shared.accent.opacity(0.10), in: Circle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

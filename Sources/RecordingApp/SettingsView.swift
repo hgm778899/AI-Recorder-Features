@@ -200,8 +200,8 @@ struct SettingsView: View {
                             .overlay(
                                 Circle().strokeBorder(
                                     theme.accentName == preset.name
-                                        ? AnyShapeStyle(Theme.text(0.9))
-                                        : AnyShapeStyle(Theme.surface(0.10)),
+                                        ? AnyShapeStyle(Theme.accentHairline)
+                                        : AnyShapeStyle(Theme.hairline),
                                     lineWidth: theme.accentName == preset.name ? 2 : 1)
                             )
                             .overlay {
@@ -814,11 +814,11 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Theme.surface(0.06))
+                        .fill(Theme.surface(0.035))
                         .frame(width: 24, height: 24)
                     Image(systemName: icon)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Theme.text(0.55))
+                        .foregroundStyle(Theme.icon())
                 }
                 Text(title)
                     .font(.system(size: 14, weight: .bold))
@@ -858,7 +858,7 @@ struct SettingsView: View {
                             .fill(MarkerPalette.color(at: g.colorIndex))
                             .frame(width: 18, height: 18)
                             .overlay {
-                                Circle().strokeBorder(Theme.surface(0.2), lineWidth: 1)
+                                Circle().strokeBorder(Theme.hairline, lineWidth: 1)
                             }
                     }
                     .menuStyle(.borderlessButton)

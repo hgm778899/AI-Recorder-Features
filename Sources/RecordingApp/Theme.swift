@@ -56,6 +56,15 @@ final class Theme: ObservableObject {
         isLightFlag ? Color.black.opacity(opacity * 0.85) : Color.white.opacity(opacity)
     }
 
+    /// 次级图标色（浅色模式：中性灰；深色模式：淡白）
+    ///
+    /// 图标不应与正文同权重 —— 用接近正文但更淡的中性灰，
+    /// 避免在浅色背景上出现"黑边"般的观感。
+    static func icon(_ opacity: Double = 1) -> Color {
+        isLightFlag ? Color(red: 0.45, green: 0.45, blue: 0.50).opacity(opacity)
+                    : Color.white.opacity(0.62 * opacity)
+    }
+
     /// 页面底色（un-slop：中性灰，不带色相）
     static var pageBackground: Color {
         isLightFlag ? Color(red: 0.965, green: 0.965, blue: 0.972)
@@ -72,6 +81,20 @@ final class Theme: ObservableObject {
     static var cardBorder: Color {
         isLightFlag ? Color.black.opacity(0.075)
                     : Color.white.opacity(0.09)
+    }
+
+    /// 控件描边（图标按钮 / 胶囊 / 小方块）
+    ///
+    /// 与 cardBorder 区分：控件描边略明显一点，但仍保持"发丝"级别。
+    /// 浅色模式必须用低透明度黑色，否则在浅色卡片上会变成明显的黑边。
+    static var hairline: Color {
+        isLightFlag ? Color.black.opacity(0.10)
+                    : Color.white.opacity(0.13)
+    }
+
+    /// 选中态描边（跟随强调色）
+    static var accentHairline: Color {
+        Theme.shared.accent.opacity(0.45)
     }
 
     /// 卡片圆角上限（un-slop：8~12，不再用 18~26）

@@ -144,7 +144,7 @@ struct ShareCardView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(Theme.surface(0.12), lineWidth: 1)
+                .strokeBorder(Theme.hairline, lineWidth: 1)
         )
         
     }

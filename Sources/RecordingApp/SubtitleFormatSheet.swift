@@ -94,7 +94,7 @@ struct SubtitleFormatSheet: View {
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Theme.surface(0.10), lineWidth: 1)
+                                .strokeBorder(Theme.hairline, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)

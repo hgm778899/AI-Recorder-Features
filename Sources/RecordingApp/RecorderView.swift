@@ -348,7 +348,7 @@ struct RecorderView: View {
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text(0.8))
+                .foregroundStyle(Theme.icon())
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .background(Capsule().fill(Theme.surface(0.055)))
         }
@@ -477,7 +477,7 @@ struct LiveCaptionToggle: View {
                 )
                 .overlay(
                     Capsule().strokeBorder(
-                        showLiveCaptions ? theme.accent.opacity(0.6) : Theme.surface(0.2),
+                        showLiveCaptions ? theme.accent.opacity(0.6) : Theme.hairline,
                         lineWidth: 1
                     )
                 )
@@ -916,7 +916,7 @@ struct TimerPanelButton: View {
             )
             .overlay(
                 Capsule().strokeBorder(
-                    showTimerPanel ? Theme.shadeBright.opacity(0.6) : Theme.surface(0.2),
+                    showTimerPanel ? Theme.shadeBright.opacity(0.6) : Theme.hairline,
                     lineWidth: 1
                 )
             )
@@ -1092,7 +1092,7 @@ struct TimerPanel: View {
                         Circle()
                             .fill(segmentSilence ? Color.cyan : Theme.surface(0.15))
                             .frame(width: 22, height: 22)
-                            .overlay(Circle().strokeBorder(segmentSilence ? Color.cyan : Theme.surface(0.2), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(segmentSilence ? Color.cyan : Theme.hairline, lineWidth: 1))
                             .overlay(
                                 Image(systemName: segmentSilence ? "checkmark" : "")
                                     .font(.system(size: 12, weight: .bold))
