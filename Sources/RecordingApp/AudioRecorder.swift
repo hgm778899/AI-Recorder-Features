@@ -61,6 +61,15 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private var deviceInput: AVCaptureDeviceInput?
     private var audioOutput: AVCaptureAudioDataOutput?
 
+    /// iOS 采集走 AVAudioEngine（AVCaptureSession 在真机上出现「会话在跑但收不到采样块」）
+    private var audioEngine: AVAudioEngine?
+    /// 采集回调计数（诊断：区分「回调没来」和「回调来了但样本为 0」）
+    private var captureCallbackCount = 0
+    private var lastCaptureAt: TimeInterval = 0
+    private var captureFormatDescription: String = ""
+    /// installTap 是否已挂上（removeTap 对没有 tap 的节点会抛异常）
+    private var engineTapInstalled = false
+
     private var audioFile: AVAudioFile?
     private var audioFileFramePosition: AVAudioFramePosition = 0
     private var recordingURL: URL?
@@ -136,6 +145,12 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     deinit {
+        #if os(iOS)
+        if let engine = audioEngine {
+            if engineTapInstalled { engine.inputNode.removeTap(onBus: 0) }
+            engine.stop()
+        }
+        #endif
         if let disconnectObserver {
             NotificationCenter.default.removeObserver(disconnectObserver)
         }
@@ -192,17 +207,23 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         guard !isRecording else { return }
         guard await requestPermission() else { throw RecorderError.permissionDenied }
 
-        // iOS: 配置 AVAudioSession（降噪/回声消除/低延迟）
+        // iOS: 配置 AVAudioSession（录音模式，不要 .mixWithOthers ——
+        // 混合模式下采集端可能拿不到麦克风，表现为会话在跑但永远收不到采样块）
         #if os(iOS)
         let audioSession = AVAudioSession.sharedInstance()
-        try? audioSession.setCategory(.playAndRecord, mode: .default,
-                                      options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
-        try? audioSession.setPreferredIOBufferDuration(0.005)
+        try? audioSession.setCategory(.playAndRecord, mode: .measurement,
+                                      options: [.allowBluetooth, .defaultToSpeaker])
+        try? audioSession.setPreferredSampleRate(48000)
+        try? audioSession.setPreferredIOBufferDuration(0.02)
         try? audioSession.setActive(true)
         #endif
 
         let cafURL = url.deletingPathExtension().appendingPathExtension("caf")
 
+        #if os(iOS)
+        // AVAudioEngine + installTap：iOS 上最稳的采集方式
+        try await startEngineCapture(device: device, to: cafURL)
+        #else
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             sessionQueue.async { [weak self] in
                 guard let self else {
@@ -211,9 +232,6 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                 }
                 do {
                     let session = AVCaptureSession()
-                    #if os(iOS)
-                    session.sessionPreset = .high
-                    #endif
 
                     let input = try AVCaptureDeviceInput(device: device)
                     guard session.canAddInput(input) else { throw RecorderError.cannotAddInput }
@@ -244,6 +262,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                 }
             }
         }
+        #endif
 
         await MainActor.run {
             self.isRecording = true
@@ -297,6 +316,44 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// 采集是否正在运行（诊断用）
+    var isCaptureRunning: Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        #if os(iOS)
+        if let engine = audioEngine { return engine.isRunning }
+        #endif
+        return session?.isRunning ?? false
+    }
+
+    /// 采集诊断快照（自检 / 问题排查用）
+    struct CaptureDiagnostics {
+        let running: Bool
+        let callbacks: Int
+        let secondsSinceLastCapture: Double?
+        let level: Float
+        let frames: AVAudioFramePosition
+        let format: String
+    }
+
+    var diagnostics: CaptureDiagnostics {
+        stateLock.lock(); defer { stateLock.unlock() }
+        let running: Bool
+        #if os(iOS)
+        running = audioEngine?.isRunning ?? (session?.isRunning ?? false)
+        #else
+        running = session?.isRunning ?? false
+        #endif
+        let since = lastCaptureAt > 0 ? Date().timeIntervalSince1970 - lastCaptureAt : nil
+        return CaptureDiagnostics(
+            running: running,
+            callbacks: captureCallbackCount,
+            secondsSinceLastCapture: since,
+            level: latestLevel,
+            frames: audioFileFramePosition,
+            format: captureFormatDescription
+        )
+    }
+
     /// 录音中打一个标记
     func addMarkerNow() {
         addMarkerNow(group: "")
@@ -317,14 +374,28 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     func pause() {
         guard isRecording, !isPaused else { return }
         stateLock.lock(); pausedFlag = true; stateLock.unlock()
-        sessionQueue.async { [weak self] in self?.session?.stopRunning() }
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            #if os(iOS)
+            self.audioEngine?.pause()
+            #else
+            self.session?.stopRunning()
+            #endif
+        }
         isPaused = true
     }
 
     func resume() {
         guard isRecording, isPaused else { return }
         stateLock.lock(); pausedFlag = false; stateLock.unlock()
-        sessionQueue.async { [weak self] in self?.session?.startRunning() }
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            #if os(iOS)
+            try? self.audioEngine?.start()
+            #else
+            self.session?.startRunning()
+            #endif
+        }
         isPaused = false
     }
 
@@ -357,15 +428,25 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         }
         #endif
 
-        // iOS: 停用 AudioSession
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
-
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             sessionQueue.async { [weak self] in
                 guard let self else { cont.resume(); return }
+                #if os(iOS)
+                // 先停采集，再释放文件（否则会丢失尾部样本）
+                self.stateLock.lock()
+                let engine = self.audioEngine
+                self.audioEngine = nil
+                self.stateLock.unlock()
+                if let engine {
+                    if self.engineTapInstalled {
+                        engine.inputNode.removeTap(onBus: 0)
+                    }
+                    engine.stop()
+                }
+                self.engineTapInstalled = false
+                #else
                 self.session?.stopRunning()
+                #endif
                 self.captureQueue.sync { }        // 排空进行中的回调，确保写完
                 self.stateLock.lock()
                 self.audioFile = nil              // 释放即关闭并落盘
@@ -378,6 +459,11 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                 cont.resume()
             }
         }
+
+        // iOS: 采集停止后再停用 AudioSession（提前停用会让尾部写入失败）
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
 
         return url
     }
@@ -475,7 +561,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
         // 自动分段（按静音）
         if segmentBySilence {
-            let silenceThreshold: Float = 0.02  // RMS 低于此值视为静音
+            let silenceThreshold: Float = 0.30  // 显示电平低于此值视为静音（约 -41 dBFS）
             if level < silenceThreshold {
                 if silenceStartTime == nil {
                     silenceStartTime = elapsed
@@ -531,7 +617,7 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         let rms = Self.rms(of: sampleBuffer)
         let peak = Self.peak(of: sampleBuffer)
         stateLock.lock()
-        latestLevel = min(1.0, rms * 2.2)
+        latestLevel = Self.displayLevel(fromRMS: rms)
         if peak >= 0.99 { clippedAt = Date().timeIntervalSince1970 }
         stateLock.unlock()
 
@@ -721,6 +807,16 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         }
     }
 
+    /// 把 RMS 映射成 0…1 的显示电平（对数刻度）。
+    ///
+    /// 线性 rms*2.2 在正常说话时只有 0.02~0.05，波形看起来像死的一样；
+    /// 用 dBFS 刻度（-60…0 dB → 0…1）更接近系统录音机的观感。
+    static func displayLevel(fromRMS rms: Float) -> Float {
+        guard rms > 0.00005 else { return 0 }          // 低于约 -86 dBFS 视为无声
+        let db = 20 * log10f(rms)
+        return min(1, max(0, (db + 60) / 60))
+    }
+
     /// RMS（只看第 0 声道，抽样）
     static func rms(of sampleBuffer: CMSampleBuffer) -> Float {
         let frames = CMSampleBufferGetNumSamples(sampleBuffer)
@@ -791,3 +887,202 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         return peak
     }
 }
+
+#if os(iOS)
+// MARK: - iOS 采集：AVAudioEngine + installTap
+//
+// 真机实测 AVCaptureSession 会出现「startRunning 成功、isRunning 为真，
+// 但一次采样回调都不来」的情况（录音文件 0 字节）。AVAudioEngine 的
+// installTap 直接挂在输入节点上，是 iOS 上最稳的采集方式。
+extension AudioRecorder {
+
+    func startEngineCapture(device: AVCaptureDevice, to url: URL) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            sessionQueue.async { [weak self] in
+                guard let self else {
+                    cont.resume(throwing: RecorderError.noDevice)
+                    return
+                }
+                do {
+                    let audioSession = AVAudioSession.sharedInstance()
+                    // 切到用户选中的输入端口（外接 / 蓝牙麦克风）
+                    // AVCaptureDevice 的 uniqueID 与 AVAudioSession 的 port.uid 不是同一套标识，
+                    // 因此再按名称兜底匹配一次。
+                    if let port = audioSession.availableInputs?.first(where: {
+                        $0.uid == device.uniqueID || $0.portName == device.localizedName
+                    }) {
+                        try? audioSession.setPreferredInput(port)
+                    }
+
+                    let engine = AVAudioEngine()
+                    let inputNode = engine.inputNode
+                    let format = inputNode.outputFormat(forBus: 0)
+                    guard format.sampleRate > 0, format.channelCount > 0 else {
+                        throw RecorderError.noDevice
+                    }
+
+                    // 用采集节点的真实格式建文件，避免重采样导致的变调/变速
+                    let settings: [String: Any] = [
+                        AVFormatIDKey: kAudioFormatLinearPCM,
+                        AVSampleRateKey: format.sampleRate,
+                        AVNumberOfChannelsKey: Int(format.channelCount),
+                        AVLinearPCMBitDepthKey: 32,
+                        AVLinearPCMIsFloatKey: true,
+                        AVLinearPCMIsBigEndianKey: false,
+                        AVLinearPCMIsNonInterleaved: true
+                    ]
+                    let file = try AVAudioFile(forWriting: url,
+                                               settings: settings,
+                                               commonFormat: .pcmFormatFloat32,
+                                               interleaved: false)
+
+                    self.stateLock.lock()
+                    self.waveformBuffer.removeAll(keepingCapacity: true)
+                    self.latestLevel = 0
+                    self.recordingURL = url
+                    self.audioFile = file
+                    self.audioFileFramePosition = 0
+                    self.recordingFlag = true
+                    self.pausedFlag = false
+                    self.captureCallbackCount = 0
+                    self.lastCaptureAt = 0
+                    self.captureFormatDescription =
+                        "\(Int(format.sampleRate))Hz \(format.channelCount)ch \(file.processingFormat.isInterleaved ? "interleaved" : "planar")"
+                    self.audioEngine = engine
+                    self.stateLock.unlock()
+
+                    inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+                        guard let self else { return }
+                        // 同步到 captureQueue：串行写文件，且 stop() 能排空未完成的回调
+                        self.captureQueue.sync { self.handleEngineBuffer(buffer) }
+                    }
+                    self.stateLock.lock()
+                    self.engineTapInstalled = true
+                    self.stateLock.unlock()
+
+                    engine.prepare()
+                    try engine.start()
+                    cont.resume()
+                } catch {
+                    self.stateLock.lock()
+                    let engine = self.audioEngine
+                    self.audioEngine = nil
+                    self.audioFile = nil
+                    self.recordingFlag = false
+                    self.stateLock.unlock()
+                    if self.engineTapInstalled, let engine {
+                        engine.inputNode.removeTap(onBus: 0)
+                        engine.stop()
+                    }
+                    self.engineTapInstalled = false
+                    cont.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// AVAudioEngine 输入回调：电平 + 落盘 + 喂实时字幕
+    private func handleEngineBuffer(_ incoming: AVAudioPCMBuffer) {
+        stateLock.lock()
+        captureCallbackCount &+= 1
+        lastCaptureAt = Date().timeIntervalSince1970
+        let recording = recordingFlag
+        let paused = pausedFlag
+        let file = audioFile
+        stateLock.unlock()
+
+        guard recording, !paused, incoming.frameLength > 0, let file else { return }
+
+        let rms = Self.rms(of: incoming)
+        let peak = Self.peak(of: incoming)
+        stateLock.lock()
+        latestLevel = Self.displayLevel(fromRMS: rms)
+        if peak >= 0.99 { clippedAt = Date().timeIntervalSince1970 }
+        stateLock.unlock()
+
+        let buffer: AVAudioPCMBuffer
+        if incoming.format == file.processingFormat {
+            buffer = incoming
+        } else if let converted = Self.convert(incoming, to: file.processingFormat) {
+            buffer = converted
+        } else {
+            return
+        }
+
+        if enableAGC { applyAGC(to: buffer) }
+        // 高通滤波：去掉直流偏移和极低频电流声
+        applyHighpass(to: buffer)
+
+        stateLock.lock()
+        let pos = audioFileFramePosition
+        stateLock.unlock()
+
+        file.framePosition = pos
+        do {
+            try file.write(from: buffer)
+            stateLock.lock()
+            audioFileFramePosition = pos + AVAudioFramePosition(buffer.frameLength)
+            stateLock.unlock()
+        } catch {
+            // 写失败不打断录音
+        }
+
+        if let liveTranscriber, let speechBuffer = LiveTranscriber.convertToSpeechFormat(buffer) {
+            liveTranscriber.feed(buffer: speechBuffer)
+        }
+    }
+
+    /// RMS（只取第 0 声道，抽样计算）
+    static func rms(of buffer: AVAudioPCMBuffer) -> Float {
+        guard let chans = buffer.floatChannelData else { return 0 }
+        let n = Int(buffer.frameLength)
+        guard n > 0 else { return 0 }
+        let step = max(1, n / 2048)
+        var sum: Float = 0
+        var i = 0
+        while i < n {
+            let v = chans[0][i]
+            sum += v * v
+            i += step
+        }
+        let count = (n + step - 1) / step
+        guard count > 0 else { return 0 }
+        return sqrtf(max(0, sum / Float(count)))
+    }
+
+    /// 峰值（用于削波检测）
+    static func peak(of buffer: AVAudioPCMBuffer) -> Float {
+        guard let chans = buffer.floatChannelData else { return 0 }
+        let n = Int(buffer.frameLength)
+        guard n > 0 else { return 0 }
+        var peak: Float = 0
+        for ch in 0..<Int(buffer.format.channelCount) {
+            var p: Float = 0
+            vDSP_maxmgv(chans[ch], 1, &p, vDSP_Length(n))
+            peak = max(peak, p)
+        }
+        return peak
+    }
+
+    /// PCM 格式转换（仅当文件处理格式与采集格式不一致时用到）
+    static func convert(_ input: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard let converter = AVAudioConverter(from: input.format, to: format) else { return nil }
+        let ratio = format.sampleRate / max(1, input.format.sampleRate)
+        let capacity = AVAudioFrameCount(Double(input.frameLength) * ratio) + 16
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+        var error: NSError?
+        var supplied = false
+        let status = converter.convert(to: out, error: &error) { _, outStatus in
+            if supplied {
+                outStatus.pointee = .noDataNow
+                return nil
+            }
+            supplied = true
+            outStatus.pointee = .haveData
+            return input
+        }
+        guard status != .error, out.frameLength > 0 else { return nil }
+        return out
+    }
+}
+#endif

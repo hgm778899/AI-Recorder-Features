@@ -335,7 +335,20 @@ struct SettingsView: View {
                 Text("4.5 (45)")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.text(0.6))
+                    #if os(iOS)
+                    // 长按版本号 → 录音链路诊断（检查麦克风采集是否真的在出数据）
+                    .onLongPressGesture(minimumDuration: 1.0) {
+                        NotificationCenter.default.post(name: .showRecordSelfTest, object: nil)
+                    }
+                    #endif
             }
+            #if os(iOS)
+            Text("长按版本号可运行录音诊断（检查麦克风采集是否正常）")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.3))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+            #endif
             settingsRow("数据", icon: "lock.shield") {
                 Text("仅存本机 · 不上传")
                     .font(.system(size: 11, weight: .medium))
@@ -1112,8 +1125,9 @@ struct SettingsView: View {
         keywordInput = ""
     }
 
-    private func appearanceButton(_ title: String, icon: String, light: Bool) -> some View {        Button {
-            withAnimation(.easeInOut(duration: 0.25)) { theme.isLight = light }
+    private func appearanceButton(_ title: String, icon: String, light: Bool) -> some View {
+        Button {
+            theme.switchAppearance(to: light)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 12, weight: .semibold))

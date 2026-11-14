@@ -245,12 +245,16 @@ final class RecordingStore: ObservableObject {
         var count = 0
         for src in urls {
             let ext = src.pathExtension.lowercased()
-            let allowed = ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac"]
+            let allowed = ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac", "m4b", "amr"]
             guard allowed.contains(ext) else { continue }
             let dest = uniqueDestination(for: src.lastPathComponent, in: folder)
             do {
                 try FileManager.default.copyItem(at: src, to: dest)
                 count += 1
+                // 「分享到本 App」产生的 Documents/Inbox 临时副本：导入后清掉，避免重复占空间
+                if src.path.contains("/Documents/Inbox/") {
+                    try? FileManager.default.removeItem(at: src)
+                }
             } catch { continue }
 
             let attrs = try? FileManager.default.attributesOfItem(atPath: dest.path)

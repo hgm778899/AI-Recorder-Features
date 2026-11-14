@@ -76,6 +76,13 @@ struct RootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(theme.isLight ? .light : .dark)
         .overlay {
+            // 外观切换过渡遮罩（Theme.switchAppearance 驱动）
+            theme.veilColor
+                .opacity(theme.veilOpacity)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+        .overlay {
             if privacy.isLocked { lockScreen }
         }
         .sheet(isPresented: $showOnboarding) { OnboardingView() }
@@ -100,6 +107,16 @@ struct RootView: View {
                 .padding(.top, 12)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .zIndex(10)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .externalAudioImported)) { note in
+            let n = note.object as? Int ?? 1
+            withAnimation(.easeInOut(duration: 0.25)) { tab = .list }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                shareToast = String(localized: "已导入 \(n) 个音频")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                withAnimation(.easeOut(duration: 0.25)) { shareToast = nil }
             }
         }
         .onChange(of: shareImporter.pendingLink) { _, link in
@@ -231,4 +248,11 @@ struct RootView: View {
         return false
         #endif
     }
+}
+
+extension Notification.Name {
+    /// 从外部 App 导入音频完成（object 为导入数量）
+    static let externalAudioImported = Notification.Name("audio.externalImported")
+    /// 打开录音链路诊断（设置里长按版本号触发）
+    static let showRecordSelfTest = Notification.Name("record.showSelfTest")
 }

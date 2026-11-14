@@ -8,11 +8,14 @@ struct RecordingAppApp: App {
     @StateObject private var recorder = AudioRecorder()
     @StateObject private var store = RecordingStore()
     @StateObject private var systemAudio = SystemAudioRecorder()
+    @State private var showSelfTest = false
 
     var body: some Scene {
         WindowGroup {
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("--demo-player") || args.contains("--demo-ai")
+            if args.contains("--selftest-record") {
+                RecordSelfTest()
+            } else if args.contains("--demo-player") || args.contains("--demo-ai")
                 || args.contains("--demo-details") || args.contains("--demo-tools")
                 || args.contains("--demo-find") || args.contains("--demo-marker")
                 || args.contains("--demo-regex") || args.contains("--demo-fuzzy")
@@ -65,9 +68,28 @@ struct RecordingAppApp: App {
                     .preferredColorScheme(Theme.shared.isLight ? .light : .dark)
                     .tint(Theme.shared.accent)
                     .onAppear { AppReviewHelper.onLaunch() }
+                    .onReceive(NotificationCenter.default.publisher(for: .showRecordSelfTest)) { _ in
+                        showSelfTest = true
+                    }
+                    .sheet(isPresented: $showSelfTest) {
+                        RecordSelfTest()
+                            .presentationDetents([.medium, .large])
+                    }
                     .onOpenURL { url in
-                        // 模板分享链接导入
-                        TemplateShareImporter.shared.handle(url: url)
+                        // 1) 模板分享链接
+                        if TemplateShareImporter.shared.handle(url: url) { return }
+                        // 2) 外部音频 / 视频文件（飞书、录音豆、文件 App 等「用其他应用打开」）
+                        if url.isFileURL {
+                            let scoped = url.startAccessingSecurityScopedResource()
+                            Task { @MainActor in
+                                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                                let n = await store.importMedia(urls: [url])
+                                if n > 0 {
+                                    // 导入后自动切到列表页
+                                    NotificationCenter.default.post(name: .externalAudioImported, object: n)
+                                }
+                            }
+                        }
                     }
             }
         }

@@ -27,19 +27,52 @@ final class EnginePlayer: NSObject, ObservableObject, @unchecked Sendable {
 
     var totalDuration: Double { duration }
 
-    func load(url: URL) throws {
-        let f = try AVAudioFile(forReading: url)
-        file = f
-        let sr = f.processingFormat.sampleRate
-        duration = sr > 0 ? Double(f.length) / sr : 0
-        if !engine.isRunning {
+    /// 播放前确保音频会话可用。
+    ///
+    /// 录音结束后 `AVAudioSession` 会被 `setActive(false)`；不重新激活会出现
+    /// 「进度条在走、但没有声音」。录音时类别是 `.playAndRecord`，播放前也要切回
+    /// `.playback`，否则会路由到听筒且音量很小。
+    private func activateAudioSession() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback {
+            if engine.isRunning { engine.stop() }
+            try? session.setCategory(.playback, mode: .default, options: [])
+        }
+        try? session.setActive(true)
+        #endif
+    }
+
+    /// 启动引擎；采样率变化（录音 48k ↔ 播放 44.1k）导致启动失败时重连音频图
+    private func ensureEngineRunning() throws {
+        guard !engine.isRunning else { return }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            engine.stop()
+            engine.disconnectNodeOutput(playerNode)
+            engine.disconnectNodeOutput(pitchUnit)
+            engine.connect(playerNode, to: pitchUnit, format: nil)
+            engine.connect(pitchUnit, to: engine.mainMixerNode, format: nil)
             engine.prepare()
             try engine.start()
         }
     }
 
+    func load(url: URL) throws {
+        activateAudioSession()
+        let f = try AVAudioFile(forReading: url)
+        file = f
+        let sr = f.processingFormat.sampleRate
+        duration = sr > 0 ? Double(f.length) / sr : 0
+        try ensureEngineRunning()
+    }
+
     func play(rate: Float, pitch: Float) {
         guard file != nil else { return }
+        activateAudioSession()
+        try? ensureEngineRunning()
         pitchUnit.rate = max(0.5, min(3, rate))
         pitchUnit.pitch = max(-1200, min(1200, pitch))
         scheduleRemainder(from: baseTime)

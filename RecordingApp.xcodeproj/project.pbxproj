@@ -236,6 +236,7 @@
 		E974F84A36FA9B14D5C48B68 /* LiveNotesCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FBC8286866743A10719776 /* LiveNotesCollector.swift */; };
 		EAC5395CA98967489BF347F9 /* PodcastRSS.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */; };
 		EACAE791D20503E9D6D1EA3E /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
+		EBD1F5A2157A5E871EEEBAD3 /* RecordSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72923A07AD6FDAC370CCD873 /* RecordSelfTest.swift */; };
 		EBD5403D97953AF13EFB1E65 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59314BEB357536EA81437F3D /* PlayerView.swift */; };
 		EC091F2FA1339B7E2EAB2AD9 /* MarkerTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADEE36FE082353FEC9897308 /* MarkerTimelineView.swift */; };
 		EC526C19254FD193350A4B72 /* RecordingsMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032B908F11FE9271F1DCA556 /* RecordingsMapView.swift */; };
@@ -390,6 +391,7 @@
 		6EBE7CAA1CF249DD1968917D /* LocalASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalASR.swift; sourceTree = "<group>"; };
 		6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStatePublisher.swift; sourceTree = "<group>"; };
 		703509F68C0BDBC8CE284CE9 /* RecordingApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingApp.entitlements; sourceTree = "<group>"; };
+		72923A07AD6FDAC370CCD873 /* RecordSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSelfTest.swift; sourceTree = "<group>"; };
 		79A3052B3E8AB8D57121D7DC /* WaveformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformView.swift; sourceTree = "<group>"; };
 		79D291F6002353FCC3DC4322 /* GlobalSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearch.swift; sourceTree = "<group>"; };
 		7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartPipeline.swift; sourceTree = "<group>"; };
@@ -510,6 +512,7 @@
 			isa = PBXGroup;
 			children = (
 				821E4901A238ACFC2B7ABC48 /* RecordingAppApp.swift */,
+				72923A07AD6FDAC370CCD873 /* RecordSelfTest.swift */,
 				AB310FE66C20E86C6785CD48 /* TeleprompterDemo.swift */,
 				95BDC7C101EBB35B55C52FCE /* TranscriptPanelDemo.swift */,
 			);
@@ -947,6 +950,7 @@
 				FB2ED4076CD1ADAB639F6460 /* QRCodeGenerator.swift in Sources */,
 				71B601498343BD7778187AC6 /* QRScannerSheet.swift in Sources */,
 				A774DB78973EED06B2F4E820 /* QRScannerView.swift in Sources */,
+				EBD1F5A2157A5E871EEEBAD3 /* RecordSelfTest.swift in Sources */,
 				FFDAC808B97C240BEB43AADF /* RecorderView.swift in Sources */,
 				C89D7C0D52D12C5FB73BE50F /* RecordingAppApp.swift in Sources */,
 				18C792C1647E3D6A5F7F3522 /* RecordingIntents.swift in Sources */,

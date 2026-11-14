@@ -20,6 +20,35 @@ final class Theme: ObservableObject {
         didSet { UserDefaults.standard.set(isLight, forKey: "settings.appearance") }
     }
 
+    /// 外观切换遮罩（由 RootView 渲染）：用页面同色遮住系统级硬切，再淡出
+    @Published var veilColor: Color = .clear
+    @Published var veilOpacity: Double = 0
+    private var isSwitchingAppearance = false
+
+    /// 带「隐入底色」过渡的外观切换。
+    ///
+    /// `preferredColorScheme` 的系统级切换无法动画，直接改会「啪」地一下变白/变黑。
+    /// 这里先淡入一层页面底色盖住切换瞬间，切换主题后再淡出，
+    /// 观感接近系统设置里的深浅色切换。
+    func switchAppearance(to light: Bool) {
+        guard light != isLight, !isSwitchingAppearance else { return }
+        isSwitchingAppearance = true
+
+        veilColor = light
+            ? Color(red: 0.965, green: 0.965, blue: 0.972)
+            : Color(red: 0.055, green: 0.055, blue: 0.065)
+        withAnimation(.easeIn(duration: 0.14)) { veilOpacity = 1 }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            withAnimation(.easeInOut(duration: 0.20)) { self.isLight = light }
+            withAnimation(.easeOut(duration: 0.28)) { self.veilOpacity = 0 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+                self.isSwitchingAppearance = false
+            }
+        }
+    }
+
     init() {
         accentName = UserDefaults.standard.string(forKey: Self.key) ?? "pink"
         isLight = UserDefaults.standard.integer(forKey: "settings.appearance") == 1
