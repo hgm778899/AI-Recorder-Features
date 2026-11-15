@@ -127,13 +127,7 @@ final class VoiceCommander: ObservableObject {
     /// - 若 new 是 old 的延长 → 返回追加部分
     /// - 若 new 被修正（变短/改写）→ 返回改写后的尾部
     static func appendedDelta(old: String, new: String) -> String {
-        guard !new.isEmpty else { return "" }
-        guard !old.isEmpty else { return new }
-        let a = Array(old), b = Array(new)
-        var i = 0
-        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
-        guard i < b.count else { return "" }
-        return String(b[i...])
+        IncrementalText.appendedDelta(old: old, new: new)
     }
 
     /// 解析结构化指令

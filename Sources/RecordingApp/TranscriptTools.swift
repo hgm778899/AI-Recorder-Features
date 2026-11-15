@@ -4,17 +4,22 @@ import SwiftUI
 import FoundationModels
 
 /// 热词（提升专有名词识别）+ 转写纠错。
+///
+/// 统一走 HotwordStore：一处维护，三条识别链路共用
+/// （讯飞 dhw 会话热词 / Apple contextualStrings / 自建服务器 hotwords 字段）。
 enum Hotwords {
+    /// 兼容旧代码的字符串形式
     static var raw: String {
-        get { UserDefaults.standard.string(forKey: "asr.hotwords") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: "asr.hotwords") }
+        get { HotwordStore.shared.words.joined(separator: ",") }
+        set {
+            HotwordStore.shared.words = newValue
+                .split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "\n" || $0 == "、" })
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
     }
-    static var list: [String] {
-        let user = raw.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "\n" })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        return user + DomainLexicon.terms(TranscriptionPrefs.domain)
-    }
+    /// 用户词 + 专业领域词
+    static var list: [String] { HotwordStore.shared.allTerms }
 }
 
 /// 转写偏好：语言/方言 + 专业领域。

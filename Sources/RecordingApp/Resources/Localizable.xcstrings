@@ -14560,6 +14560,86 @@
           }
         }
       }
+    },
+    "专业词库": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专业词库"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domain vocabulary"
+          }
+        }
+      }
+    },
+    "输入词，如：黄山话（可用逗号一次加多个）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入词，如：黄山话（可用逗号一次加多个）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a word, e.g. 黄山话 (comma-separated for multiple)"
+          }
+        }
+      }
+    },
+    "词库会随识别请求一起下发：讯飞会话热词、Apple 本地识别、自建服务器 hotwords 字段。方言名、人名、产品术语填这里最有效。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词库会随识别请求一起下发：讯飞会话热词、Apple 本地识别、自建服务器 hotwords 字段。方言名、人名、产品术语填这里最有效。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The vocabulary is sent with every recognition request: XFYun session hot words, Apple on-device hints, and the hotwords field for self-hosted servers. Dialect names, people and product terms work best here."
+          }
+        }
+      }
+    },
+    "%lld/%lld 字符": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld 字符"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld chars"
+          }
+        }
+      }
+    },
+    "导入%@词": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入%@词"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import %@ terms"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

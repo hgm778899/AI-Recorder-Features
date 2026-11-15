@@ -11,6 +11,7 @@ struct SettingsView: View {
     @ObservedObject private var llm = LLMSettings.shared
     @ObservedObject private var integrations = Integrations.shared
     @ObservedObject private var feishuAPI = FeishuAPI.shared
+    @ObservedObject private var hotwords = HotwordStore.shared
     @ObservedObject private var customTemplates = CustomTemplates.shared
     @ObservedObject private var xf = XFYunASR.shared
     @ObservedObject private var customASR = CustomASR.shared
@@ -29,6 +30,8 @@ struct SettingsView: View {
     @ObservedObject private var localASR = LocalASR.shared
     @State private var tplName = ""
     @State private var tplInstruction = ""
+    /// 专业词库输入框
+    @State private var hotwordInput = ""
     @State private var webdavPassword = ""
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
@@ -466,14 +469,80 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 14).padding(.bottom, 8)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("热词（人名/术语，逗号分隔，提升识别）")
-                    .font(.system(size: 12)).foregroundStyle(Theme.text(0.4))
-                TextField("如：张三,预算,Q3", text: Binding(get: { Hotwords.raw }, set: { Hotwords.raw = $0 }))
-                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
-                    .padding(8).background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+        }
+
+        // 专业词库（热词）
+        settingsSection("专业词库", icon: "character.book.closed") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("词库会随识别请求一起下发：讯飞会话热词、Apple 本地识别、自建服务器 hotwords 字段。方言名、人名、产品术语填这里最有效。")
+                    .font(.system(size: 11)).foregroundStyle(Theme.text(0.35))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if !hotwords.words.isEmpty {
+                    FlowRow(spacing: 6) {
+                        ForEach(hotwords.words, id: \.self) { w in
+                            HStack(spacing: 4) {
+                                Text(w)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Theme.text(0.85))
+                                Button {
+                                    withAnimation(.easeOut(duration: 0.15)) { hotwords.remove(w) }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.text(0.35))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(theme.accent.opacity(0.12), in: Capsule())
+                        }
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    TextField("输入词，如：黄山话（可用逗号一次加多个）", text: $hotwordInput)
+                        .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
+                        .padding(8).background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .onSubmit(addHotword)
+                    Button(action: addHotword) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 16))
+                            .foregroundStyle(hotwordInput.trimmingCharacters(in: .whitespaces).isEmpty
+                                             ? Theme.text(0.3) : theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(hotwordInput.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+
+                HStack(spacing: 10) {
+                    Text("\(hotwords.usedChars)/\(HotwordStore.maxChars) 字符")
+                        .font(.system(size: 11))
+                        .foregroundStyle(hotwords.isFull ? .orange : Theme.text(0.35))
+                    if TranscriptionPrefs.domain != "none" {
+                        Button {
+                            _ = hotwords.addBulk(DomainLexicon.terms(TranscriptionPrefs.domain).joined(separator: ","))
+                        } label: {
+                            Text("导入\(DomainLexicon.domains.first { $0.id == TranscriptionPrefs.domain }?.name ?? "")词")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(theme.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                    if !hotwords.words.isEmpty {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) { hotwords.removeAll() }
+                        } label: {
+                            Text("清空")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Theme.surface(0.5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
-            .padding(.horizontal, 14).padding(.bottom, 8)
+            .padding(.horizontal, 14).padding(.vertical, 10)
         }
 
         // AI
@@ -1166,6 +1235,21 @@ struct SettingsView: View {
             KeywordMarkerPrefs.keywords = markerKeywords
         }
         keywordInput = ""
+    }
+
+    /// 添加热词（支持逗号一次加多个）
+    private func addHotword() {
+        let text = hotwordInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var added = false
+        if text.contains(",") || text.contains("，") || text.contains("、") {
+            added = hotwords.addBulk(text) > 0
+        } else {
+            added = hotwords.add(text)
+        }
+        if added {
+            withAnimation(.easeOut(duration: 0.15)) { hotwordInput = "" }
+        }
     }
 
     private func appearanceButton(_ title: String, icon: String, mode: Theme.AppearanceMode) -> some View {

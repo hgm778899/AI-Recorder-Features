@@ -12,6 +12,8 @@ final class XFYunLiveSession {
     private let appId: String
     private let apiKey: String
     private let apiSecret: String
+    /// 会话热词（专业词库），随首帧参数带上
+    private let hotwords: String?
 
     private let queue = DispatchQueue(label: "xfyun.live.session")
     private let lock = NSLock()
@@ -31,10 +33,11 @@ final class XFYunLiveSession {
     private let pendingCap = 16000 * 60        // 缓冲上限，防网络长时间中断时内存膨胀
     private let maxRetries = 5
 
-    init(appId: String, apiKey: String, apiSecret: String) {
+    init(appId: String, apiKey: String, apiSecret: String, hotwords: String? = nil) {
         self.appId = appId
         self.apiKey = apiKey
         self.apiSecret = apiSecret
+        self.hotwords = hotwords
     }
 
     // MARK: - 对外接口
@@ -196,7 +199,8 @@ final class XFYunLiveSession {
         let status: Int
         if !firstFrameSent { status = 0; firstFrameSent = true } else { status = 1 }
         let audio = samples.withUnsafeBufferPointer { Data(buffer: $0) }
-        let payload = XFYunASR.framePayload(appId: appId, status: status, audio: audio, eos: 6000)
+        let payload = XFYunASR.framePayload(appId: appId, status: status, audio: audio, eos: 6000,
+                                            hotwords: hotwords)
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
         sentSamples += samples.count
         task.send(.data(data)) { [weak self] err in
@@ -209,7 +213,8 @@ final class XFYunLiveSession {
         guard phase == .streaming, let task else { return }
         phase = .finalizing
         stopTimer()
-        let payload = XFYunASR.framePayload(appId: appId, status: 2, audio: Data(), eos: 6000)
+        let payload = XFYunASR.framePayload(appId: appId, status: 2, audio: Data(), eos: 6000,
+                                            hotwords: hotwords)
         if let data = try? JSONSerialization.data(withJSONObject: payload) {
             task.send(.data(data)) { _ in }
         }

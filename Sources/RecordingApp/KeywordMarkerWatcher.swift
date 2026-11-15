@@ -64,14 +64,9 @@ final class KeywordMarkerWatcher: ObservableObject {
     ///   - now: 当前录音时间（秒）
     ///   - onHit: 命中回调
     /// 求新增部分：取 new 相对 old 的最长公共前缀之后的子串
+    /// （实现见 IncrementalText，语音指令与关键词打点共用同一套逻辑）
     static func appendedDelta(old: String, new: String) -> String {
-        guard !new.isEmpty else { return "" }
-        guard !old.isEmpty else { return new }
-        let a = Array(old), b = Array(new)
-        var i = 0
-        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
-        guard i < b.count else { return "" }
-        return String(b[i...])
+        IncrementalText.appendedDelta(old: old, new: new)
     }
 
     func check(finalText: String, partialText: String, now: TimeInterval, onHit: (String) -> Void) {

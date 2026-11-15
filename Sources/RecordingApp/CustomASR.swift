@@ -80,6 +80,13 @@ final class CustomASR: ObservableObject {
         }
         field("language", "auto")
         field("model", model)
+        // 专业词库（JSON 数组），自建服务若支持热词即可提升准确率
+        let hotwords = HotwordStore.shared.allTerms
+        if !hotwords.isEmpty,
+           let data = try? JSONSerialization.data(withJSONObject: hotwords),
+           let json = String(data: data, encoding: .utf8) {
+            field("hotwords", json)
+        }
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append("Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".data(using: .utf8)!)
         body.append("Content-Type: audio/wav\r\n\r\n".data(using: .utf8)!)

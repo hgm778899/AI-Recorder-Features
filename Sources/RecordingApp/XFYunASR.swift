@@ -67,8 +67,10 @@ final class XFYunASR: ObservableObject {
         }
         if frames.isEmpty { frames = [Data()] }
 
+        let hotwords = HotwordStore.shared.dhwValue
+
         func send(status: Int, audio: Data) async throws {
-            let payload = Self.framePayload(appId: appId, status: status, audio: audio)
+            let payload = Self.framePayload(appId: appId, status: status, audio: audio, hotwords: hotwords)
             let data = try JSONSerialization.data(withJSONObject: payload)
             try await task.send(.data(data))
         }
@@ -119,14 +121,18 @@ final class XFYunASR: ObservableObject {
         return comp.url
     }
 
-    nonisolated static func framePayload(appId: String, status: Int, audio: Data, eos: Int = 1800) -> [String: Any] {
-        [
+    nonisolated static func framePayload(appId: String, status: Int, audio: Data, eos: Int = 1800,
+                                        hotwords: String? = nil) -> [String: Any] {
+        var iat: [String: Any] = [
+            "language": "zh_cn", "accent": "mulacc", "domain": "slm",
+            "eos": eos, "ptt": 1,
+            "result": ["encoding": "utf8", "compress": "raw", "format": "json"]
+        ]
+        // 会话热词：提升方言 / 专有名词准确率（utf-8;词1|词2）
+        if let hotwords, !hotwords.isEmpty { iat["dhw"] = hotwords }
+        return [
             "header": ["app_id": appId, "status": status],
-            "parameter": ["iat": [
-                "language": "zh_cn", "accent": "mulacc", "domain": "slm",
-                "eos": eos, "ptt": 1,
-                "result": ["encoding": "utf8", "compress": "raw", "format": "json"]
-            ]],
+            "parameter": ["iat": iat],
             "payload": ["audio": [
                 "encoding": "raw", "sample_rate": 16000, "channels": 1,
                 "bit_depth": 16, "status": status,

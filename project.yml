@@ -62,6 +62,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios
         PRODUCT_NAME: RecordingApp
+        CODE_SIGN_ENTITLEMENTS: Sources/RecordingApp/RecordingApp.entitlements
         MARKETING_VERSION: "4.5"
         CURRENT_PROJECT_VERSION: "45"
         DEVELOPMENT_TEAM: "SU9ZSVF988"
@@ -112,6 +113,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.widget
         PRODUCT_NAME: RecordingWidget
+        CODE_SIGN_ENTITLEMENTS: Sources/RecordingWidget/RecordingWidget.entitlements
         MARKETING_VERSION: "4.5"
         CURRENT_PROJECT_VERSION: "45"
         DEVELOPMENT_TEAM: "SU9ZSVF988"
@@ -138,6 +140,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp-ios.watchkitapp
         PRODUCT_NAME: RecordingWatch
+        CODE_SIGN_ENTITLEMENTS: Sources/RecordingWatch/RecordingWatch.entitlements
         MARKETING_VERSION: "4.5"
         CURRENT_PROJECT_VERSION: "45"
         DEVELOPMENT_TEAM: "SU9ZSVF988"

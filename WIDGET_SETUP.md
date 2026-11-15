@@ -1,7 +1,17 @@
 # 小组件（WidgetKit）激活指南
 
-小组件的**代码已全部写好**（`Sources/RecordingWidget/`），只差「接线 + 付费签名」。
-免费个人账户无法使用 App Groups，所以激活前需要先**升级 Apple Developer Program（付费）**。
+小组件的**代码已全部写好**（`Sources/RecordingWidget/`），签名也已接通。
+
+## 当前状态（2026-11 实测）
+
+| 能力 | 状态 |
+|---|---|
+| App Groups（`group.com.nick.recordingapp`） | ✅ **已开通** —— 个人开发团队也支持，Xcode 用 `-allowProvisioningUpdates` 自动创建了带 App Group 的描述文件 |
+| iCloud / CloudKit | ❌ 个人开发团队**不支持**（Xcode 报错：Personal development teams do not support the iCloud capability）。需要升级 Apple Developer Program（付费），并改用 `RecordingApp-iCloud.entitlements` |
+| 主 App / 小组件 / 手表 共享数据 | ✅ 已生效（主题色、录音状态、共享存储） |
+
+> 开启 App Group 后，主 App 的共享文件（撤销栈 `undo-stack.json`、纠错历史 `cluster-edit-history.json`）
+> 会从 Application Support 搬到 App Group 容器；`SharedStorage` 已内置一次性迁移，不会丢历史。
 
 ## 已准备好的文件
 
@@ -10,7 +20,8 @@
 | `Sources/RecordingWidget/RecordingWidget.swift` | 小组件（显示录音数/最近一条 + 一键开始录音） |
 | `Sources/RecordingWidget/Info.plist` | 小组件扩展配置（WidgetKit 扩展点） |
 | `Sources/RecordingWidget/RecordingWidget.entitlements` | App Groups 授权 |
-| `Sources/RecordingApp/RecordingApp.entitlements` | 主 App 的 App Groups + CloudKit 授权 |
+| `Sources/RecordingApp/RecordingApp.entitlements` | 主 App 的 App Groups 授权（当前生效） |
+| `Sources/RecordingApp/RecordingApp-iCloud.entitlements` | 付费团队用：App Groups + CloudKit |
 | `Sources/RecordingApp/WidgetStatePublisher.swift` | 主 App 向小组件发布状态（已接线） |
 | 主 App `Info.plist` | 已注册 `recordingapp://` URL Scheme（已接线） |
 | `Sources/RecordingApp/AppDelegate.swift` | 已处理 URL Scheme + 发布状态（已接线） |
@@ -20,12 +31,15 @@
 
 ## 激活步骤
 
-### 1. 升级付费并拿到 Team ID
-- 在 [developer.apple.com](https://developer.apple.com) 开通付费会员，记录 **10 位 Team ID**。
+### 1. 拿到 Team ID
+- App Groups 用当前团队即可（个人团队也行）。
+- 只有需要 **iCloud 公共链接** 时才必须升级付费（个人团队不支持 iCloud 能力）。
 
-### 2. 注册 App Group 与 iCloud 容器
+### 2. 注册 App Group（iCloud 容器仅付费团队需要）
 - developer.apple.com → **Identifiers → App Groups**，注册 `group.com.nick.recordingapp`。
-- **Identifiers → iCloud Containers**，注册 `iCloud.com.nick.recordingapp`（CloudKit 用，可选）。
+  （本项目构建时已由 Xcode 自动创建并写入描述文件，通常不需要手动操作。）
+- **Identifiers → iCloud Containers**，注册 `iCloud.com.nick.recordingapp` —— 仅付费团队、且要用
+  「模板云分享」时才需要。
 
 ### 3. 修改 `project.yml`
 把下面的 `DEVELOPMENT_TEAM` 替换成你的 Team ID，然后按注释把两处改动加进 `project.yml`。
@@ -89,4 +103,7 @@ cd ~/Downloads/录音app && ./run.command
 
 ---
 
-**如果你还没升级付费**：以上都先不激活，App 仍可正常本地使用（视频导出、Siri 快捷指令、iCloud Drive 同步等都已可用）。
+**如果没有付费账号**：小组件与 App Groups 照常可用（App Group 个人团队即可）；
+只有 **iCloud 公共链接**用不了 —— 那是唯一必须付费团队的能力。
+临时把 `project.yml` 里主 App 的 `CODE_SIGN_ENTITLEMENTS` 保持指向
+`RecordingApp.entitlements`（不含 iCloud）即可正常构建、安装、运行。
