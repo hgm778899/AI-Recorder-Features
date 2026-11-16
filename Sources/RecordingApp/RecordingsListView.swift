@@ -125,7 +125,9 @@ struct RecordingsListView: View {
             switch result {
             case .success(let urls):
                 Task {
+                    let before = Set(store.recordings.map(\.id))
                     let n = await store.importMedia(urls: urls)
+                    store.autoTranscribeAfterImport(store.recordings.filter { !before.contains($0.id) })
                     showToast(n > 0 ? String(localized: "已导入 \(n) 个音视频") : String(localized: "没有可导入的音视频"))
                 }
             case .failure(let error):
@@ -1274,7 +1276,9 @@ struct RecordingsListView: View {
 
         group.notify(queue: .main) {
             Task {
+                let before = Set(store.recordings.map(\.id))
                 let n = await store.importMedia(urls: urls)
+                store.autoTranscribeAfterImport(store.recordings.filter { !before.contains($0.id) })
                 showToast(n > 0 ? String(localized: "已导入 \(n) 个音视频") : String(localized: "没有可导入的音视频"))
             }
         }

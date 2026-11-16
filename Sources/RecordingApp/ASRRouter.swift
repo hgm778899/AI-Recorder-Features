@@ -38,6 +38,21 @@ enum ASRRouter {
         }
     }
 
+    /// 按当前引擎转写一条录音。
+    ///
+    /// Apple 本地引擎返回带时间戳的段落；讯飞 / 自建 / 端侧返回整段文本（单段）。
+    /// 录音结束自动转写、手动转写、导入后自动转写都走这里，引擎选择保持一致。
+    static func transcribe(recording: RecordingStore.Recording) async throws
+        -> (text: String, segments: [TranscriptSegment]) {
+        if useNonApple {
+            let text = try await transcribe(url: recording.url)
+            return (text, text.isEmpty ? [] : [TranscriptSegment(time: 0, text: text)])
+        }
+        let tr = SpeechTranscriber()
+        let out = try await tr.transcribe(url: recording.url)
+        return (out.text, out.segments)
+    }
+
     /// 非 Apple 引擎整段转写。
     static func transcribe(url: URL) async throws -> String {
         switch TranscriptionPrefs.engine {

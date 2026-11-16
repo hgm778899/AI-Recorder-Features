@@ -32,6 +32,8 @@ struct SettingsView: View {
     @State private var tplInstruction = ""
     /// 专业词库输入框
     @State private var hotwordInput = ""
+    /// 场景预设管理
+    @State private var showSceneManager = false
     @State private var webdavPassword = ""
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
@@ -120,6 +122,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $exportingTemplates) {
             TemplateShareSheet(store: templateStore, templates: templateStore.allTemplates)
+        }
+        .sheet(isPresented: $showSceneManager) {
+            ScenePresetManagerView()
         }
         .onChange(of: editingTemplate) { _, newValue in
             if newValue != nil { showTemplateEditor = true }
@@ -359,6 +364,22 @@ struct SettingsView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.green.opacity(0.7))
             }
+        }
+
+        // 场景预设
+        settingsSection("场景预设", icon: "slider.horizontal.3") {
+            settingsRow("管理场景预设", icon: "list.bullet.rectangle") {
+                Text("\(ScenePresetStore.shared.presets.count) 个")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text(0.6))
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { showSceneManager = true }
+            Text("一键切换 AGC、自动分段、实时字幕、实时纪要、语音指令、关键词与专业词库。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
         }
     }
 

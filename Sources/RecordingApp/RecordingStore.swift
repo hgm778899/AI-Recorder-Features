@@ -14,6 +14,10 @@ struct TranscriptSegment: Codable, Equatable, Identifiable {
 struct ItemMeta: Codable {
     var title: String?
     var createdAt: Date?
+    /// 缓存的时长（秒）：避免每次启动都打开音频文件算一遍
+    var duration: TimeInterval?
+    /// 缓存的波形缩略图（32 根柱）：同上，避免全量重算
+    var bars: [Float]?
     var transcript: String?
     var markers: [RecordingMarker]?
     var pinned: Bool?
@@ -280,6 +284,20 @@ final class RecordingStore: ObservableObject {
         if count > 0 { saveMeta() }
         recordings.sort { $0.createdAt > $1.createdAt }
         return count
+    }
+
+    /// 导入后按「录完自动转写」开关自动转写（外部音频 / 妙记导入共用）。
+    ///
+    /// 引擎跟随「设置 › 转写与 AI › 转写引擎」，默认讯飞方言。
+    func autoTranscribeAfterImport(_ items: [Recording]) {
+        guard UserDefaults.standard.bool(forKey: "settings.autoTranscribe") else { return }
+        for rec in items where rec.transcript == nil {
+            Task { @MainActor in
+                if let out = try? await ASRRouter.transcribe(recording: rec) {
+                    setTranscript(out.text, segments: out.segments, for: rec)
+                }
+            }
+        }
     }
 
     /// 导入音频或视频（视频先提取音轨再转写入库）。
@@ -812,6 +830,19 @@ final class RecordingStore: ObservableObject {
     private func refreshMetadata(for recording: Recording) {
         let id = recording.id
         let url = recording.url
+        let base = recording.baseName
+
+        // 已缓存过（meta.json）就直接用，不再打开音频文件 —— 录音库变大时启动才不会变慢
+        if let cached = meta[base], let dur = cached.duration, dur > 0 {
+            if let i = recordings.firstIndex(where: { $0.id == id }) {
+                recordings[i].duration = dur
+                recordings[i].byteSize = Self.fileSize(of: url)
+            }
+            if let bars = cached.bars, !bars.isEmpty {
+                thumbnails[id] = bars
+            }
+            return
+        }
 
         Task.detached(priority: .utility) {
             var duration: TimeInterval = 0
@@ -832,6 +863,12 @@ final class RecordingStore: ObservableObject {
                 if finalDuration > 0 { self.recordings[i].duration = finalDuration }
                 self.recordings[i].byteSize = size
                 if !finalBars.isEmpty { self.thumbnails[id] = finalBars }
+                // 写回缓存，下次启动直接用
+                var m = self.meta[base] ?? ItemMeta()
+                if finalDuration > 0 { m.duration = finalDuration }
+                if !finalBars.isEmpty { m.bars = finalBars }
+                self.meta[base] = m
+                self.saveMeta()
             }
         }
     }

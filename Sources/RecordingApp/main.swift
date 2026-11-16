@@ -54,6 +54,9 @@ func renderPreviewIfRequested() -> Bool {
         // 造一条假录音用于离屏渲染播放页
         base = AnyView(PlayerView(recording: DemoData.recording())
             .environmentObject(store).environmentObject(recorder))
+    case "scenes":
+        // 场景预设管理页
+        base = AnyView(ScenePresetManagerView())
     default:
         base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
     }

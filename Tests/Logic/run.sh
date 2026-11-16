@@ -31,6 +31,7 @@ SOURCES=(
   "$SRC/ContactExporter.swift"
   "$SRC/ClusterEditHistory.swift"
   "$SRC/IncrementalText.swift"
+  "$SRC/ScenePreset.swift"
 )
 
 echo "编译中…"

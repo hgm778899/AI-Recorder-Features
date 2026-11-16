@@ -22,17 +22,9 @@ enum SmartPipeline {
         var transcript = rec.transcript ?? ""
         var segments = rec.segments
         if transcript.isEmpty {
-            if ASRRouter.useNonApple {
-                if let t = try? await ASRRouter.transcribe(url: rec.url), !t.isEmpty {
-                    transcript = t
-                    segments = [TranscriptSegment(time: 0, text: t)]
-                }
-            } else {
-                let tr = SpeechTranscriber()
-                if let out = try? await tr.transcribe(url: rec.url) {
-                    transcript = out.text
-                    segments = out.segments
-                }
+            if let out = try? await ASRRouter.transcribe(recording: rec), !out.text.isEmpty {
+                transcript = out.text
+                segments = out.segments
             }
             if !transcript.isEmpty {
                 store.setTranscript(transcript, segments: segments, for: rec)

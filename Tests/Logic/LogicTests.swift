@@ -253,10 +253,35 @@ struct LogicTests {
     check(IncrementalText.appendedDelta(old: "识别重点是方言", new: "识别重点是方言识别") == "识别", "长句增量")
     check(IncrementalText.appendedDelta(old: "abc", new: "") == "", "空结果")
 
-    // MARK: - 结果
-    print("")
+        // MARK: - 14. 场景预设
+        print("=== 14. 场景预设 ===")
+        check(ScenePreset.splitWords("重点, 决定、待办；结论 风险").count == 5, "按中英文标点切词")
+        check(ScenePreset.splitWords("   ").isEmpty, "空串切出空数组")
+        check(ScenePreset.splitWords(" 重点 ,, ").count == 1, "忽略空项")
+        let builtIns = ScenePresetStore.builtIns
+        check(builtIns.count == 3, "内置 3 个预设")
+        check(Set(builtIns.map(\.id)).count == 3, "内置预设 id 不重复")
+        check(builtIns.allSatisfy { $0.isBuiltIn }, "内置标记正确")
+        check(builtIns.allSatisfy { !$0.name.isEmpty && !$0.icon.isEmpty }, "内置预设都有名字和图标")
+        let presetStore = ScenePresetStore.shared
+        let custom = ScenePreset(id: "custom.test", name: "测试", icon: "bolt")
+        presetStore.add(custom)
+        check(presetStore.presets.contains(custom), "新增自定义预设")
+        var edited = custom
+        edited.name = "改名了"
+        edited.enableAGC = true
+        presetStore.update(edited)
+        check(presetStore.presets.first(where: { $0.id == "custom.test" })?.name == "改名了", "更新自定义预设")
+        check(presetStore.presets.first(where: { $0.id == "custom.test" })?.enableAGC == true, "更新开关")
+        presetStore.remove(id: "custom.test")
+        check(!presetStore.presets.contains(custom), "删除自定义预设")
+        presetStore.remove(id: "builtin.meeting")
+        check(presetStore.presets.contains(where: { $0.id == "builtin.meeting" }), "内置预设删不掉")
+
+        // MARK: - 结果
+        print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（13 组 / 70+ 断言）")
+        print("✅ 逻辑回归全部通过（14 组 / 80+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -15,6 +15,8 @@ struct RecorderView: View {
     @State private var showTeleprompter = false
     @State private var showLiveSummary = false
     @State private var showTimerPanel = false
+    /// 场景预设管理
+    @State private var showSceneManager = false
     @State private var countdownRemaining = 0
     @State private var cancellables = Set<AnyCancellable>()
     /// 最近命中的关键词（用于录音时提示）
@@ -188,6 +190,9 @@ struct RecorderView: View {
         .onReceive(NotificationCenter.default.publisher(for: .closeTeleprompter)) { _ in
             showTeleprompter = false
         }
+        .sheet(isPresented: $showSceneManager) {
+            ScenePresetManagerView()
+        }
         // 提词镜：全屏覆盖
         .overlay {
             if recorder.isRecording && showTeleprompter {
@@ -342,9 +347,15 @@ struct RecorderView: View {
 
     private var sceneMenu: some View {
         Menu {
-            Button { applyScene(.meeting) } label: { Label("会议模式", systemImage: "person.3") }
-            Button { applyScene(.study) } label: { Label("学习模式", systemImage: "book") }
-            Button { applyScene(.interview) } label: { Label("访谈模式", systemImage: "mic") }
+            ForEach(ScenePresetStore.shared.presets) { preset in
+                Button { applyScene(preset) } label: {
+                    Label(preset.name, systemImage: preset.icon)
+                }
+            }
+            Divider()
+            Button { showSceneManager = true } label: {
+                Label("管理场景预设…", systemImage: "slider.horizontal.3")
+            }
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 12, weight: .medium))
@@ -358,24 +369,27 @@ struct RecorderView: View {
         .help("场景预设")
     }
 
-    private enum Scene { case meeting, study, interview }
-    private func applyScene(_ s: Scene) {
-        switch s {
-        case .meeting:
-            recorder.enableAGC = true
-            showLiveSummary = true
-            showLiveCaptions = true
-            recorder.segmentBySilence = false
-        case .study:
-            recorder.enableAGC = false
-            showLiveSummary = false
-            showLiveCaptions = true
-            recorder.segmentBySilence = true
-        case .interview:
-            recorder.enableAGC = true
-            showLiveSummary = true
-            showLiveCaptions = true
-            recorder.segmentBySilence = true
+    /// 应用场景预设：一次性切换录音时的各项开关
+    private func applyScene(_ preset: ScenePreset) {
+        recorder.enableAGC = preset.enableAGC
+        recorder.segmentEvery = preset.segmentEvery > 0 ? preset.segmentEvery : nil
+        recorder.segmentBySilence = preset.segmentBySilence
+        showLiveCaptions = preset.liveCaptions
+        showLiveSummary = preset.liveSummary
+        if preset.voiceCommands {
+            if !voiceCommander.listening { voiceCommander.start() }
+        } else {
+            voiceCommander.stop()
+        }
+        // 关键词打点开关 = 关键词列表是否为空（watcher 依此判断）
+        if preset.keywordWatching {
+            if !preset.keywords.isEmpty { KeywordMarkerPrefs.keywords = preset.keywords }
+        } else {
+            KeywordMarkerPrefs.keywords = []
+        }
+        keywordWatcher.reload()
+        if !preset.hotwords.isEmpty {
+            HotwordStore.shared.words = preset.hotwords
         }
         Haptics.impact()
     }
@@ -872,8 +886,8 @@ struct RecordButton: View {
                     if autoSmart {
                         await SmartPipeline.process(rec, store: store)
                     } else if rec.transcript == nil {
-                        let tr = SpeechTranscriber()
-                        if let out = try? await tr.transcribe(url: rec.url) {
+                        // 跟随「转写引擎」设置（默认讯飞方言），不再固定用 Apple 本地
+                        if let out = try? await ASRRouter.transcribe(recording: rec) {
                             store.setTranscript(out.text, segments: out.segments, for: rec)
                         }
                     }

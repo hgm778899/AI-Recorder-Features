@@ -33,6 +33,10 @@ struct RecordingAppApp: App {
                     .environmentObject(store)
                     .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
+            } else if args.contains("--demo-scenes") {
+                ScenePresetManagerView()
+                    .preferredColorScheme(Theme.shared.preferredScheme)
+                    .tint(Theme.shared.accent)
             } else if args.contains("--demo-teleprompter") {
                 TeleprompterDemo()
                     .preferredColorScheme(Theme.shared.preferredScheme)
@@ -83,7 +87,9 @@ struct RecordingAppApp: App {
                             let scoped = url.startAccessingSecurityScopedResource()
                             Task { @MainActor in
                                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                                let before = Set(store.recordings.map(\.id))
                                 let n = await store.importMedia(urls: [url])
+                                store.autoTranscribeAfterImport(store.recordings.filter { !before.contains($0.id) })
                                 if n > 0 {
                                     // 导入后自动切到列表页
                                     NotificationCenter.default.post(name: .externalAudioImported, object: n)

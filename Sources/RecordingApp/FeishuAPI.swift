@@ -534,6 +534,9 @@ final class MinuteImporter: ObservableObject {
             let segments = Self.parseSegments(from: text, duration: info.duration)
             let plain = segments.isEmpty ? text : segments.map(\.text).joined(separator: "\n")
             store.setTranscript(plain, segments: segments, for: rec)
+        } else {
+            // 没拿到飞书文字记录时，按设置自动转写兜底
+            store.autoTranscribeAfterImport([rec])
         }
         return rec
     }
