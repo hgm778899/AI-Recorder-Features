@@ -35,6 +35,8 @@ struct PlayerView: View {
 
     @StateObject private var analyzer = WaveformAnalyzer()
     @StateObject private var transcriber = SpeechTranscriber()
+    /// 自我介绍自动命名建议
+    @State private var selfIntroSuggestion: SelfIntroDetector.Suggestion?
 
     @StateObject private var engine = EnginePlayer()
     @State private var currentTime: TimeInterval = 0
@@ -273,6 +275,12 @@ struct PlayerView: View {
         .onAppear {
             transcript = recording.transcript ?? ""
             segments = recording.segments
+            // 已有转写时也检查一次自我介绍（打开旧录音同样能自动命名）
+            if !segments.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    detectSelfIntro()
+                }
+            }
             mood = recording.mood
             notes = recording.notes ?? ""
             analyzer.analyze(url: recording.url)
@@ -374,6 +382,22 @@ struct PlayerView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("用当前录音作为该说话人的声纹样本")
+        }
+        .alert("自动命名说话人", isPresented: Binding(
+            get: { selfIntroSuggestion != nil },
+            set: { if !$0 { selfIntroSuggestion = nil } }
+        )) {
+            Button("改名") {
+                if let s = selfIntroSuggestion, let sp = s.speaker {
+                    renameSpeaker(from: sp, to: s.name)
+                }
+                selfIntroSuggestion = nil
+            }
+            Button("忽略", role: .cancel) { selfIntroSuggestion = nil }
+        } message: {
+            if let s = selfIntroSuggestion {
+                Text(String(localized: "「\(s.speaker ?? "")」说「\(s.quote)」，要改名为「\(s.name)」吗？"))
+            }
         }
         .alert("重命名说话人", isPresented: Binding(
             get: { renameTarget != nil },
@@ -2538,6 +2562,7 @@ struct PlayerView: View {
         segments = named
         store.setTranscript(transcript, segments: named, for: recording)
         showToast(String(localized: "已按声纹命名说话人"))
+        detectSelfIntro()
     }
 
     private func aiChapterTitles() {
@@ -2624,6 +2649,17 @@ struct PlayerView: View {
     }
 
     /// 重命名：oldName → newName，本录音内所有同说话人段落一起改
+    /// 自我介绍自动命名：说话人还是「说话人 N」这类默认名时，给出命名建议
+    private func detectSelfIntro() {
+        let suggestions = SelfIntroDetector.detect(in: segments)
+        guard let s = suggestions.first(where: { sug in
+            guard let sp = sug.speaker, !sp.isEmpty else { return false }
+            // 只对默认名提示，已经是真人名的就不打扰
+            return sp.hasPrefix("说话人") || sp.lowercased().hasPrefix("speaker")
+        }) else { return }
+        withAnimation(.easeOut(duration: 0.2)) { selfIntroSuggestion = s }
+    }
+
     private func renameSpeaker(from oldName: String, to newName: String) {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != oldName else { return }
@@ -3182,11 +3218,13 @@ struct PlayerView: View {
                     transcript = text
                     segments = text.isEmpty ? [] : [TranscriptSegment(time: 0, text: text)]
                     store.setTranscript(text, segments: segments, for: recording)
+                    detectSelfIntro()
                 } else {
                     let output = try await transcriber.transcribe(url: recording.url, language: transcribeLanguage)
                     transcript = output.text
                     segments = output.segments
                     store.setTranscript(output.text, segments: output.segments, for: recording)
+                    detectSelfIntro()
                 }
             } catch {
                 errorText = error.localizedDescription

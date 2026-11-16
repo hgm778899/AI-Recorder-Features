@@ -32,6 +32,7 @@ SOURCES=(
   "$SRC/ClusterEditHistory.swift"
   "$SRC/IncrementalText.swift"
   "$SRC/ScenePreset.swift"
+  "$SRC/SelfIntroDetector.swift"
 )
 
 echo "编译中…"

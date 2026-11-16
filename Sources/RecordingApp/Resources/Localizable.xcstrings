@@ -14944,6 +14944,38 @@
           }
         }
       }
+    },
+    "自动命名说话人": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动命名说话人"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name speaker automatically"
+          }
+        }
+      }
+    },
+    "「%@」说「%@」，要改名为「%@」吗？": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」说「%@」，要改名为「%@」吗？"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” said “%@” — rename to “%@”?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

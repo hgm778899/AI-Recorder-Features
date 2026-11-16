@@ -27,7 +27,8 @@ enum DemoData {
                       RecordingMarker(time: 240, name: "本地优先", group: "其他", colorIndex: 3)],
             pinned: true,
             segments: [
-                TranscriptSegment(time: 0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
+                TranscriptSegment(time: 0, text: "大家好，我是张伟，负责这块。", speaker: "说话人1"),
+                TranscriptSegment(time: 3.0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
                 TranscriptSegment(time: 6.5, text: "第一是方言识别，要覆盖黄山话，词库还得补。", speaker: "说话人2"),
                 TranscriptSegment(time: 18.2, text: "黄山话这边我这边能提供样本，祖上传下来的老录音也有。", speaker: "说话人1"),
                 TranscriptSegment(time: 32.0, text: "第二是转写准确率，电流声要彻底解决。", speaker: "说话人2"),

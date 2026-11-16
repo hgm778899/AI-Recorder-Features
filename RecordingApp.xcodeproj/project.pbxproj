@@ -89,6 +89,7 @@
 		4D1FFEB56CF067F63A8C30F0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CB2EDEA17D75CD19EA9F6FE7 /* PrivacyInfo.xcprivacy */; };
 		4DF3B85BA61A066A4EC4580E /* LocationTagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F454B6552E806E1C59E8DE /* LocationTagger.swift */; };
 		4E210404755829349C865721 /* LiveNotesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC0FEBCBA078B26500853F /* LiveNotesPanel.swift */; };
+		4E24607899AA44BCB61F8214 /* SelfIntroDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */; };
 		504DA6510CAD75042D568D79 /* ContactsWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7840AD79EDE9A3855932317 /* ContactsWriter.swift */; };
 		510F9C7D44861084C078EBBA /* RecordingShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; };
 		51E44CC1099C3DD081AFDA49 /* AudioEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */; };
@@ -248,6 +249,7 @@
 		E974F84A36FA9B14D5C48B68 /* LiveNotesCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FBC8286866743A10719776 /* LiveNotesCollector.swift */; };
 		EAC5395CA98967489BF347F9 /* PodcastRSS.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */; };
 		EACAE791D20503E9D6D1EA3E /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
+		EAD294EB6434B3E819878098 /* SelfIntroDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */; };
 		EBD1F5A2157A5E871EEEBAD3 /* RecordSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72923A07AD6FDAC370CCD873 /* RecordSelfTest.swift */; };
 		EBD5403D97953AF13EFB1E65 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59314BEB357536EA81437F3D /* PlayerView.swift */; };
 		EC091F2FA1339B7E2EAB2AD9 /* MarkerTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADEE36FE082353FEC9897308 /* MarkerTimelineView.swift */; };
@@ -473,6 +475,7 @@
 		DE902A823E59367161809E08 /* UndoHistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoHistorySheet.swift; sourceTree = "<group>"; };
 		DF8F2317969940D629F3840E /* SpeakerDiarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerDiarizer.swift; sourceTree = "<group>"; };
 		E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingIntents.swift; sourceTree = "<group>"; };
+		E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfIntroDetector.swift; sourceTree = "<group>"; };
 		E26D650F5168F6DA8B32BB7B /* KnowledgeQAView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeQAView.swift; sourceTree = "<group>"; };
 		E512CB613F238F28224C2D05 /* CustomASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomASR.swift; sourceTree = "<group>"; };
 		E9FC9608210D7587C7C411E3 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -674,6 +677,7 @@
 				201347DD98139357ACD1668B /* SearchAggregation.swift */,
 				424639B94FB4F280A48702AA /* SearchResultExporter.swift */,
 				94C774D36BA8C84E33EA0E93 /* SearchStatsView.swift */,
+				E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */,
 				901E67812A34760428B3987C /* SemanticSearch.swift */,
 				D9507F3236F2E3AF3FE76C44 /* SettingsView.swift */,
 				43A38259550F48AD72DADE80 /* SharedStorage.swift */,
@@ -999,6 +1003,7 @@
 				AA9E3ADFD180AE4D2A8B0B19 /* SearchAggregation.swift in Sources */,
 				188FBDD00AA79672F21FA035 /* SearchResultExporter.swift in Sources */,
 				B8237F0FA205176D4521DC8A /* SearchStatsView.swift in Sources */,
+				4E24607899AA44BCB61F8214 /* SelfIntroDetector.swift in Sources */,
 				C7303B02625052C67B3E150C /* SemanticSearch.swift in Sources */,
 				08F2C9C648D6182E33849FBE /* SettingsView.swift in Sources */,
 				7BC506B29560EFC2EE1E846E /* SharedStorage.swift in Sources */,
@@ -1133,6 +1138,7 @@
 				D6968917EEF0418CB20FB1B2 /* SearchAggregation.swift in Sources */,
 				7B97B93C1839BA6437CD911A /* SearchResultExporter.swift in Sources */,
 				FE68DF9DEBAB4B1D1B73ED9D /* SearchStatsView.swift in Sources */,
+				EAD294EB6434B3E819878098 /* SelfIntroDetector.swift in Sources */,
 				BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */,
 				E36497F109316204B2DAAFD3 /* SettingsView.swift in Sources */,
 				39A05C2811D39E27E41DB641 /* SharedStorage.swift in Sources */,

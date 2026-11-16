@@ -278,10 +278,35 @@ struct LogicTests {
         presetStore.remove(id: "builtin.meeting")
         check(presetStore.presets.contains(where: { $0.id == "builtin.meeting" }), "内置预设删不掉")
 
+        // MARK: - 15. 自我介绍识别
+        print("=== 15. 自我介绍识别 ===")
+        check(SelfIntroDetector.extractName(from: "我是张三，负责后端") == "张三", "我是 + 名字")
+        check(SelfIntroDetector.extractName(from: "我叫李四") == "李四", "我叫 + 名字")
+        check(SelfIntroDetector.extractName(from: "本人是王五") == "王五", "本人是 + 名字")
+        check(SelfIntroDetector.extractName(from: "这里是赵六，请记录") == "赵六", "这里是 + 名字")
+        check(SelfIntroDetector.extractName(from: "我是张三。") == "张三", "句号截断")
+        check(SelfIntroDetector.extractName(from: "今天天气不错") == nil, "不是自我介绍")
+        check(SelfIntroDetector.extractName(from: "我是") == nil, "没有名字")
+        check(SelfIntroDetector.extractName(from: "我是张") == nil, "一个字不算名字")
+        check(SelfIntroDetector.extractName(from: "我是12345") == nil, "数字不算名字")
+        check(SelfIntroDetector.extractName(from: "") == nil, "空句")
+        let introSegs = [
+            TranscriptSegment(time: 0, text: "大家好", speaker: "说话人 1"),
+            TranscriptSegment(time: 3, text: "我是张三，负责后端", speaker: "说话人 1"),
+            TranscriptSegment(time: 9, text: "我是李四", speaker: "说话人 2"),
+            TranscriptSegment(time: 12, text: "我是张三 again", speaker: "说话人 1")
+        ]
+        let introSug = SelfIntroDetector.detect(in: introSegs)
+        check(introSug.count == 2, "识别出 2 个不同名字，实际 \(introSug.count)")
+        check(introSug.first?.name == "张三", "第一个是张三")
+        check(introSug.first?.speaker == "说话人 1", "带出说话人")
+        check(introSug.last?.name == "李四", "第二个是李四")
+        check(SelfIntroDetector.detect(in: []).isEmpty, "空段落无建议")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（14 组 / 80+ 断言）")
+        print("✅ 逻辑回归全部通过（15 组 / 95+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
