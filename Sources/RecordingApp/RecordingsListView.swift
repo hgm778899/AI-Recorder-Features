@@ -82,7 +82,10 @@ struct RecordingsListView: View {
             VStack(spacing: 0) {
                 header
                 if !showingTrash && !store.recordings.isEmpty { tagFilterBar }
+                #if !os(macOS)
+                // macOS 的批量条在列表列内（macBatchBar），不再用顶部整条
                 if selectMode && !showingTrash { batchBar }
+                #endif
                 content
             }
 
@@ -213,6 +216,13 @@ struct RecordingsListView: View {
                 .environmentObject(store)
         }
         .onAppear {
+            // 开发预览：--demo-batch 直接进入多选并选中前三条
+            if CommandLine.arguments.contains("--demo-batch") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    selectMode = true
+                    selection = Set(sortedItems.prefix(3).map(\.id))
+                }
+            }
             if CommandLine.arguments.contains("--demo-theme") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                     showHTMLTheme = true
@@ -804,9 +814,93 @@ struct RecordingsListView: View {
     }
 
     #if os(macOS)
+    /// Mac 批量条：与列表同宽，操作以图标 + 文字紧凑排布
+    private var macBatchBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(String(format: String(localized: "%lld 项已选"), selection.count))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.5))
+                Spacer(minLength: 4)
+                Button {
+                    if selection.count == sortedItems.count {
+                        selection.removeAll()
+                    } else {
+                        selection = Set(sortedItems.map(\.id))
+                    }
+                } label: {
+                    Text(selection.count == sortedItems.count ? "取消全选" : "全选")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Theme.text(0.55))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        selectMode = false
+                        selection.removeAll()
+                    }
+                } label: {
+                    Text("退出")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Theme.text(0.45))
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 5) {
+                macBatchChip("转写", icon: "text.quote", disabled: selection.isEmpty) {
+                    batchTranscribe()
+                }
+                macBatchChip("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
+                    batchExport()
+                }
+                macBatchChip("合并", icon: "arrow.triangle.merge", disabled: selection.count < 2) {
+                    batchMerge()
+                }
+                macBatchChip("表格", icon: "tablecells", disabled: selection.isEmpty) {
+                    batchExportCSV()
+                }
+                Spacer(minLength: 0)
+                macBatchChip("删除", icon: "trash", disabled: selection.isEmpty, danger: true) {
+                    batchDelete()
+                }
+            }
+
+            if let batchBusy {
+                Text(batchBusy)
+                    .font(.system(size: 9))
+                    .foregroundStyle(Theme.text(0.45))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Theme.surface(0.02))
+    }
+
+    private func macBatchChip(_ title: String, icon: String,
+                              disabled: Bool, danger: Bool = false,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 9, weight: .semibold))
+                Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .medium))
+            }
+            .foregroundStyle(danger ? Color.red.opacity(0.85) : Theme.text(0.65))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Theme.surface(0.06), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.35 : 1)
+    }
+
     /// Mac：左列表 + 右预览
     private var macTwoPaneContent: some View {
         macTwoPane
+            .background(macBatchShortcuts())
             .onKeyPress(.upArrow) {
                 moveMacPreview(-1)
                 return .handled
@@ -823,9 +917,17 @@ struct RecordingsListView: View {
 
     private var macTwoPane: some View {
         HStack(spacing: 0) {
-            listContent
-                .frame(width: 380)
-                .clipped()
+            VStack(spacing: 0) {
+                if selectMode {
+                    macBatchBar
+                    Rectangle()
+                        .fill(Theme.cardBorder)
+                        .frame(height: 1)
+                }
+                listContent
+            }
+            .frame(width: 380)
+            .clipped()
 
             Rectangle()
                 .fill(Theme.cardBorder)
@@ -858,6 +960,48 @@ struct RecordingsListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// ⇧ 连选：从上次锚点到当前行整段选中
+    private func extendMacSelection(to rec: RecordingStore.Recording) {
+        let items = sortedItems
+        guard let anchorID = macPreviewID,
+              let from = items.firstIndex(where: { $0.id == anchorID }),
+              let to = items.firstIndex(where: { $0.id == rec.id }) else {
+            selection.insert(rec.id)
+            return
+        }
+        let range = from <= to ? from...to : to...from
+        for item in items[range] { selection.insert(item.id) }
+    }
+
+    /// ⌘A 全选 / Delete 删除 / ⌘E 导出（仅 Mac 多选模式）
+    private func macBatchShortcuts() -> some View {
+        Group {
+            Button("") {
+                selectMode = true
+                selection = Set(sortedItems.map(\.id))
+            }
+            .keyboardShortcut("a", modifiers: .command)
+            .opacity(0)
+            .frame(width: 0, height: 0)
+
+            Button("") {
+                guard !selection.isEmpty else { return }
+                batchDelete()
+            }
+            .keyboardShortcut(.delete, modifiers: [])
+            .opacity(0)
+            .frame(width: 0, height: 0)
+
+            Button("") {
+                guard !selection.isEmpty else { return }
+                batchExport()
+            }
+            .keyboardShortcut("e", modifiers: .command)
+            .opacity(0)
+            .frame(width: 0, height: 0)
+        }
     }
 
     /// ↑ / ↓ 在预览栏里切换录音
@@ -1246,6 +1390,21 @@ struct RecordingsListView: View {
             isSelected: selection.contains(rec.id) || macPreviewID == rec.id,
             onOpen: { selected = rec }
         ) {
+            #if os(macOS)
+            // Mac：⌘ 点击切换选中、⇧ 点击连选，自动进入多选模式
+            let flags = NSEvent.modifierFlags
+            if flags.contains(.command) {
+                if !selectMode { selectMode = true }
+                if selection.contains(rec.id) { selection.remove(rec.id) }
+                else { selection.insert(rec.id) }
+                macPreviewID = rec.id
+                return
+            }
+            if flags.contains(.shift), selectMode {
+                extendMacSelection(to: rec)
+                return
+            }
+            #endif
             if selectMode {
                 if selection.contains(rec.id) { selection.remove(rec.id) }
                 else { selection.insert(rec.id) }
