@@ -10,38 +10,67 @@ struct ScenePresetManagerView: View {
     @State private var isNew = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("场景预设把 AGC、自动分段、实时字幕、实时纪要、语音指令、关键词打点和专业词库打包在一起，录音前一键切换。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.text(0.45))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 2)
-
-                ForEach(store.presets) { p in
-                    row(p)
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("场景预设")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.text())
+                    Text("录音前一键切换整套开关")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text(0.42))
                 }
-
+                Spacer()
                 Button {
-                    isNew = true
-                    editing = ScenePreset(id: "custom." + UUID().uuidString,
-                                          name: "新场景",
-                                          icon: "waveform")
+                    dismiss()
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 14))
-                        Text("新建场景预设")
-                            .font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundStyle(theme.accent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.55))
+                        .frame(width: 28, height: 28)
+                        .background(Theme.surface(0.05), in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("关闭")
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("场景预设把 AGC、自动分段、实时字幕、实时纪要、语音指令、关键词打点和专业词库打包在一起，录音前一键切换。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text(0.45))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 2)
+
+                    ForEach(store.presets) { p in
+                        row(p)
+                    }
+
+                    Button {
+                        isNew = true
+                        editing = ScenePreset(id: "custom." + UUID().uuidString,
+                                              name: "新场景",
+                                              icon: "waveform")
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 14))
+                            Text("新建场景预设")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(16)
+            }
         }
         .background(Theme.pageBackground)
         .sheet(item: $editing) { preset in
@@ -56,9 +85,9 @@ struct ScenePresetManagerView: View {
         HStack(spacing: 10) {
             Image(systemName: p.icon)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(Theme.text(0.6))
                 .frame(width: 30, height: 30)
-                .background(theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.surface(0.06), in: RoundedRectangle(cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

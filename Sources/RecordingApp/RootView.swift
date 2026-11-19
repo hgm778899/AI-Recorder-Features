@@ -142,10 +142,10 @@ struct RootView: View {
             AuroraBackground()
             VStack(spacing: 18) {
                 Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 52))
-                    .foregroundStyle(theme.gradient)
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(Theme.text(0.55))
                 Text("录音已锁定")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.text())
                 Text("使用 \(privacy.biometryName) 解锁以查看你的录音")
                     .font(.system(size: 12))
@@ -158,7 +158,7 @@ struct RootView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 28)
                         .padding(.vertical, 12)
-                        .background(theme.gradient, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                        .background(theme.accent, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }

@@ -11,14 +11,36 @@ enum DemoData {
     }
 
     static func recording() -> RecordingStore.Recording {
-        RecordingStore.Recording(
+        let segments: [TranscriptSegment] = [
+            TranscriptSegment(time: 0, text: "大家好，我是张伟，负责这块。", speaker: "说话人1"),
+            TranscriptSegment(time: 3.0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
+            TranscriptSegment(time: 6.5, text: "第一是方言识别，要覆盖黄山话，词库还得补。", speaker: "说话人2"),
+            TranscriptSegment(time: 18.2, text: "黄山话这边我这边能提供样本，祖上传下来的老录音也有。", speaker: "说话人1"),
+            TranscriptSegment(time: 32.0, text: "第二是转写准确率，电流声要彻底解决。", speaker: "说话人2"),
+            TranscriptSegment(time: 46.8, text: "高通的滤波器已经加上了，实机再验一下底噪。", speaker: "说话人3"),
+            TranscriptSegment(time: 62.4, text: "第三是本地优先，录音不能上云，这个是硬要求。", speaker: "说话人1"),
+            TranscriptSegment(time: 80.1, text: "同意，转写可以走本地模型，云端只做可选增强。", speaker: "说话人2"),
+            TranscriptSegment(time: 96.5, text: "那就按这个方向排期，下周三给初版。", speaker: "说话人1"),
+            TranscriptSegment(time: 112.0, text: "方言样本我整理成一个包，连同转写稿一起发群里。", speaker: "说话人1"),
+            TranscriptSegment(time: 126.0, text: "词库最好按场景分，会议、访谈、课堂各一套。", speaker: "说话人3"),
+            TranscriptSegment(time: 141.0, text: "底噪这块，我再拿三台机器跑一遍对比。", speaker: "说话人3"),
+            TranscriptSegment(time: 158.0, text: "排期上给两周，第一周把离线模型接进来。", speaker: "说话人2"),
+            TranscriptSegment(time: 176.0, text: "如果离线效果不够，就保留云端开关，默认关闭。", speaker: "说话人1"),
+            TranscriptSegment(time: 195.0, text: "标签和纪要模板也顺手统一，别两套逻辑。", speaker: "说话人3"),
+            TranscriptSegment(time: 214.0, text: "我来写验收清单，周五前发出来。", speaker: "说话人2"),
+            TranscriptSegment(time: 232.0, text: "好，今天先到这里，辛苦大家。", speaker: "说话人1"),
+            TranscriptSegment(time: 250.0, text: "会议记录我整理完就同步到飞书。", speaker: "说话人2"),
+            TranscriptSegment(time: 270.0, text: "记得把黄山话样本标注好再归档。", speaker: "说话人1")
+        ]
+
+        return RecordingStore.Recording(
             id: UUID(),
             url: demoAudioURL(),
             title: "产品评审会议记录",
-            createdAt: Date(),
+            createdAt: Date().addingTimeInterval(-3_600),
             duration: 312,
             byteSize: 4_200_000,
-            transcript: "今天我们讨论三个方向。第一是方言识别，要覆盖黄山话。第二是转写准确率，电流声要彻底解决。第三是本地优先，录音不能上云。",
+            transcript: segments.map(\.text).joined(separator: "\n"),
             markers: [RecordingMarker(time: 42, name: "方言样本", group: "重点", colorIndex: 0),
                       RecordingMarker(time: 128, name: "准确率待验", group: "待办", colorIndex: 1),
                       RecordingMarker(time: 65, name: "词库补充", group: "重点", colorIndex: 0),
@@ -26,17 +48,7 @@ enum DemoData {
                       RecordingMarker(time: 190, name: "排期确认", group: "待办", colorIndex: 1),
                       RecordingMarker(time: 240, name: "本地优先", group: "其他", colorIndex: 3)],
             pinned: true,
-            segments: [
-                TranscriptSegment(time: 0, text: "大家好，我是张伟，负责这块。", speaker: "说话人1"),
-                TranscriptSegment(time: 3.0, text: "今天我们讨论三个方向。", speaker: "说话人1"),
-                TranscriptSegment(time: 6.5, text: "第一是方言识别，要覆盖黄山话，词库还得补。", speaker: "说话人2"),
-                TranscriptSegment(time: 18.2, text: "黄山话这边我这边能提供样本，祖上传下来的老录音也有。", speaker: "说话人1"),
-                TranscriptSegment(time: 32.0, text: "第二是转写准确率，电流声要彻底解决。", speaker: "说话人2"),
-                TranscriptSegment(time: 46.8, text: "高通的滤波器已经加上了，实机再验一下底噪。", speaker: "说话人3"),
-                TranscriptSegment(time: 62.4, text: "第三是本地优先，录音不能上云，这个是硬要求。", speaker: "说话人1"),
-                TranscriptSegment(time: 80.1, text: "同意，转写可以走本地模型，云端只做可选增强。", speaker: "说话人2"),
-                TranscriptSegment(time: 96.5, text: "那就按这个方向排期，下周三给初版。", speaker: "说话人1")
-            ],
+            segments: segments,
             mood: "积极",
             tags: ["方言识别", "产品评审"],
             notes: "待跟进：黄山话准确率实测"

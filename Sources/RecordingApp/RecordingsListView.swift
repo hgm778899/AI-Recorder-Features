@@ -7,10 +7,15 @@ import AppKit
 
 /// 列表排序方式
 private enum SortOrder: String, CaseIterable, Identifiable {
-    case date = "按时间"
-    case duration = "按时长"
-    case size = "按大小"
+    case date, duration, size
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .date: return String(localized: "按时间")
+        case .duration: return String(localized: "按时长")
+        case .size: return String(localized: "按大小")
+        }
+    }
 }
 
 /// 录音列表
@@ -248,44 +253,36 @@ struct RecordingsListView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(showingTrash ? "回收站" : "录音列表")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Theme.text())
                     Text(subtitleText)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.text(0.45))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text(0.42))
                 }
                 Spacer()
 
-                if !showingTrash && !store.recordings.isEmpty {
-                    iconButton(selectMode ? "checkmark.circle.fill" : "checklist",
-                               help: selectMode ? "退出多选" : "多选",
-                               highlighted: selectMode) {
+                if showingTrash {
+                    iconButton("chevron.left", help: "返回录音列表") {
                         withAnimation(.easeOut(duration: 0.2)) {
-                            selectMode.toggle()
+                            showingTrash = false
+                            selectMode = false
                             selection.removeAll()
                         }
                     }
-                }
-                iconButton("arrow.down.doc", help: "导入外部音频") { importing = true }
-                cloudMenu
-                moreMenu
-                if !showingTrash && !store.recordings.isEmpty {
-                    sortMenu
-                }
-                #if os(macOS)
-                iconButton("folder", help: "在访达中打开录音文件夹") {
-                    NSWorkspace.shared.open(store.storageFolder)
-                }
-                #endif
-                iconButton(showingTrash ? "tray.full" : "trash",
-                           help: showingTrash ? "返回列表" : "回收站",
-                           highlighted: showingTrash) {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        showingTrash.toggle()
-                        selectMode = false
-                        selection.removeAll()
+                } else {
+                    if !store.recordings.isEmpty {
+                        iconButton(selectMode ? "checkmark.circle.fill" : "checklist",
+                                   help: selectMode ? "退出多选" : "多选",
+                                   highlighted: selectMode) {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                selectMode.toggle()
+                                selection.removeAll()
+                            }
+                        }
                     }
+                    iconButton("arrow.down.doc", help: "导入外部音频") { importing = true }
                 }
+                moreMenu
             }
 
             if !showingTrash && !store.recordings.isEmpty && !selectMode {
@@ -313,13 +310,60 @@ struct RecordingsListView: View {
         return String(localized: "共 \(store.recordings.count) 条 · \(formatDuration(totalDur)) · \(size) · 仅存本机")
     }
 
+    /// 搜索范围：本机列表 / 跨录音全文 / 语义
+    private enum SearchScope: String, CaseIterable, Identifiable {
+        case local, full, semantic
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .local: return String(localized: "本机")
+            case .full: return String(localized: "全文")
+            case .semantic: return String(localized: "语义")
+            }
+        }
+        var icon: String {
+            switch self {
+            case .local: return "text.magnifyingglass"
+            case .full: return "doc.text.magnifyingglass"
+            case .semantic: return "sparkles"
+            }
+        }
+    }
+
+    private var searchScope: SearchScope {
+        if globalSearchMode { return .full }
+        if semanticMode { return .semantic }
+        return .local
+    }
+
+    private func setSearchScope(_ scope: SearchScope) {
+        switch scope {
+        case .local:
+            globalSearchMode = false
+            semanticMode = false
+        case .full:
+            semanticMode = false
+            globalSearchMode = true
+        case .semantic:
+            globalSearchMode = false
+            semanticMode = true
+        }
+    }
+
+    private var searchPlaceholder: String {
+        switch searchScope {
+        case .local: return String(localized: "搜索标题、转写、标签、笔记")
+        case .full: return String(localized: "全文搜索所有录音…")
+        case .semantic: return String(localized: "用一句话找录音…")
+        }
+    }
+
     private var searchField: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.text(0.4))
-            TextField(globalSearchMode ? String(localized: "全文搜索所有录音…") : String(localized: "搜索标题、转写、标签、笔记"),
-                      text: $query)
+            TextField(searchPlaceholder, text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text())
@@ -331,30 +375,38 @@ struct RecordingsListView: View {
             } else if semanticBusy {
                 ProgressView().controlSize(.mini)
             }
-            // 全文搜索开关
-            Button {
-                globalSearchMode.toggle()
-                if globalSearchMode { semanticMode = false }
-                recomputeGlobal()
-            } label: {
-                Image(systemName: globalSearchMode ? "doc.text.magnifyingglass" : "text.magnifyingglass")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(globalSearchMode ? theme.accent : Theme.surface(0.35))
-            }
-            .buttonStyle(.plain)
-            .help(globalSearchMode ? String(localized: "退出全文搜索") : String(localized: "全文搜索（跨所有录音）"))
-            // 语义检索开关（全文模式下不可用）
-            if !globalSearchMode {
-                Button {
-                    semanticMode.toggle()
-                } label: {
-                    Image(systemName: semanticMode ? "sparkles" : "sparkles")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(semanticMode ? theme.accent : Theme.surface(0.35))
+            // 搜索范围写在明面上，不再用两个含义不明的图标切换
+            Menu {
+                ForEach(SearchScope.allCases) { scope in
+                    Button {
+                        setSearchScope(scope)
+                    } label: {
+                        if searchScope == scope {
+                            Label(scope.title, systemImage: "checkmark")
+                        } else {
+                            Label(scope.title, systemImage: scope.icon)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(semanticMode ? String(localized: "语义检索（自然语言，匹配含义）") : String(localized: "切换到语义检索"))
+            } label: {
+                HStack(spacing: 3) {
+                    Text(searchScope.title)
+                        .font(.system(size: 10, weight: .medium))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .semibold))
+                }
+                .foregroundStyle(searchScope == .local ? Theme.text(0.45) : theme.accent)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    searchScope == .local ? Theme.surface(0.05) : theme.accent.opacity(0.12),
+                    in: Capsule()
+                )
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(String(localized: "搜索范围"))
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -383,19 +435,20 @@ struct RecordingsListView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Circle()
-                                .fill(on ? Color.white.opacity(0.9) : speakerTint(name))
-                                .frame(width: 6, height: 6)
+                                .fill(on ? theme.accent : speakerTint(name).opacity(0.75))
+                                .frame(width: 5, height: 5)
                             Text(name)
                                 .font(.system(size: 11, weight: on ? .semibold : .regular))
                         }
-                        .foregroundStyle(on ? Color.white : Theme.text(0.75))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.68))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
                         .background(
-                            Capsule().fill(on ? theme.accent : Theme.surface(0.08))
+                            Capsule().fill(on ? theme.accent.opacity(0.13) : Theme.surface(0.05))
                         )
                         .overlay(
-                            Capsule().strokeBorder(on ? Color.clear : Theme.surface(0.12), lineWidth: 1)
+                            Capsule().strokeBorder(on ? theme.accent.opacity(0.32) : Theme.hairline,
+                                                   lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -411,11 +464,7 @@ struct RecordingsListView: View {
     /// 说话人配色：按在全局列表中的序号取主题色阶
     private func speakerTint(_ name: String) -> Color {
         let idx = store.allSpeakers.firstIndex(of: name) ?? 0
-        switch idx % 3 {
-        case 0: return Theme.shadeBase
-        case 1: return Theme.shadeBright
-        default: return Theme.shadeDeep
-        }
+        return MarkerPalette.color(at: idx % MarkerPalette.names.count)
     }
 
     private func iconButton(_ icon: String, help: String,
@@ -432,110 +481,132 @@ struct RecordingsListView: View {
         .help(help)
     }
 
-    private var sortMenu: some View {
-        Menu {
-            ForEach(SortOrder.allCases) { order in
-                Button {
-                    withAnimation(.easeOut(duration: 0.2)) { sortOrder = order }
-                } label: {
-                    if sortOrder == order {
-                        Label(order.rawValue, systemImage: "checkmark")
-                    } else {
-                        Text(order.rawValue)
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "arrow.up.arrow.down")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.icon())
-                .frame(width: 30, height: 30)
-                .contentShape(Rectangle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("排序方式")
-    }
-
-    private var cloudMenu: some View {
-        Menu {
-            Button {} label: {
-                Label("存储位置：\(locationLabel)", systemImage: "folder")
-            }
-            .disabled(true)
-
-            if store.isInICloudDrive {
-                Button {
-                    relocateToDefault()
-                } label: {
-                    Label("迁回本机默认位置", systemImage: "internaldrive")
-                }
-            } else {
-                Button {
-                    relocateToICloudDrive()
-                } label: {
-                    Label("迁移到 iCloud Drive（免费同步）", systemImage: "icloud")
-                }
-            }
-
-            Button {
-                chooseCustomFolder()
-            } label: {
-                Label("选择其他文件夹…", systemImage: "folder.badge.gearshape")
-            }
-        } label: {
-            Image(systemName: store.isInICloudDrive ? "icloud.fill" : "icloud")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(store.isInICloudDrive ? theme.accent : Theme.icon())
-                .frame(width: 30, height: 30)
-                .contentShape(Rectangle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("存储位置与 iCloud Drive 同步")
-    }
-
     private var locationLabel: String {
         store.isInICloudDrive ? "iCloud Drive" : "本机"
     }
 
     private var moreMenu: some View {
         Menu {
-            Button {
-                autoTagTopics()
-            } label: {
-                Label("自动分主题", systemImage: "square.grid.2x2")
-            }
-            Button {
-                showMap = true
-            } label: {
-                Label("地图回顾", systemImage: "map")
-            }
-            Button {
-                showKnowledge = true
-            } label: {
-                Label("问所有录音", systemImage: "books.vertical.fill")
-            }
-            Button {
-                importingMinute = true
-            } label: {
-                Label("从飞书妙记导入", systemImage: "waveform.badge.plus")
-            }
-            Button {
-                showSpeakerCluster = true
-            } label: {
-                Label("跨录音声纹聚类", systemImage: "person.3.sequence.fill")
-            }
-            Button {
-                showGlobalRename = true
-            } label: {
-                Label("跨录音说话人改名", systemImage: "person.text.rectangle")
+            if showingTrash {
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        showingTrash = false
+                        selectMode = false
+                        selection.removeAll()
+                    }
+                } label: {
+                    Label("返回录音列表", systemImage: "chevron.left")
+                }
+                Button(role: .destructive) {
+                    store.emptyTrash()
+                    showToast(String(localized: "已清空回收站"))
+                } label: {
+                    Label("清空回收站", systemImage: "trash.slash")
+                }
+                .disabled(store.trash.isEmpty)
+            } else {
+                if !store.recordings.isEmpty {
+                    Menu {
+                        ForEach(SortOrder.allCases) { order in
+                            Button {
+                                withAnimation(.easeOut(duration: 0.2)) { sortOrder = order }
+                            } label: {
+                                if sortOrder == order {
+                                    Label(order.title, systemImage: "checkmark")
+                                } else {
+                                    Text(order.title)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("排序：\(sortOrder.title)", systemImage: "arrow.up.arrow.down")
+                    }
+                }
+
+                Menu {
+                    Button {} label: {
+                        Label("存储位置：\(locationLabel)", systemImage: "folder")
+                    }
+                    .disabled(true)
+                    if store.isInICloudDrive {
+                        Button {
+                            relocateToDefault()
+                        } label: {
+                            Label("迁回本机默认位置", systemImage: "internaldrive")
+                        }
+                    } else {
+                        Button {
+                            relocateToICloudDrive()
+                        } label: {
+                            Label("迁移到 iCloud Drive（免费同步）", systemImage: "icloud")
+                        }
+                    }
+                    Button {
+                        chooseCustomFolder()
+                    } label: {
+                        Label("选择其他文件夹…", systemImage: "folder.badge.gearshape")
+                    }
+                } label: {
+                    Label("存储位置 · \(locationLabel)", systemImage: "folder")
+                }
+
+                Divider()
+
+                Button {
+                    autoTagTopics()
+                } label: {
+                    Label("自动分主题", systemImage: "square.grid.2x2")
+                }
+                Button {
+                    showMap = true
+                } label: {
+                    Label("地图回顾", systemImage: "map")
+                }
+                Button {
+                    showKnowledge = true
+                } label: {
+                    Label("问所有录音", systemImage: "books.vertical.fill")
+                }
+                Button {
+                    importingMinute = true
+                } label: {
+                    Label("从飞书妙记导入", systemImage: "waveform.badge.plus")
+                }
+                Button {
+                    showSpeakerCluster = true
+                } label: {
+                    Label("跨录音声纹聚类", systemImage: "person.3.sequence.fill")
+                }
+                Button {
+                    showGlobalRename = true
+                } label: {
+                    Label("跨录音说话人改名", systemImage: "person.text.rectangle")
+                }
+
+                #if os(macOS)
+                Divider()
+                Button {
+                    NSWorkspace.shared.open(store.storageFolder)
+                } label: {
+                    Label("在访达中打开录音文件夹", systemImage: "finder")
+                }
+                #endif
+
+                Divider()
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        showingTrash = true
+                        selectMode = false
+                        selection.removeAll()
+                    }
+                } label: {
+                    Label("回收站", systemImage: "trash")
+                }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 13, weight: .medium))
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.icon())
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
@@ -590,11 +661,13 @@ struct RecordingsListView: View {
             withAnimation(.easeOut(duration: 0.15)) { filterTag = tag }
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(selected ? .white : Theme.surface(0.6))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(selected ? theme.accent.opacity(0.85) : Theme.surface(0.08)))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(selected ? theme.accent : Theme.text(0.6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(selected ? theme.accent.opacity(0.14) : Theme.surface(0.05)))
+                .overlay(Capsule().strokeBorder(selected ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -730,10 +803,12 @@ struct RecordingsListView: View {
                             Image(systemName: m.icon).font(.system(size: 8, weight: .semibold))
                             Text(m.title).font(.system(size: 10, weight: on ? .semibold : .regular))
                         }
-                        .foregroundStyle(on ? Color.white : Theme.text(0.55))
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.55))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(on ? theme.accent : Theme.surface(0.05), in: Capsule())
+                        .background(on ? theme.accent.opacity(0.13) : Theme.surface(0.05), in: Capsule())
+                        .overlay(Capsule().strokeBorder(on ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                        lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
@@ -745,10 +820,12 @@ struct RecordingsListView: View {
                     } label: {
                         Text("Aa")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(globalCaseSensitive ? Color.white : Theme.text(0.55))
+                            .foregroundStyle(globalCaseSensitive ? theme.accent : Theme.text(0.55))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background(globalCaseSensitive ? theme.accent : Theme.surface(0.05), in: Capsule())
+                            .background(globalCaseSensitive ? theme.accent.opacity(0.13) : Theme.surface(0.05), in: Capsule())
+                            .overlay(Capsule().strokeBorder(globalCaseSensitive ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                            lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .help(String(localized: "区分大小写"))
@@ -767,19 +844,19 @@ struct RecordingsListView: View {
                         Text(globalSortMode.title)
                             .font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(globalSortMode == .semantic ? Color.white : Theme.text(0.55))
+                    .foregroundStyle(globalSortMode == .semantic ? theme.accent : Theme.text(0.55))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(globalSortMode == .semantic ? theme.accent : Theme.surface(0.05), in: Capsule())
+                    .background(globalSortMode == .semantic ? theme.accent.opacity(0.13) : Theme.surface(0.05), in: Capsule())
+                    .overlay(Capsule().strokeBorder(globalSortMode == .semantic ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                    lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .help(globalSortMode == .semantic
                       ? String(localized: "按语义相关度排序（说法不同但意思相同排前面）")
                       : String(localized: "按时间排序"))
 
-                Text(String(localized: "\(GlobalSearch.totalHits(globalGroups)) 处命中 · \(globalGroups.count) 条录音"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.text(0.4))
+                Spacer(minLength: 4)
 
                 // 导出
                 Menu {
@@ -810,10 +887,11 @@ struct RecordingsListView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(theme.accent)
+                        .foregroundStyle(Theme.text(0.55))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
-                        .background(theme.accent.opacity(0.12), in: Capsule())
+                        .background(Theme.surface(0.06), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -887,7 +965,7 @@ struct RecordingsListView: View {
             HStack(spacing: 6) {
                 Image(systemName: "waveform")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(theme.accent)
+                    .foregroundStyle(Theme.text(0.42))
                 Text(group.recordingTitle)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text(0.85))
@@ -904,8 +982,8 @@ struct RecordingsListView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 7) {
                         Text(formatDuration(result.time))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(theme.accent)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.45))
                             .frame(width: 40, alignment: .leading)
                             .padding(.top, 1)
                         Text(result.context)
@@ -917,12 +995,12 @@ struct RecordingsListView: View {
                         if globalMode == .fuzzy && result.score < 1 {
                             Text(String(format: "%.0f%%", result.score * 100))
                                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(theme.accent.opacity(0.7))
+                                .foregroundStyle(Theme.text(0.45))
                         }
                         if globalSortMode == .semantic, result.semanticScore > 0 {
                             Text(String(format: "%.0f%%", result.semanticScore * 100))
                                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(theme.accent.opacity(0.55))
+                                .foregroundStyle(Theme.text(0.4))
                         }
                         Image(systemName: "arrow.right.circle")
                             .font(.system(size: 11))
@@ -1616,7 +1694,7 @@ private struct RecordingRow: View {
                     if recording.pinned {
                         Image(systemName: "pin.fill")
                             .font(.system(size: 9))
-                            .foregroundStyle(Theme.shadeDeep)
+                            .foregroundStyle(Theme.text(0.45))
                     }
                     Text(recording.title)
                         .font(.scaled(13, weight: .semibold))
@@ -1629,12 +1707,12 @@ private struct RecordingRow: View {
                     if recording.transcript?.isEmpty == false {
                         Image(systemName: "text.quote")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(Theme.shadeBase)
+                            .foregroundStyle(Theme.text(0.4))
                     }
                     if !recording.markers.isEmpty {
                         Image(systemName: "bookmark.fill")
                             .font(.system(size: 9))
-                            .foregroundStyle(Theme.shared.accent.opacity(0.8))
+                            .foregroundStyle(Theme.text(0.4))
                     }
                 }
                 HStack(spacing: 5) {
@@ -1662,18 +1740,9 @@ private struct RecordingRow: View {
             Spacer(minLength: 6)
 
             if !selectMode {
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.text(hovering ? 0.85 : 0.32))
-
-                Button(action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.red.opacity(hovering ? 0.95 : 0.45))
-                        .padding(6)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                Image(systemName: "play.circle")
+                    .font(.system(size: 19, weight: .light))
+                    .foregroundStyle(Theme.text(hovering ? 0.6 : 0.3))
             }
         }
         .padding(.horizontal, 14)
@@ -1716,7 +1785,10 @@ private struct RecordingRow: View {
         return f.localizedString(for: d, relativeTo: Date())
     }
 
-    private static let placeholder: [Float] = [Float](repeating: 0.16, count: 32)
+    private static let placeholder: [Float] = [
+        0.22, 0.58, 0.34, 0.82, 0.46, 0.92, 0.38, 0.64,
+        0.28, 0.74, 0.5, 0.86, 0.36, 0.6, 0.44, 0.2
+    ]
 }
 
 // MARK: - 回收站行
@@ -1765,20 +1837,33 @@ private struct TrashRow: View {
 private struct MiniWaveform: View {
     let bars: [Float]
 
+    /// 缩略图最多 16 根：再多就糊成一团，失去形状
+    private var values: [Float] {
+        guard bars.count > 16 else { return bars }
+        let step = Double(bars.count) / 16
+        return (0..<16).map { i in
+            let start = min(bars.count - 1, Int(Double(i) * step))
+            let end = min(bars.count, max(start + 1, Int(Double(i + 1) * step)))
+            let slice = bars[start..<end]
+            return slice.reduce(0, +) / Float(slice.count)
+        }
+    }
+
     var body: some View {
         Canvas { context, size in
-            guard !bars.isEmpty else { return }
-            let count = bars.count
+            guard !values.isEmpty else { return }
+            let count = values.count
             let slot = size.width / CGFloat(count)
-            let width = max(1.5, slot * 0.6)
+            let width = max(1.5, slot * 0.55)
 
-            for (i, v) in bars.enumerated() {
-                let h = max(2.0, CGFloat(min(1, max(0, v))) * size.height)
+            for (i, v) in values.enumerated() {
+                let level = Double(min(1, max(0, v)))
+                let h = max(2.0, CGFloat(level) * size.height)
                 let x = CGFloat(i) * slot + (slot - width) / 2
                 let rect = CGRect(x: x, y: (size.height - h) / 2, width: width, height: h)
                 context.fill(
                     RoundedRectangle(cornerRadius: width / 2).path(in: rect),
-                    with: .color(waveColor(t: Double(min(1, v))).opacity(0.9))
+                    with: .color(Theme.text(0.26 + 0.2 * level))
                 )
             }
         }

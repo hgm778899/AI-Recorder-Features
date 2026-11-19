@@ -61,23 +61,13 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             // 标题栏
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(theme.gradient)
-                        .frame(width: 40, height: 40)
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.text())
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("设置")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Theme.text())
-                    Text("v4.5")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(theme.accent)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("设置")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.text())
+                Text("v4.5 · 本地优先")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.35))
                 Spacer()
             }
             .padding(.horizontal, 24)
@@ -206,17 +196,17 @@ struct SettingsView: View {
     // MARK: - 通用
     @ViewBuilder private var generalSections: some View {
         // 外观
-        settingsSection("外观", icon: "paintpalette") {
+        settingsSection("外观") {
             // 固定列宽 + 左对齐：17 色排成整齐网格，不因末行缺项而拉伸
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 10), count: 8),
-                      alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6),
+                      alignment: .leading, spacing: 10) {
                 ForEach(Theme.presets, id: \.name) { preset in
                     Button {
                         theme.accentName = preset.name
                     } label: {
                         Circle()
                             .fill(Theme.color(for: preset.name))
-                            .frame(width: 22, height: 22)
+                            .frame(width: 24, height: 24)
                             .overlay(
                                 Circle().strokeBorder(
                                     theme.accentName == preset.name
@@ -231,7 +221,8 @@ struct SettingsView: View {
                                         .foregroundStyle(.white)
                                 }
                             }
-                            .frame(width: 26, height: 26)
+                            .frame(width: 28, height: 28)
+                            .frame(maxWidth: .infinity)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -261,7 +252,7 @@ struct SettingsView: View {
         }
 
         // 录音
-        settingsSection("录音", icon: "mic.fill") {
+        settingsSection("录音") {
             settingsRow("录音时显示波形", icon: "waveform") {
                 Toggle("", isOn: $showWaveform)
                     .labelsHidden()
@@ -288,18 +279,18 @@ struct SettingsView: View {
         }
 
         // 关键词自动打点
-        settingsSection("关键词自动打点", icon: "bookmark.fill") {
+        settingsSection("关键词自动打点") {
             keywordMarkerEditor
         }
 
         // 标记分组
-        settingsSection("标记分组", icon: "square.stack.3d.up.fill") {
+        settingsSection("标记分组") {
             markerGroupEditor
         }
         .id("markerGroups")
 
         // 存储
-        settingsSection("存储", icon: "internaldrive") {
+        settingsSection("存储") {
             settingsRow("录音库位置", icon: "folder") {
                 Text(store.isInICloudDrive ? "iCloud Drive" : "本机")
                     .font(.system(size: 12, weight: .medium))
@@ -325,7 +316,7 @@ struct SettingsView: View {
         }
 
         // 隐私
-        settingsSection("隐私", icon: "lock.shield") {
+        settingsSection("隐私") {
             settingsRow("启用隐私锁", icon: "faceid") {
                 Toggle("", isOn: $privacy.enabled)
                     .labelsHidden()
@@ -340,7 +331,7 @@ struct SettingsView: View {
         }
 
         // 关于
-        settingsSection("关于", icon: "info.circle") {
+        settingsSection("关于") {
             settingsRow("版本", icon: "tag") {
                 Text("4.5 (45)")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
@@ -367,7 +358,7 @@ struct SettingsView: View {
         }
 
         // 场景预设
-        settingsSection("场景预设", icon: "slider.horizontal.3") {
+        settingsSection("场景预设") {
             settingsRow("管理场景预设", icon: "list.bullet.rectangle") {
                 Text("\(ScenePresetStore.shared.presets.count) 个")
                     .font(.system(size: 12, weight: .medium))
@@ -386,7 +377,7 @@ struct SettingsView: View {
     // MARK: - 转写与 AI
     @ViewBuilder private var aiSections: some View {
         // 转写
-        settingsSection("转写", icon: "character.bubble") {
+        settingsSection("转写") {
             settingsRow("语言/方言", icon: "globe") {
                 Picker("", selection: Binding(get: { TranscriptionPrefs.locale }, set: { TranscriptionPrefs.locale = $0 })) {
                     ForEach(TranscriptionPrefs.locales, id: \.id) { l in
@@ -493,7 +484,7 @@ struct SettingsView: View {
         }
 
         // 专业词库（热词）
-        settingsSection("专业词库", icon: "character.book.closed") {
+        settingsSection("专业词库") {
             VStack(alignment: .leading, spacing: 8) {
                 Text("词库会随识别请求一起下发：讯飞会话热词、Apple 本地识别、自建服务器 hotwords 字段。方言名、人名、产品术语填这里最有效。")
                     .font(.system(size: 11)).foregroundStyle(Theme.text(0.35))
@@ -516,7 +507,8 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                             }
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(theme.accent.opacity(0.12), in: Capsule())
+                            .background(Theme.surface(0.06), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                         }
                     }
                 }
@@ -567,7 +559,7 @@ struct SettingsView: View {
         }
 
         // AI
-        settingsSection("AI", icon: "sparkles") {
+        settingsSection("AI") {
             settingsRow("本地 AI 模型", icon: "cpu") {
                 AIStatusBadge()
             }
@@ -579,7 +571,7 @@ struct SettingsView: View {
         }
 
         // 纪要模板
-        settingsSection("纪要模板", icon: "doc.text.magnifyingglass") {
+        settingsSection("纪要模板") {
             Text("不同场景用不同的纪要结构：会议看决议与待办，访谈看对方观点与原话，复盘看改进项与下一步。可自定义并导入导出。")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text(0.35))
@@ -699,7 +691,7 @@ struct SettingsView: View {
         }
 
         // 大模型
-        settingsSection("大模型", icon: "cloud") {
+        settingsSection("大模型") {
             VStack(spacing: 10) {
                 HStack {
                     Text("提供商")
@@ -777,7 +769,7 @@ struct SettingsView: View {
         }
 
         // 自定义AI模板
-        settingsSection("自定义AI模板", icon: "wand.and.stars") {
+        settingsSection("自定义AI模板") {
             VStack(spacing: 8) {
                 ForEach(customTemplates.items) { ct in
                     HStack {
@@ -813,7 +805,7 @@ struct SettingsView: View {
     // MARK: - 同步与集成
     @ViewBuilder private var syncSections: some View {
         // WebDAV
-        settingsSection("WebDAV 网盘", icon: "externaldrive.connected.to.line.below") {
+        settingsSection("WebDAV 网盘") {
             VStack(spacing: 8) {
                 TextField("服务器地址 https://…", text: $webdav.serverURL)
                     .textFieldStyle(.plain)
@@ -870,7 +862,7 @@ struct SettingsView: View {
         }
 
         // 飞书应用（云文档 / 妙记）
-        settingsSection("飞书应用", icon: "doc.text") {
+        settingsSection("飞书应用") {
             VStack(spacing: 8) {
                 TextField("App ID（cli_ 开头）", text: $feishuAPI.appID)
                     .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
@@ -911,7 +903,7 @@ struct SettingsView: View {
         }
 
         // 集成与报告
-        settingsSection("集成与报告", icon: "paperplane") {
+        settingsSection("集成与报告") {
             VStack(spacing: 8) {
                 SecureField("Notion Token", text: $integrations.notionToken)
                     .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.text())
@@ -944,7 +936,7 @@ struct SettingsView: View {
         }
 
         // 同步加密
-        settingsSection("同步加密", icon: "lock.icloud") {
+        settingsSection("同步加密") {
             VStack(spacing: 8) {
                 Toggle("上传前端到端加密", isOn: Binding(get: { CryptoBox.enabled }, set: { CryptoBox.enabled = $0 }))
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text(0.8)).tint(theme.accent)
@@ -965,25 +957,15 @@ struct SettingsView: View {
     }
 
     // MARK: - 组件
-    private func settingsSection(_ title: String, icon: String,
+    private func settingsSection(_ title: String,
                                  @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Theme.surface(0.035))
-                        .frame(width: 24, height: 24)
-                    Image(systemName: icon)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Theme.icon())
-                }
-                Text(title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.text(0.85))
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text(0.42))
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
 
             content()
         }
@@ -1141,8 +1123,8 @@ struct SettingsView: View {
                     ForEach(markerKeywords, id: \.self) { kw in
                         HStack(spacing: 4) {
                             Text(kw)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(theme.accent)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Theme.text(0.75))
                             Button {
                                 withAnimation(.easeOut(duration: 0.15)) {
                                     markerKeywords.removeAll { $0 == kw }
@@ -1157,8 +1139,25 @@ struct SettingsView: View {
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(theme.accent.opacity(0.12), in: Capsule())
+                        .background(Theme.surface(0.06), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                     }
+                }
+                .padding(.horizontal, 14)
+
+                HStack {
+                    Spacer()
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            markerKeywords = []
+                            KeywordMarkerPrefs.keywords = []
+                        }
+                    } label: {
+                        Text("清空关键词")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.text(0.38))
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 14)
             }
@@ -1205,46 +1204,39 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14)
 
-            // 快捷预设
-            HStack(spacing: 6) {
-                Text("推荐")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.text(0.35))
-                ForEach(["重点", "决定", "风险", "待办"], id: \.self) { kw in
-                    Button {
-                        withAnimation(.easeOut(duration: 0.15)) {
-                            if !markerKeywords.contains(kw) { markerKeywords.append(kw) }
-                            KeywordMarkerPrefs.keywords = markerKeywords
-                        }
-                    } label: {
-                        Text(kw)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(markerKeywords.contains(kw) ? theme.accent : Theme.text(0.55))
+            // 快捷预设：只列还没加的词；都加完了整行收起
+            let recommended = ["重点", "决定", "风险", "待办"].filter { !markerKeywords.contains($0) }
+            if !recommended.isEmpty {
+                HStack(spacing: 6) {
+                    Text("推荐")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.35))
+                    ForEach(recommended, id: \.self) { kw in
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                markerKeywords.append(kw)
+                                KeywordMarkerPrefs.keywords = markerKeywords
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 8, weight: .semibold))
+                                Text(kw)
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                            .foregroundStyle(Theme.text(0.55))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
-                            .background(
-                                markerKeywords.contains(kw) ? theme.accent.opacity(0.14) : Theme.surface(0.06),
-                                in: Capsule()
-                            )
+                            .background(Theme.surface(0.06), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    Spacer()
                 }
-                Spacer()
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        markerKeywords = []
-                        KeywordMarkerPrefs.keywords = []
-                    }
-                } label: {
-                    Text("清空")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.surface(0.4))
-                }
-                .buttonStyle(.plain)
-                .disabled(markerKeywords.isEmpty)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
         }
     }
 

@@ -110,7 +110,7 @@ struct GlobalSpeakerRenameSheet: View {
                             }
                         }
                         .padding(10)
-                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
                     }
 
                     // 自动合并计划（跨录音）
@@ -132,7 +132,7 @@ struct GlobalSpeakerRenameSheet: View {
                                 .foregroundStyle(Theme.text(0.4))
                         }
                         .padding(10)
-                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+                        .background(Theme.shared.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
                     }
                 }
                 .padding(20)

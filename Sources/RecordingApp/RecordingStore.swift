@@ -652,7 +652,11 @@ final class RecordingStore: ObservableObject {
                 counts[name, default: 0] += 1
             }
         }
-        return counts.sorted { $0.value > $1.value }.map(\.key)
+        // 词频高的在前；同频按名称自然排序，避免字典遍历顺序导致筛选条跳动
+        return counts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key.localizedStandardCompare($1.key) == .orderedAscending
+        }.map(\.key)
     }
 
     /// 某说话人出现在几条录音里
@@ -823,7 +827,11 @@ final class RecordingStore: ObservableObject {
                 }
             }
         }
-        return counts.sorted { $0.value > $1.value }.map(\.key)
+        // 词频高的在前；同频按名称自然排序，避免字典遍历顺序导致筛选条跳动
+        return counts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key.localizedStandardCompare($1.key) == .orderedAscending
+        }.map(\.key)
     }
 
     // MARK: - 元数据加载

@@ -20,11 +20,11 @@ struct OnboardingView: View {
         VStack(spacing: 22) {
             Spacer(minLength: 12)
             Image(systemName: pages[page].icon)
-                .font(.system(size: 56))
-                .foregroundStyle(theme.gradient)
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(Theme.text(0.75))
                 .accessibilityHidden(true)
             Text(pages[page].title)
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.text())
             Text(pages[page].body)
                 .font(.scaled(14))
@@ -45,18 +45,18 @@ struct OnboardingView: View {
 
             Button {
                 if page < pages.count - 1 {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { page += 1 }
+                    withAnimation(.easeOut(duration: 0.2)) { page += 1 }
                 } else {
                     didOnboard = true
                     dismiss()
                 }
             } label: {
                 Text(page < pages.count - 1 ? "下一步" : "开始使用")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background(theme.gradient, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                    .padding(.vertical, 12)
+                    .background(theme.accent, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 32)

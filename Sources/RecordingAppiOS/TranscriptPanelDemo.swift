@@ -28,7 +28,25 @@ struct TranscriptDemoScroll: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("产品评审会议记录")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Theme.text())
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text("05:12")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.35))
+                    }
+                    Text("\(segments.count) 句 · \(speakerNames.count) 位说话人 · 已转写")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.42))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 4)
+
                 Text("转写文本")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text(0.45))
@@ -63,7 +81,7 @@ struct TranscriptDemoScroll: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                .foregroundStyle(isActive ? theme.accent : Theme.shadeBase.opacity(0.9))
+                .foregroundStyle(isActive ? theme.accent : Theme.text(0.42))
                 .frame(width: 56, alignment: .leading)
                 .padding(.top, 1)
             }
@@ -95,11 +113,17 @@ struct TranscriptDemoScroll: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack(spacing: 6) {
-                    Text(seg.speaker ?? "未标注")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(theme.accent)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(theme.accent.opacity(0.16), in: Capsule())
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(speakerTint(seg.speaker ?? ""))
+                            .frame(width: 4, height: 4)
+                        Text(seg.speaker ?? "未标注")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.text(0.68))
+                    }
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Theme.surface(0.06), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
                     Button {
                         editingSegmentID = isEditing ? nil : seg.id
                     } label: {
@@ -140,7 +164,20 @@ struct TranscriptDemoScroll: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(isActive ? theme.accent.opacity(0.08) : .clear)
+        .background(isActive ? theme.accent.opacity(0.06) : .clear)
+    }
+
+    private var speakerNames: [String] {
+        var seen: [String] = []
+        for seg in segments {
+            if let name = seg.speaker, !name.isEmpty, !seen.contains(name) { seen.append(name) }
+        }
+        return seen
+    }
+
+    private func speakerTint(_ name: String) -> Color {
+        let idx = speakerNames.firstIndex(of: name) ?? 0
+        return MarkerPalette.color(at: idx % MarkerPalette.names.count)
     }
 
     private var activeID: String? {

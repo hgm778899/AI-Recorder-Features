@@ -545,7 +545,7 @@ struct PlayerView: View {
         VStack(spacing: 5) {
             HStack(spacing: 6) {
                 Text(recording.title)
-                    .font(.scaled(20, weight: .bold))
+                    .font(.scaled(20, weight: .semibold))
                     .foregroundStyle(Theme.text())
                     .lineLimit(1)
                 Button {
@@ -700,15 +700,43 @@ struct PlayerView: View {
     }
 
     // MARK: - 操作
+    private var speakerCount: Int {
+        Set(segments.compactMap { $0.speaker }).count
+    }
+
     private var actionRow: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                actionButton(icon: "text.quote", title: transcript.isEmpty ? "转文字" : "重新转写") {
+        VStack(spacing: 14) {
+            actionSection("文字与结构") {
+                actionRowButton(icon: "text.quote",
+                                title: transcript.isEmpty ? "转写文字" : "重新转写",
+                                detail: transcript.isEmpty ? "未转写" : "\(transcript.count) 字") {
                     startTranscribe()
                 }
-                actionButton(icon: editing ? "xmark" : "scissors",
-                             title: editing ? "退出编辑" : "裁剪",
-                             highlighted: editing) {
+                actionRowButton(icon: "sparkles",
+                                title: summary == nil ? "生成纪要" : "重新生成纪要",
+                                detail: summary == nil ? "未生成" : "已生成",
+                                highlighted: summary != nil) {
+                    generateSummary()
+                }
+                actionRowButton(icon: "person.2",
+                                title: "自动分人",
+                                detail: speakerCount > 0 ? "\(speakerCount) 人" : "未分人",
+                                highlighted: speakerCount > 0) {
+                    autoAssignSpeakers()
+                }
+                actionRowButton(icon: "list.number",
+                                title: "检测章节",
+                                detail: chapters.isEmpty ? "未检测" : "\(chapters.count) 章",
+                                highlighted: !chapters.isEmpty,
+                                last: true) {
+                    detectChapters()
+                }
+            }
+
+            actionSection("音频处理") {
+                actionRowButton(icon: editing ? "xmark" : "scissors",
+                                title: editing ? "退出裁剪" : "裁剪片段",
+                                highlighted: editing) {
                     withAnimation(.easeOut(duration: 0.2)) {
                         editing.toggle()
                         if editing {
@@ -717,36 +745,77 @@ struct PlayerView: View {
                         }
                     }
                 }
-            }
-            HStack(spacing: 8) {
-                actionButton(icon: "waveform.badge.magnifyingglass", title: "标准化音量") {
+                actionRowButton(icon: "waveform.badge.magnifyingglass", title: "标准化音量") {
                     normalizeAudio()
                 }
-                actionButton(icon: "scissors.badge.ellipsis", title: "跳剪静音") {
+                actionRowButton(icon: "scissors.badge.ellipsis", title: "跳剪静音") {
                     jumpCut()
                 }
-            }
-            HStack(spacing: 8) {
-                actionButton(icon: "sparkles", title: transcript.isEmpty ? "先转写" : "生成纪要",
-                             highlighted: summary != nil) {
-                    generateSummary()
-                }
-                actionButton(icon: "person.2", title: "自动分人",
-                             highlighted: segments.contains { $0.speaker != nil }) {
-                    autoAssignSpeakers()
-                }
-            }
-            HStack(spacing: 8) {
-                actionButton(icon: "list.number", title: "检测章节",
-                             highlighted: !chapters.isEmpty) {
-                    detectChapters()
-                }
-                actionButton(icon: "waveform.badge.plus", title: "智能增强") {
+                actionRowButton(icon: "waveform.badge.plus", title: "智能增强", last: true) {
                     enhanceAudio()
                 }
             }
         }
         .padding(.horizontal, 24)
+    }
+
+    /// 操作分组：标题 + 一张实心卡片，行与行之间只用发丝线
+    private func actionSection<Content: View>(_ title: String,
+                                              @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.leading, 2)
+            VStack(spacing: 0) {
+                content()
+            }
+            .glass(radius: 12)
+        }
+    }
+
+    private func actionRowButton(icon: String, title: String,
+                                 detail: LocalizedStringKey? = nil, highlighted: Bool = false,
+                                 last: Bool = false,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text(0.5))
+                    .frame(width: 18)
+                Text(LocalizedStringKey(title))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text())
+                Spacer(minLength: 8)
+                if let detail {
+                    HStack(spacing: 5) {
+                        if highlighted {
+                            Circle()
+                                .fill(theme.accent)
+                                .frame(width: 4, height: 4)
+                        }
+                        Text(detail)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.4))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+                if !last {
+                    Rectangle()
+                        .fill(Theme.cardBorder)
+                        .frame(height: 1)
+                        .padding(.leading, 42)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var waveformEditorPanel: some View {
@@ -1156,7 +1225,7 @@ struct PlayerView: View {
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 140)
                     .padding(8)
-                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             } else if segments.isEmpty {
                 Text(transcript)
                     .font(.scaled(12))
@@ -1164,7 +1233,7 @@ struct PlayerView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.surface(0.05), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             } else {
                 VStack(spacing: 0) {
                     ForEach(segments) { seg in
@@ -1796,7 +1865,7 @@ struct PlayerView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Theme.shadeDeep.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.shadeDeep.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -1983,6 +2052,8 @@ struct PlayerView: View {
                 Button("发送到 Notion") { sendNotion() }
                 Button("发送到飞书") { sendFeishu() }
                 Button("保存到飞书文档") { saveFeishuDoc() }
+                Button("待办批量写入提醒事项") { exportAllActionItems() }
+                Button("待办批量写入日历") { exportAllActionItemsToCalendar() }
                 Button("导出 Notion 格式") { exportNotionFile() }
                 Button("导出飞书格式") { exportFeishuFile() }
                 Button("导出到 Obsidian") { exportObsidian() }
@@ -2374,6 +2445,46 @@ struct PlayerView: View {
         }
     }
 
+    /// 把纪要里的全部待办一次写入系统「提醒事项」
+    private func exportAllActionItems() {
+        let items = summary?.actionItems ?? []
+        guard !items.isEmpty else {
+            showToast(String(localized: "没有待办可导出"))
+            return
+        }
+        busyText = String(localized: "正在写入提醒事项…")
+        Task {
+            defer { busyText = nil }
+            do {
+                let n = try await ReminderIntegration.addAllToReminders(
+                    items.map { ($0.text, ReminderIntegration.suggestDueDate(for: $0.text)) })
+                showToast(String(localized: "已写入 \(n) 条提醒"))
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    /// 把纪要里的全部待办一次写入系统「日历」
+    private func exportAllActionItemsToCalendar() {
+        let items = summary?.actionItems ?? []
+        guard !items.isEmpty else {
+            showToast(String(localized: "没有待办可导出"))
+            return
+        }
+        busyText = String(localized: "正在写入日历…")
+        Task {
+            defer { busyText = nil }
+            do {
+                let n = try await ReminderIntegration.addAllToCalendar(
+                    items.map { ($0.text, ReminderIntegration.suggestDueDate(for: $0.text)) })
+                showToast(String(localized: "已写入 \(n) 个日程"))
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
     /// 导出 Notion 格式文件（复制到 Notion / 粘贴到任意 Markdown 编辑器）
     private func exportNotionFile() {
         let md = DocumentExporter.notion(title: recording.title, createdAt: recording.createdAt,
@@ -2651,6 +2762,8 @@ struct PlayerView: View {
     /// 重命名：oldName → newName，本录音内所有同说话人段落一起改
     /// 自我介绍自动命名：说话人还是「说话人 N」这类默认名时，给出命名建议
     private func detectSelfIntro() {
+        // 开发预览 / App Store 截图里不弹系统对话框
+        guard !DemoData.isDemo else { return }
         let suggestions = SelfIntroDetector.detect(in: segments)
         guard let s = suggestions.first(where: { sug in
             guard let sp = sug.speaker, !sp.isEmpty else { return false }
@@ -2688,14 +2801,10 @@ struct PlayerView: View {
             .sorted { $0.seconds > $1.seconds }
     }
 
-    /// 说话人配色：按在 speakerList 中的序号取主题色阶，保证同一人颜色稳定
+    /// 说话人配色：用标记调色板做数据编码，同一页内每人一色
     private func speakerColor(_ name: String) -> Color {
         let idx = speakerList.firstIndex(of: name) ?? 0
-        switch idx % 3 {
-        case 0: return Theme.shadeBase
-        case 1: return Theme.shadeBright
-        default: return Theme.shadeDeep
-        }
+        return MarkerPalette.color(at: idx % MarkerPalette.names.count)
     }
 
     /// 说话人概览条：头像 + 名字 + 说话时长占比，点按改名
@@ -2737,7 +2846,7 @@ struct PlayerView: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Theme.surface(0.08))
                                 Capsule()
-                                    .fill(speakerColor(item.name).opacity(0.85))
+                                    .fill(Theme.text(0.3))
                                     .frame(width: max(3, geo.size.width * ratio))
                             }
                         }
@@ -2757,7 +2866,7 @@ struct PlayerView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 纪要模板选择条：不依赖是否已生成纪要，随时可切换

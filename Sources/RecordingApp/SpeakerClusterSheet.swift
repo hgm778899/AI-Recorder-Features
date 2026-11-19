@@ -65,7 +65,7 @@ struct SpeakerClusterSheet: View {
                         .foregroundStyle(Theme.text(0.35))
                     }
                     .padding(12)
-                    .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
 
                     if isBusy {
                         HStack(spacing: 8) {
@@ -179,7 +179,7 @@ struct SpeakerClusterSheet: View {
                             }
                         }
                         .padding(10)
-                        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: 11))
+                        .background(Theme.surface(0.03), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
                     }
 
                     // 聚类结果
@@ -324,7 +324,7 @@ struct SpeakerClusterSheet: View {
             }
         }
         .padding(11)
-        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 导出纠错历史

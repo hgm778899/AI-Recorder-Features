@@ -125,29 +125,37 @@ struct RecorderView: View {
                                       liveNotes: liveNotes)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 16) {
+                    HStack(spacing: 8) {
                         LiveCaptionToggle(showLiveCaptions: $showLiveCaptions, liveTranscriber: liveTranscriber)
                         TimerPanelButton(showTimerPanel: $showTimerPanel)
-                        Toggle("AGC", isOn: $recorder.enableAGC)
-                            .toggleStyle(.button)
-                            .font(.system(size: 12, weight: .semibold))
-                            .tint(Theme.shadeBright)
-                            .fixedSize()
-                            .help("实时自动增益：稳音量")
-                        Toggle("语音", isOn: Binding(
-                            get: { voiceCommander.listening },
-                            set: { $0 ? voiceCommander.start() : voiceCommander.stop() }))
-                            .toggleStyle(.button)
-                            .font(.system(size: 12, weight: .semibold))
-                            .tint(Theme.shadeBase)
-                            .fixedSize()
-                            .help("语音命令：说开始/停止录音")
-                        Toggle("纪要", isOn: $showLiveSummary)
-                            .toggleStyle(.button)
-                            .font(.system(size: 12, weight: .semibold))
-                            .tint(Theme.shadeDeep)
-                            .fixedSize()
-                            .help("会议实时纪要")
+                        Button {
+                            recorder.enableAGC.toggle()
+                        } label: {
+                            recorderPillLabel(icon: "waveform", title: "AGC",
+                                              selected: recorder.enableAGC)
+                        }
+                        .buttonStyle(.plain)
+                        .help("实时自动增益：稳音量")
+                        Button {
+                            if voiceCommander.listening {
+                                voiceCommander.stop()
+                            } else {
+                                voiceCommander.start()
+                            }
+                        } label: {
+                            recorderPillLabel(icon: "mic", title: "语音",
+                                              selected: voiceCommander.listening)
+                        }
+                        .buttonStyle(.plain)
+                        .help("语音命令：说开始/停止录音")
+                        Button {
+                            showLiveSummary.toggle()
+                        } label: {
+                            recorderPillLabel(icon: "note.text", title: "纪要",
+                                              selected: showLiveSummary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("会议实时纪要")
                         Button {
                             showTeleprompter.toggle()
                             if showTeleprompter {
@@ -162,12 +170,10 @@ struct RecorderView: View {
                                 }
                             }
                         } label: {
-                            Label("提词", systemImage: "text.book.closed")
-                                .font(.system(size: 12, weight: .semibold))
+                            recorderPillLabel(icon: "text.book.closed", title: "提词",
+                                              selected: showTeleprompter)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(showTeleprompter ? Theme.shadeBase : Theme.surface(0.35))
-                        .fixedSize()
+                        .buttonStyle(.plain)
                         .help("全屏大字提词镜")
                     }
                     .padding(.horizontal, 24)
@@ -324,16 +330,21 @@ struct RecorderView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("AI录音")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.text())
                 HStack(spacing: 6) {
                     Text(LocalizedStringKey(statusText))
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12))
                         .foregroundStyle(statusColor)
                     if store.streak > 0 {
-                        Text("🔥 连续录音 \(store.streak) 天")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.orange.opacity(0.9))
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame")
+                                .font(.system(size: 9, weight: .medium))
+                            Text("\(store.streak) 天连续")
+                                .font(.system(size: 11, weight: .medium))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(Theme.text(0.45))
                     }
                 }
             }
@@ -461,6 +472,37 @@ struct RecorderView: View {
     }
 }
 
+/// 录制页底部开关统一样式：未选中中性、选中淡主题色，不再混用系统 Toggle 外观
+private struct RecorderPillModifier: ViewModifier {
+    @ObservedObject private var theme = Theme.shared
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(selected ? theme.accent : Theme.text(0.6))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(selected ? theme.accent.opacity(0.13) : Theme.surface(0.05)))
+            .overlay(
+                Capsule().strokeBorder(selected ? theme.accent.opacity(0.32) : Theme.hairline,
+                                       lineWidth: 1)
+            )
+    }
+}
+
+@ViewBuilder
+private func recorderPillLabel(icon: String, title: LocalizedStringKey, selected: Bool) -> some View {
+    HStack(spacing: 5) {
+        Image(systemName: icon)
+            .font(.system(size: 12, weight: .semibold))
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+    .modifier(RecorderPillModifier(selected: selected))
+}
+
 /// 实时字幕开关 + 语言选择器
 struct LiveCaptionToggle: View {
     @Binding var showLiveCaptions: Bool
@@ -472,29 +514,9 @@ struct LiveCaptionToggle: View {
             Button {
                 showLiveCaptions.toggle()
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: showLiveCaptions ? "captions.bubble.fill" : "captions.bubble")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("字幕")
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .foregroundStyle(Theme.text())
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Theme.surface(0.055)))
-                .overlay(
-                    Capsule().fill(
-                        Theme.surface(0.06)
-                    )
-                )
-                .overlay(
-                    Capsule().strokeBorder(
-                        showLiveCaptions ? theme.accent.opacity(0.6) : Theme.hairline,
-                        lineWidth: 1
-                    )
-                )
+                recorderPillLabel(icon: showLiveCaptions ? "captions.bubble.fill" : "captions.bubble",
+                                  title: "字幕",
+                                  selected: showLiveCaptions)
             }
             .buttonStyle(.plain)
 
@@ -502,26 +524,19 @@ struct LiveCaptionToggle: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(LiveTranscriber.Language.allCases) { lang in
+                            let selected = liveTranscriber.selectedLanguage == lang
                             Button {
                                 liveTranscriber.selectedLanguage = lang
                             } label: {
                                 Text(lang.displayName)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(
-                                        liveTranscriber.selectedLanguage == lang
-                                        ? .white
-                                        : Theme.surface(0.5)
-                                    )
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(Capsule().fill(Theme.surface(0.055)))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(selected ? theme.accent : Theme.text(0.55))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(selected ? theme.accent.opacity(0.12) : Theme.surface(0.05)))
                                     .overlay(
-                                        Capsule().strokeBorder(
-                                            liveTranscriber.selectedLanguage == lang
-                                            ? theme.accent.opacity(0.6)
-                                            : Color.clear,
-                                            lineWidth: 1
-                                        )
+                                        Capsule().strokeBorder(selected ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                               lineWidth: 1)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -532,7 +547,7 @@ struct LiveCaptionToggle: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: showLiveCaptions)
+        .animation(.easeOut(duration: 0.2), value: showLiveCaptions)
     }
 }
 
@@ -624,15 +639,15 @@ struct RecordingStatusCard: View {
             VStack(alignment: .leading, spacing: 1) {
                 #if os(iOS)
                 Text(formatDuration(recorder.durationSeconds))
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .foregroundStyle(
-                        theme.accent
-                    )
+                    .font(.system(size: 32, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.accent)
                     .contentTransition(.numericText())
-                    .animation(.spring(response: 0.5, dampingFraction: 0.8), value: recorder.durationSeconds)
+                    .animation(.easeOut(duration: 0.15), value: recorder.durationSeconds)
                 #else
                 Text(formatDuration(recorder.durationSeconds))
-                    .font(.system(size: 28, weight: .bold, design: .monospaced))
+                    .font(.system(size: 28, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(Theme.text())
                 #endif
                 Text("时长")
@@ -911,29 +926,7 @@ struct TimerPanelButton: View {
                 showTimerPanel.toggle()
             }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "timer")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("定时")
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            .foregroundStyle(Theme.text())
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Capsule().fill(Theme.surface(0.055)))
-            .overlay(
-                Capsule().fill(
-                    Theme.surface(0.06)
-                )
-            )
-            .overlay(
-                Capsule().strokeBorder(
-                    showTimerPanel ? Theme.shadeBright.opacity(0.6) : Theme.hairline,
-                    lineWidth: 1
-                )
-            )
+            recorderPillLabel(icon: "timer", title: "定时", selected: showTimerPanel)
         }
         .buttonStyle(.plain)
     }

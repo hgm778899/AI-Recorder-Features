@@ -38,7 +38,7 @@ enum QRCodeGenerator {
                     .resizable()
                     .scaledToFit()
             } else {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: Theme.cardRadius)
                     .fill(Theme.surface(0.08))
                     .overlay {
                         Image(systemName: "qrcode")

@@ -33,6 +33,18 @@ struct RecordingAppApp: App {
                     .environmentObject(store)
                     .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
+            } else if args.contains("--demo-stats") {
+                DemoStatsView()
+                    .environmentObject(store)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
+                    .tint(Theme.shared.accent)
+            } else if args.contains("--demo-recorder") {
+                RecorderView()
+                    .environmentObject(recorder)
+                    .environmentObject(store)
+                    .environmentObject(systemAudio)
+                    .preferredColorScheme(Theme.shared.preferredScheme)
+                    .tint(Theme.shared.accent)
             } else if args.contains("--demo-scenes") {
                 ScenePresetManagerView()
                     .preferredColorScheme(Theme.shared.preferredScheme)
@@ -58,7 +70,10 @@ struct RecordingAppApp: App {
                     .environmentObject(systemAudio)
                     .preferredColorScheme(Theme.shared.preferredScheme)
                     .tint(Theme.shared.accent)
-            } else if args.contains("--demo-list") {                DemoListView()
+            } else if args.contains("--demo-list")
+                || args.contains("--demo-global")
+                || args.contains("--demo-semantic") {
+                DemoListView()
                     .environmentObject(recorder)
                     .environmentObject(store)
                     .environmentObject(systemAudio)

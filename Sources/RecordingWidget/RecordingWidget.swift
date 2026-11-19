@@ -1,7 +1,7 @@
 import WidgetKit
 import SwiftUI
 
-/// 录音小组件：显示录音数量/最近一条，支持一键开始录音。
+/// 录音小组件：显示录音数量 / 今日时长 / 最近录音，支持一键开始录音。
 /// 数据通过 App Group UserDefaults 与主 App 共享；按钮通过 URL Scheme 唤起主 App。
 
 enum WidgetShared {
@@ -32,6 +32,22 @@ enum WidgetShared {
         default:         return Color(red: 1.0, green: 0.34, blue: 0.60)
         }
     }
+
+    /// 卡片底色（跟随系统深浅色，un-slop：中性底 + 实心卡片）
+    static func page(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.055, green: 0.055, blue: 0.065)
+                        : Color(red: 0.965, green: 0.965, blue: 0.972)
+    }
+
+    static func text(_ scheme: ColorScheme, _ opacity: Double = 1) -> Color {
+        scheme == .dark ? Color.white.opacity(opacity)
+                        : Color(red: 0.09, green: 0.09, blue: 0.11).opacity(opacity)
+    }
+
+    static func hairline(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.10)
+                        : Color.black.opacity(0.08)
+    }
 }
 
 struct RecordingWidgetEntry: TimelineEntry {
@@ -39,11 +55,20 @@ struct RecordingWidgetEntry: TimelineEntry {
     let recordingCount: Int
     let recentTitle: String
     let isRecording: Bool
+    /// 最近几条录音标题
+    let recentTitles: [String]
+    /// 今日录音时长（分钟）
+    let todayMinutes: Int
+    /// 最近 7 天录音时长（分钟）
+    let weekMinutes: Int
+    /// 连续录音天数
+    let streakDays: Int
 }
 
 struct RecordingWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> RecordingWidgetEntry {
-        RecordingWidgetEntry(date: Date(), recordingCount: 0, recentTitle: "", isRecording: false)
+        RecordingWidgetEntry(date: Date(), recordingCount: 0, recentTitle: "", isRecording: false,
+                             recentTitles: [], todayMinutes: 0, weekMinutes: 0, streakDays: 0)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (RecordingWidgetEntry) -> Void) {
@@ -60,47 +85,154 @@ struct RecordingWidgetProvider: TimelineProvider {
             date: Date(),
             recordingCount: d?.integer(forKey: "recordingCount") ?? 0,
             recentTitle: d?.string(forKey: "recentTitle") ?? "",
-            isRecording: d?.bool(forKey: "isRecording") ?? false
+            isRecording: d?.bool(forKey: "isRecording") ?? false,
+            recentTitles: d?.stringArray(forKey: "recentTitles") ?? [],
+            todayMinutes: d?.integer(forKey: "todayMinutes") ?? 0,
+            weekMinutes: d?.integer(forKey: "weekMinutes") ?? 0,
+            streakDays: d?.integer(forKey: "streakDays") ?? 0
         )
     }
 }
 
 struct RecordingWidgetView: View {
     var entry: RecordingWidgetProvider.Entry
+    /// 尺寸族（测试时可注入，运行时由系统提供）
+    var familyOverride: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+
+    private var size: WidgetFamily { familyOverride ?? family }
+
+    private var accent: Color { WidgetShared.accent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform.and.mic")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(entry.isRecording ? Color.red : WidgetShared.accent)
-                Spacer()
-                Text("\(entry.recordingCount) 条")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.6))
+        VStack(alignment: .leading, spacing: size == .systemSmall ? 6 : 10) {
+            header
+
+            if family != .systemSmall {
+                bigNumber
             }
-            Text("录音")
-                .font(.headline)
-                .foregroundStyle(.white)
-            if !entry.recentTitle.isEmpty {
-                Text(entry.recentTitle)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(1)
+
+            if size == .systemLarge {
+                statsRow
+            }
+
+            if !recentLines.isEmpty {
+                Divider().overlay(WidgetShared.hairline(scheme))
+                recentList
+            }
+
+            Spacer(minLength: 0)
+
+            actionButton
+        }
+        .padding(size == .systemSmall ? 12 : 14)
+        .containerBackground(for: .widget) {
+            WidgetShared.page(scheme)
+        }
+    }
+
+    // MARK: - 头部
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
+                .font(.system(size: size == .systemSmall ? 13 : 14, weight: .semibold))
+                .foregroundStyle(entry.isRecording ? Color.red : accent)
+            if family != .systemSmall {
+                Text("AI录音")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(WidgetShared.text(scheme, 0.85))
             }
             Spacer(minLength: 0)
-            Link(destination: URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!) {
-                Label(entry.isRecording ? "打开录音" : "开始录音",
-                      systemImage: entry.isRecording ? "arrow.up.right.square" : "record.circle")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background((entry.isRecording ? Color.white.opacity(0.15) : WidgetShared.accent.opacity(0.85)), in: Capsule())
+            if entry.streakDays > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text("\(entry.streakDays)")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(.orange)
             }
         }
-        .containerBackground(for: .widget) {
-            Color(red: 0.07, green: 0.05, blue: 0.12)
+    }
+
+    // MARK: - 大数字
+    private var bigNumber: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text("\(entry.recordingCount)")
+                .font(.system(size: size == .systemLarge ? 34 : 26, weight: .bold, design: .rounded))
+                .foregroundStyle(WidgetShared.text(scheme))
+            Text("条录音")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(WidgetShared.text(scheme, 0.5))
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - 统计行（大尺寸）
+    private var statsRow: some View {
+        HStack(spacing: 10) {
+            statCell("今天", "\(entry.todayMinutes)", "分钟")
+            Rectangle().fill(WidgetShared.hairline(scheme)).frame(width: 0.5, height: 24)
+            statCell("近 7 天", "\(entry.weekMinutes)", "分钟")
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func statCell(_ label: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 10))
+                .foregroundStyle(WidgetShared.text(scheme, 0.45))
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(WidgetShared.text(scheme))
+                Text(unit)
+                    .font(.system(size: 9))
+                    .foregroundStyle(WidgetShared.text(scheme, 0.45))
+            }
+        }
+    }
+
+    // MARK: - 最近录音
+    private var recentLines: [String] {
+        var list = entry.recentTitles
+        if list.isEmpty, !entry.recentTitle.isEmpty { list = [entry.recentTitle] }
+        let maxCount = size == .systemLarge ? 4 : (size == .systemMedium ? 2 : 1)
+        return Array(list.prefix(maxCount))
+    }
+
+    private var recentList: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(recentLines, id: \.self) { title in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(accent.opacity(0.75))
+                        .frame(width: 4, height: 4)
+                    Text(title)
+                        .font(.system(size: 11))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.75))
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    // MARK: - 按钮
+    private var actionButton: some View {
+        Link(destination: URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!) {
+            HStack(spacing: 5) {
+                Image(systemName: entry.isRecording ? "arrow.up.right.square" : "record.circle")
+                    .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
+                Text(entry.isRecording ? "打开录音" : "开始录音")
+                    .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, size == .systemSmall ? 7 : 6)
+            .background(entry.isRecording ? WidgetShared.text(scheme, 0.35) : accent,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
 }
@@ -114,7 +246,7 @@ struct RecordingWidget: Widget {
         }
         .configurationDisplayName("录音")
         .description("查看录音数量并一键开始录音")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

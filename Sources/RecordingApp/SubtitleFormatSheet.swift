@@ -89,11 +89,11 @@ struct SubtitleFormatSheet: View {
                         .padding(.horizontal, 11)
                         .padding(.vertical, 9)
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                                 .fill(Theme.surface(0.05))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                                 .strokeBorder(Theme.hairline, lineWidth: 1)
                         )
                     }

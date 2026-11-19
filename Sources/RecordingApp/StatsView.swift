@@ -4,12 +4,26 @@ import Charts
 /// 2.0 统计仪表盘
 struct StatsView: View {
     @EnvironmentObject var store: RecordingStore
+    @ObservedObject private var theme = Theme.shared
+    /// 趋势图口径：条数 / 时长
+    @State private var trendMode: TrendMode = .count
+
+    private enum TrendMode: String, CaseIterable, Identifiable {
+        case count, duration
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .count: return String(localized: "条数")
+            case .duration: return String(localized: "时长")
+            }
+        }
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 header
-                overviewCards
+                summaryCard
                 dailyTrend
                 tagDistribution
                 storageCard
@@ -21,134 +35,229 @@ struct StatsView: View {
 
     // MARK: - 头部
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("统计")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.text())
-                Text("你的录音全景")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.text(0.45))
+                HStack(spacing: 5) {
+                    Text("最近 30 天")
+                    Text("·")
+                    Text("仅存本机")
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.45))
             }
             Spacer()
             if store.streak > 0 {
+                // 连续天数：安静的文字 + 一个线形图标，不做发光徽章
                 HStack(spacing: 4) {
-                    Text("🔥")
+                    Image(systemName: "flame")
+                        .font(.system(size: 10, weight: .medium))
                     Text("\(store.streak) 天连续")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.orange.opacity(0.12), in: Capsule())
+                .foregroundStyle(Theme.text(0.55))
             }
         }
         .padding(.top, 12)
     }
 
-    // MARK: - 总览卡片
-    private var overviewCards: some View {
+    // MARK: - 总览
+    private var summaryCard: some View {
         let totalDur = store.recordings.reduce(0.0) { $0 + $1.duration }
         let totalWords = store.recordings.reduce(0) { $0 + ($1.transcript?.count ?? 0) }
         let transcribed = store.recordings.filter { !($0.transcript?.isEmpty ?? true) }.count
+        let count = store.recordings.count
 
-        return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                statCard(icon: "mic.fill", color: Theme.shared.accent,
-                         value: "\(store.recordings.count)", unit: "条录音")
-                statCard(icon: "clock.fill", color: Theme.text(0.45),
-                         value: formatDuration(totalDur), unit: "总时长")
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(count)")
+                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text())
+                Text("条录音")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text(0.45))
+                Spacer(minLength: 4)
+                if let latest = store.recordings.first {
+                    HStack(spacing: 4) {
+                        Text("最近一次")
+                        Text(latest.createdAt, format: .relative(presentation: .named))
+                    }
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.35))
+                    .lineLimit(1)
+                }
             }
-            HStack(spacing: 10) {
-                statCard(icon: "text.quote", color: Theme.text(0.45),
-                         value: "\(totalWords)", unit: "总字数")
-                statCard(icon: "checkmark.seal.fill", color: Theme.text(0.45),
-                         value: "\(transcribed)/\(store.recordings.count)", unit: "已转写")
+
+            Rectangle()
+                .fill(Theme.cardBorder)
+                .frame(height: 1)
+
+            HStack(spacing: 14) {
+                metric("总时长", totalDurationText(totalDur))
+                divider
+                metric("总字数", totalWords > 9999 ? "\(totalWords / 1000)k" : "\(totalWords)")
+                divider
+                metric("已转写", "\(transcribed)/\(count)")
             }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 12)
     }
 
-    private func statCard(icon: String, color: Color, value: String, unit: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(color)
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.cardBorder)
+            .frame(width: 1, height: 26)
+    }
+
+    /// 总量用 H:MM:SS，单条仍用 MM:SS，保持等宽时间码这一签名
+    private func totalDurationText(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded())
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let s = total % 60
+        if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
+        return String(format: "%d:%02d", m, s)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.text(0.4))
             Text(value)
-                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(Theme.text())
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(LocalizedStringKey(unit))
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Theme.text(0.45))
+                .minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .glass(radius: 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 每日趋势（最近 30 天）
+    // MARK: - 每日趋势（最近 30 天，可切换条数 / 时长）
     private var dailyTrend: some View {
         let data = last30Days()
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("最近 30 天")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.text(0.6))
+        let totalCount = data.reduce(0) { $0 + $1.count }
+        let totalMinutes = data.reduce(0) { $0 + $1.minutes }
+        // 不标第一天，避免贴左边缘被截断
+        let labelValues = stride(from: 7, to: data.count, by: 7).map { data[$0].label }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("录音趋势")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.7))
+                    Text(trendMode == .count
+                         ? String(localized: "共 \(totalCount) 条录音")
+                         : String(localized: "共录音 \(totalMinutes) 分钟"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.4))
+                }
+                Spacer()
+                trendSwitch
+            }
 
             if data.allSatisfy({ $0.count == 0 }) {
                 Text("暂无数据")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text(0.3))
-                    .frame(maxWidth: .infinity, minHeight: 100)
+                    .frame(maxWidth: .infinity, minHeight: 72)
             } else {
                 Chart(data) { item in
                     BarMark(
                         x: .value("日期", item.label),
-                        y: .value("条数", item.count)
+                        y: .value(trendMode == .count ? "条数" : "分钟",
+                                  trendMode == .count ? item.count : item.minutes)
                     )
-                    .foregroundStyle(
-                        Theme.shared.accent
-                    )
-                    .cornerRadius(3)
+                    .foregroundStyle(item.isToday
+                                     ? theme.accent
+                                     : theme.accent.opacity(trendMode == .count ? 0.55 : 0.4))
+                    .cornerRadius(2)
                 }
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: 7)) { _ in
+                    AxisMarks(values: labelValues) { _ in
                         AxisValueLabel()
                             .font(.system(size: 8))
                             .foregroundStyle(Theme.text(0.3))
                     }
                 }
                 .chartYAxis {
-                    AxisMarks(position: .leading) { _ in
-                        AxisValueLabel()
-                            .font(.system(size: 8))
-                            .foregroundStyle(Theme.text(0.3))
+                    AxisMarks(position: .leading) { value in
+                        AxisValueLabel {
+                            if let n = value.as(Double.self) {
+                                Text(trendMode == .count
+                                     ? "\(Int(n))"
+                                     : "\(Int(n))分")
+                            }
+                        }
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.text(0.3))
                         AxisGridLine()
                             .foregroundStyle(Theme.text(0.06))
                     }
                 }
-                .frame(height: 120)
+                .frame(height: 132)
             }
         }
         .padding(16)
-        .glass(radius: 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 12)
     }
 
-    private struct DayCount: Identifiable {
+    /// 条数 / 时长切换：淡色药丸，和全站选中态一致
+    private var trendSwitch: some View {
+        HStack(spacing: 2) {
+            ForEach(TrendMode.allCases) { mode in
+                let on = trendMode == mode
+                Button {
+                    trendMode = mode
+                } label: {
+                    Text(mode.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.45))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(on ? theme.accent.opacity(0.14) : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+            }
+        }
+        .padding(2)
+        .background(Theme.surface(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+        .animation(.easeOut(duration: 0.15), value: trendMode)
+    }
+
+    private struct DayStat: Identifiable {
         let id = UUID()
         let label: String
         let count: Int
+        /// 当天录音总时长（分钟，四舍五入）
+        let minutes: Int
+        let isToday: Bool
     }
 
-    private func last30Days() -> [DayCount] {
+    private func last30Days() -> [DayStat] {
         let cal = Calendar.current
         let fmt = DateFormatter()
         fmt.dateFormat = "M/d"
-        var result: [DayCount] = []
+        var result: [DayStat] = []
         for offset in (0..<30).reversed() {
             guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { continue }
-            let count = store.recordings.filter { cal.isDate($0.createdAt, inSameDayAs: day) }.count
-            result.append(DayCount(label: fmt.string(from: day), count: count))
+            let sameDay = store.recordings.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
+            let count = sameDay.count
+            let seconds = sameDay.reduce(0.0) { $0 + $1.duration }
+            result.append(DayStat(label: fmt.string(from: day),
+                                  count: count,
+                                  minutes: Int((seconds / 60).rounded()),
+                                  isToday: cal.isDateInToday(day)))
         }
         return result
     }
@@ -156,10 +265,18 @@ struct StatsView: View {
     // MARK: - 标签分布
     private var tagDistribution: some View {
         let tags = store.allTags
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("主题分布")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.text(0.6))
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("主题分布")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.7))
+                Spacer()
+                if !tags.isEmpty {
+                    Text("\(tags.count) 个标签")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.35))
+                }
+            }
 
             if tags.isEmpty {
                 Text("还没有标签 · 试试「自动分主题」")
@@ -171,22 +288,25 @@ struct StatsView: View {
                 }.sorted { $0.1 > $1.1 }
                 let maxCount = max(counts.first?.1 ?? 1, 1)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 10) {
                     ForEach(counts.prefix(8), id: \.0) { tag, count in
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Text(tag)
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Theme.text(0.8))
-                                .frame(width: 80, alignment: .leading)
+                                .frame(width: 88, alignment: .leading)
                                 .lineLimit(1)
                             GeometryReader { geo in
-                                Capsule()
-                                    .fill(Theme.shared.accent)
-                                    .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Theme.surface(0.055))
+                                    Capsule()
+                                        .fill(theme.accent.opacity(0.78))
+                                        .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
+                                }
                             }
-                            .frame(height: 8)
+                            .frame(height: 6)
                             Text("\(count)")
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 .foregroundStyle(Theme.text(0.5))
                                 .frame(width: 24, alignment: .trailing)
                         }
@@ -195,7 +315,8 @@ struct StatsView: View {
             }
         }
         .padding(16)
-        .glass(radius: 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 12)
     }
 
     // MARK: - 存储
@@ -204,14 +325,16 @@ struct StatsView: View {
         let trashSize = store.trash.reduce(Int64(0)) { $0 + $1.byteSize }
         return HStack(spacing: 12) {
             Image(systemName: "internaldrive")
-                .font(.system(size: 18))
-                .foregroundStyle(.cyan.opacity(0.8))
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Theme.text(0.45))
+                .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text("存储占用")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.text(0.6))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.text(0.5))
                 Text(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(Theme.text())
             }
             Spacer()
@@ -227,6 +350,7 @@ struct StatsView: View {
             }
         }
         .padding(16)
-        .glass(radius: 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 12)
     }
 }
