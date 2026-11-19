@@ -18,8 +18,8 @@ struct MacRootSplitView<Content: View>: View {
                 .fill(Theme.cardBorder)
                 .frame(width: 1)
             content()
-                // 录音与列表用满宽（列表是三栏）；统计/设置限制阅读宽度
-                .frame(maxWidth: (tab == .stats || tab == .settings) ? 960 : .infinity,
+                // 录音、列表、设置本身已分栏，用满宽；统计限制阅读宽度
+                .frame(maxWidth: tab == .stats ? 960 : .infinity,
                        maxHeight: .infinity,
                        alignment: .top)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

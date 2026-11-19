@@ -34,6 +34,8 @@ struct SettingsView: View {
     @State private var hotwordInput = ""
     /// 场景预设管理
     @State private var showSceneManager = false
+    /// Mac 分栏：点击左侧索引后要滚动到的分组锚点
+    @State private var scrollTarget: String?
     @State private var webdavPassword = ""
     @State private var llmTestStatus = ""
     @State private var digestEnabled = false
@@ -74,6 +76,9 @@ struct SettingsView: View {
             .padding(.top, 12)
             .padding(.bottom, 14)
 
+            #if os(macOS)
+            macSettingsBody
+            #else
             categoryPicker
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
@@ -101,6 +106,7 @@ struct SettingsView: View {
                 }
             }
             }
+            #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppCanvasBackground())
@@ -154,6 +160,116 @@ struct SettingsView: View {
     }
 
     // MARK: - 分类切换
+    #if os(macOS)
+    /// Mac：左侧分类索引 + 右侧内容，分组标题可点击跳转
+    private var macSettingsBody: some View {
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(Self.macGroups.enumerated()), id: \.offset) { _, group in
+                        Text(LocalizedStringKey(group.0))
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(Theme.text(0.3))
+                            .padding(.horizontal, 10)
+                            .padding(.top, 14)
+                            .padding(.bottom, 4)
+
+                        ForEach(group.1, id: \.self) { item in
+                            Button {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    category = item.category
+                                    scrollTarget = item.anchor
+                                }
+                            } label: {
+                                Text(LocalizedStringKey(item.title))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(category == item.category && scrollTarget == item.anchor
+                                                     ? theme.accent
+                                                     : Theme.text(0.62))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .fill(category == item.category && scrollTarget == item.anchor
+                                                  ? theme.accent.opacity(0.1)
+                                                  : .clear)
+                                    )
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 16)
+            }
+            .frame(width: 190)
+            .background(Theme.card)
+
+            Rectangle()
+                .fill(Theme.cardBorder)
+                .frame(width: 1)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 14) {
+                        switch category {
+                        case 0: generalSections
+                        case 1: aiSections
+                        default: syncSections
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                }
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        proxy.scrollTo(target, anchor: .top)
+                    }
+                    scrollTarget = nil
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private struct MacGroupItem: Hashable {
+        let title: String
+        let anchor: String
+        let category: Int
+    }
+
+    /// 分类索引：与设置页内的分组一一对应
+    private static let macGroups: [(String, [MacGroupItem])] = [
+        ("通用", [
+            MacGroupItem(title: "外观", anchor: "sec.appearance", category: 0),
+            MacGroupItem(title: "录音", anchor: "sec.record", category: 0),
+            MacGroupItem(title: "关键词自动打点", anchor: "sec.keywords", category: 0),
+            MacGroupItem(title: "标记分组", anchor: "sec.groups", category: 0),
+            MacGroupItem(title: "存储", anchor: "sec.storage", category: 0),
+            MacGroupItem(title: "隐私", anchor: "sec.privacy", category: 0),
+            MacGroupItem(title: "关于", anchor: "sec.about", category: 0),
+            MacGroupItem(title: "场景预设", anchor: "sec.scenes", category: 0)
+        ]),
+        ("转写与 AI", [
+            MacGroupItem(title: "转写", anchor: "sec.transcribe", category: 1),
+            MacGroupItem(title: "专业词库", anchor: "sec.vocab", category: 1),
+            MacGroupItem(title: "AI", anchor: "sec.ai", category: 1),
+            MacGroupItem(title: "纪要模板", anchor: "sec.templates", category: 1),
+            MacGroupItem(title: "大模型", anchor: "sec.llm", category: 1),
+            MacGroupItem(title: "自定义AI模板", anchor: "sec.customai", category: 1)
+        ]),
+        ("同步与集成", [
+            MacGroupItem(title: "WebDAV 网盘", anchor: "sec.webdav", category: 2),
+            MacGroupItem(title: "飞书应用", anchor: "sec.feishu", category: 2),
+            MacGroupItem(title: "集成与报告", anchor: "sec.integrations", category: 2),
+            MacGroupItem(title: "同步加密", anchor: "sec.encryption", category: 2)
+        ])
+    ]
+    #endif
+
     private var categoryPicker: some View {
         HStack(spacing: 4) {
             let cats: [(String, String)] = [("通用", "gearshape"), ("转写与AI", "sparkles"), ("同步与集成", "arrow.triangle.2.circlepath")]
@@ -250,6 +366,7 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
         }
+        .id("sec.appearance")
 
         // 录音
         settingsSection("录音") {
@@ -299,16 +416,19 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             #endif
         }
+        .id("sec.record")
 
         // 关键词自动打点
         settingsSection("关键词自动打点") {
             keywordMarkerEditor
         }
+        .id("sec.keywords")
 
         // 标记分组
         settingsSection("标记分组") {
             markerGroupEditor
         }
+        .id("sec.groups")
         .id("markerGroups")
 
         // 存储
@@ -336,6 +456,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             #endif
         }
+        .id("sec.storage")
 
         // 隐私
         settingsSection("隐私") {
@@ -351,6 +472,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
         }
+        .id("sec.privacy")
 
         // 关于
         settingsSection("关于") {
@@ -378,6 +500,7 @@ struct SettingsView: View {
                     .foregroundStyle(.green.opacity(0.7))
             }
         }
+        .id("sec.about")
 
         // 场景预设
         settingsSection("场景预设") {
@@ -394,6 +517,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
         }
+        .id("sec.scenes")
     }
 
     // MARK: - 转写与 AI
@@ -505,6 +629,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 14).padding(.bottom, 8)
             }
         }
+        .id("sec.transcribe")
 
         // 专业词库（热词）
         settingsSection("专业词库") {
@@ -580,6 +705,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
+        .id("sec.vocab")
 
         // AI
         settingsSection("AI") {
@@ -592,6 +718,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
         }
+        .id("sec.ai")
 
         // 纪要模板
         settingsSection("纪要模板") {
@@ -712,6 +839,7 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
         }
+        .id("sec.templates")
 
         // 大模型
         settingsSection("大模型") {
@@ -790,6 +918,7 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
+        .id("sec.llm")
 
         // 自定义AI模板
         settingsSection("自定义AI模板") {
@@ -823,6 +952,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
+        .id("sec.customai")
         }
         .onAppear { XFYunASR.shared.loadStoredCredentials() }
     }
@@ -885,6 +1015,7 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
+        .id("sec.webdav")
 
         // 飞书应用（云文档 / 妙记）
         settingsSection("飞书应用") {
@@ -926,6 +1057,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
+        .id("sec.feishu")
 
         // 集成与报告
         settingsSection("集成与报告") {
@@ -959,6 +1091,7 @@ struct SettingsView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
+        .id("sec.integrations")
 
         // 同步加密
         settingsSection("同步加密") {
@@ -979,6 +1112,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
+        .id("sec.encryption")
     }
 
     // MARK: - 组件

@@ -1884,6 +1884,25 @@ private struct RecordingRow: View {
             Button("重命名…") { onRename() }
             Button("标签…") { onAddTag() }
             Divider()
+            Button("复制标题") {
+                #if os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(recording.title, forType: .string)
+                #else
+                UIPasteboard.general.string = recording.title
+                #endif
+            }
+            if let text = recording.transcript, !text.isEmpty {
+                Button("复制转写全文") {
+                    #if os(macOS)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    #else
+                    UIPasteboard.general.string = text
+                    #endif
+                }
+            }
+            Divider()
             Button("导出音频…") { onExportAudio() }
             Button("导出字幕…") { onExportSubtitle() }
             #if os(macOS)
