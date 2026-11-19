@@ -75,7 +75,7 @@ struct RecordingsListView: View {
 
     var body: some View {
         ZStack {
-            AuroraBackground()
+            AppCanvasBackground()
 
             VStack(spacing: 0) {
                 header
@@ -1976,7 +1976,7 @@ struct TagEditorView: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
-        .background(AuroraBackground())
+        .background(AppCanvasBackground())
     }
 
     private func addCurrent() {

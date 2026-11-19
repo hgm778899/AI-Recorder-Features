@@ -79,6 +79,6 @@ struct OnboardingView: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
-        .background(AuroraBackground())
+        .background(AppCanvasBackground())
     }
 }

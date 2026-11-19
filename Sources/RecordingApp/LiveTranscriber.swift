@@ -270,8 +270,9 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
     // MARK: - 讯飞方言实时模式（真流式）
     private func startXF() async {
         let creds = await MainActor.run {
-            (XFYunASR.shared.appId, XFYunASR.shared.apiKey, XFYunASR.shared.apiSecret,
-             HotwordStore.shared.dhwValue)
+            XFYunASR.shared.loadStoredCredentials()
+            return (XFYunASR.shared.appId, XFYunASR.shared.apiKey, XFYunASR.shared.apiSecret,
+                    HotwordStore.shared.dhwValue)
         }
         let session = XFYunLiveSession(appId: creds.0, apiKey: creds.1, apiSecret: creds.2,
                                        hotwords: creds.3)

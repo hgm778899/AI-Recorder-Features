@@ -5,6 +5,7 @@ import Combine
 /// 主录音界面（液态玻璃风）
 struct RecorderView: View {
     @EnvironmentObject var recorder: AudioRecorder
+    @ObservedObject private var theme = Theme.shared
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var systemAudio: SystemAudioRecorder
     @StateObject private var liveTranscriber = LiveTranscriber()
@@ -26,6 +27,9 @@ struct RecorderView: View {
 
     var body: some View {
         ZStack {
+            #if os(macOS)
+            macContent
+            #else
             // 趣味：录音时星空粒子随音量起舞
             if recorder.isRecording && !recorder.isPaused {
                 ParticleFieldView(level: recorder.meter.level)
@@ -182,6 +186,7 @@ struct RecorderView: View {
                 Spacer(minLength: 20)
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.85), value: recorder.isRecording)
+            #endif
         }
         // 倒计时递减
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -325,6 +330,342 @@ struct RecorderView: View {
             }
         }
     }
+
+    #if os(macOS)
+    // MARK: - Mac 工作区
+
+    private var macContent: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                macHeader
+                Divider().overlay(Theme.cardBorder)
+
+                VStack(spacing: 0) {
+                    GeometryReader { geo in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if systemAudio.isRecording {
+                                systemAudioBanner
+                            }
+
+                            macRecorderPanel
+
+                            if recorder.isRecording && showLiveCaptions && !showTeleprompter {
+                                LiveCaptionCard(liveTranscriber: liveTranscriber)
+                            }
+                            if recorder.isRecording && showLiveSummary {
+                                LiveSummaryPanel(text: liveTranscriber.finalText)
+                            }
+                            if recorder.isRecording, !liveNotes.notes.isEmpty {
+                                LiveNotesPanel(collector: liveNotes)
+                            }
+                            if recorder.isRecording
+                                && (recorder.autoStopAfter != nil || recorder.segmentEvery != nil || recorder.segmentBySilence) {
+                                TimerStatusBar()
+                            }
+                            if recorder.isRecording, let hit = lastKeywordHit {
+                                KeywordHitBanner(keyword: hit)
+                                    .id(hit + String(Int(recorder.durationSeconds)))
+                                    .onAppear {
+                                        Task {
+                                            try? await Task.sleep(nanoseconds: 2_500_000_000)
+                                            if lastKeywordHit == hit {
+                                                withAnimation(.easeOut(duration: 0.3)) { lastKeywordHit = nil }
+                                            }
+                                        }
+                                    }
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 20)
+                        .padding(.bottom, 8)
+                        .frame(minHeight: geo.size.height, alignment: .top)
+                    }
+                    }
+                    .frame(maxHeight: .infinity)
+
+                    Divider().overlay(Theme.cardBorder)
+                    macPillRow
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                        .background(Theme.surface(0.02))
+                }
+                .frame(maxHeight: .infinity)
+            }
+
+            Divider().overlay(Theme.cardBorder)
+
+            MacRecorderInspector()
+                .frame(width: 270)
+                .background(Theme.surface(0.02))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var macHeader: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("录音")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Theme.text())
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 5, height: 5)
+                    Text(LocalizedStringKey(statusText))
+                        .font(.system(size: 11))
+                        .foregroundStyle(statusColor)
+                    if store.streak > 0 {
+                        Text("\(store.streak) 天连续")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.35))
+                    }
+                }
+            }
+            Spacer(minLength: 12)
+            sceneMenu
+            DeviceSelector()
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+    }
+
+    private var macRecorderPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(formatDuration(recorder.durationSeconds))
+                        .font(.system(size: 52, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text())
+                        .contentTransition(.numericText())
+                        .animation(.easeOut(duration: 0.15), value: Int(recorder.durationSeconds))
+
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 5, height: 5)
+                        Text(LocalizedStringKey(statusText))
+                            .font(.system(size: 10))
+                            .foregroundStyle(statusColor)
+                        if !recorder.markerItems.isEmpty {
+                            Text("· \(recorder.markerItems.count) 标记")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(Theme.text(0.4))
+                        }
+                    }
+                }
+
+                Spacer(minLength: 12)
+
+                HStack(spacing: 8) {
+                    if recorder.isRecording {
+                        macSmallButton(icon: recorder.isPaused ? "play.fill" : "pause.fill") {
+                            if recorder.isPaused { recorder.resume() } else { recorder.pause() }
+                        }
+                        macSmallButton(icon: "bookmark.fill") {
+                            recorder.addMarkerNow()
+                        }
+                    }
+                    macRecordButton
+                }
+            }
+
+            WaveformView(meter: recorder.meter,
+                         active: recorder.isRecording && !recorder.isPaused,
+                         duration: recorder.durationSeconds,
+                         markers: recorder.markerItems)
+                .frame(minHeight: 190, maxHeight: .infinity)
+
+            LevelMeterView(meter: recorder.meter, isRecording: recorder.isRecording)
+
+            HStack(spacing: 8) {
+                Spacer(minLength: 8)
+                Text("⌥⌘R 开始 / 停止 · ⌘M 标记")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.28))
+            }
+
+            if let err = recorder.errorMessage {
+                Text(err)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(22)
+        .frame(maxHeight: .infinity)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var macRecordButton: some View {
+        Button {
+            if recorder.isRecording {
+                Task { await macFinish() }
+            } else {
+                macStart()
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(recorder.isRecording ? Color.red : theme.accent)
+                    .frame(width: 62, height: 62)
+                Image(systemName: recorder.isRecording ? "stop.fill" : "mic.fill")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(recorder.isRecording
+              ? String(localized: "完成并保存")
+              : String(localized: "开始录音"))
+    }
+
+    private func macSmallButton(icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text(0.6))
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Theme.surface(0.06)))
+                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var macPillRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("处理")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Theme.text(0.35))
+
+            HStack(spacing: 8) {
+                LiveCaptionToggle(showLiveCaptions: $showLiveCaptions,
+                                  liveTranscriber: liveTranscriber)
+                TimerPanelButton(showTimerPanel: $showTimerPanel)
+
+                Button {
+                    recorder.enableAGC.toggle()
+                } label: {
+                    recorderPillLabel(icon: "waveform", title: "AGC",
+                                      selected: recorder.enableAGC)
+                }
+                .buttonStyle(.plain)
+                .help("实时自动增益：稳音量")
+
+                Button {
+                    if voiceCommander.listening {
+                        voiceCommander.stop()
+                    } else {
+                        voiceCommander.start()
+                    }
+                } label: {
+                    recorderPillLabel(icon: "mic", title: "语音",
+                                      selected: voiceCommander.listening)
+                }
+                .buttonStyle(.plain)
+                .help("语音命令：说开始/停止录音")
+
+                Button {
+                    showLiveSummary.toggle()
+                } label: {
+                    recorderPillLabel(icon: "note.text", title: "纪要",
+                                      selected: showLiveSummary)
+                }
+                .buttonStyle(.plain)
+                .help("会议实时纪要")
+
+                Button {
+                    showTeleprompter.toggle()
+                    if showTeleprompter {
+                        showLiveCaptions = true
+                        if recorder.isRecording && !liveTranscriber.isActive {
+                            Task {
+                                _ = await liveTranscriber.requestPermission()
+                                await liveTranscriber.start()
+                                recorder.liveTranscriber = liveTranscriber
+                            }
+                        }
+                    }
+                } label: {
+                    recorderPillLabel(icon: "text.book.closed", title: "提词",
+                                      selected: showTeleprompter)
+                }
+                .buttonStyle(.plain)
+                .help("全屏大字提词镜")
+
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func macStart() {
+        let devices = AudioRecorder.discoverDevices()
+        guard let device = devices.first(where: { $0.uniqueID == recorder.selectedDeviceUID })
+                ?? devices.first
+                ?? AVCaptureDevice.default(for: .audio) else {
+            recorder.errorMessage = String(localized: "没有可用的录音设备")
+            return
+        }
+        Task {
+            let url = makeRecordingURL()
+            if showLiveCaptions {
+                await liveTranscriber.start()
+                recorder.liveTranscriber = liveTranscriber
+            }
+            do {
+                try await recorder.start(device: device, to: url)
+            } catch {
+                recorder.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func macFinish() async {
+        let markers = recorder.markerItems
+        let url = await recorder.stop()
+
+        var finalText: String? = nil
+        var finalSegments: [TranscriptSegment] = []
+        if showLiveCaptions {
+            let (text, segments) = await liveTranscriber.stop()
+            recorder.liveTranscriber = nil
+            finalText = text.isEmpty ? nil : text
+            finalSegments = segments
+        }
+
+        guard let url else { return }
+        store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
+
+        if !liveNotes.notes.isEmpty, let rec = store.recordings.first {
+            let lines = liveNotes.notes.map { "[\($0.kind.rawValue)] \($0.text)" }
+            let existing = rec.notes ?? ""
+            let merged = existing.isEmpty ? lines.joined(separator: "\n")
+                                         : existing + "\n" + lines.joined(separator: "\n")
+            store.setNotes(rec, notes: merged)
+        }
+        liveNotes.clear()
+
+        let autoSmart = UserDefaults.standard.bool(forKey: "settings.autoSmart")
+        let autoTranscribe = UserDefaults.standard.bool(forKey: "settings.autoTranscribe")
+        if (autoSmart || autoTranscribe), let rec = store.recordings.first {
+            Task {
+                if autoSmart {
+                    await SmartPipeline.process(rec, store: store)
+                } else if rec.transcript == nil {
+                    if let out = try? await ASRRouter.transcribe(recording: rec) {
+                        store.setTranscript(out.text, segments: out.segments, for: rec)
+                    }
+                }
+            }
+        }
+    }
+    #endif
 
     private var header: some View {
         HStack(alignment: .center) {

@@ -10,25 +10,36 @@ final class XFYunASR: ObservableObject {
     static let shared = XFYunASR()
 
     @Published var appId: String { didSet { UserDefaults.standard.set(appId, forKey: "xf.appid") } }
-    @Published var apiKey: String { didSet { Keychain.save("xf.apikey", value: apiKey) } }
-    @Published var apiSecret: String { didSet { Keychain.save("xf.apisecret", value: apiSecret) } }
+    @Published var apiKey: String { didSet { if !isLoadingKeychain { Keychain.save("xf.apikey", value: apiKey) } } }
+    @Published var apiSecret: String { didSet { if !isLoadingKeychain { Keychain.save("xf.apisecret", value: apiSecret) } } }
     @Published var isBusy = false
+
+    /// 不在 init 里读钥匙串：否则一进设置/启动就会弹系统密码框。
+    /// 真正需要用到讯飞凭据时再 loadStoredCredentials()。
+    private var isLoadingKeychain = false
+    private var didLoadKeychain = false
 
     init() {
         let storedApp = UserDefaults.standard.string(forKey: "xf.appid") ?? ""
         appId = storedApp.isEmpty ? "27016e9e" : storedApp
-        apiKey = Keychain.read("xf.apikey") ?? "9dd0cbbe6fc4f35edb021b2394ecffcd"
-        apiSecret = Keychain.read("xf.apisecret") ?? "Mzg2ZTU5ZjUxNGRmNWU0NmQ4OGVjYjc5"
-        // 持久化（钥匙串/UserDefaults），之后可在设置修改
-        UserDefaults.standard.set(appId, forKey: "xf.appid")
-        Keychain.save("xf.apikey", value: apiKey)
-        Keychain.save("xf.apisecret", value: apiSecret)
+        apiKey = "9dd0cbbe6fc4f35edb021b2394ecffcd"
+        apiSecret = "Mzg2ZTU5ZjUxNGRmNWU0NmQ4OGVjYjc5"
+    }
+
+    func loadStoredCredentials() {
+        guard !didLoadKeychain else { return }
+        didLoadKeychain = true
+        isLoadingKeychain = true
+        if let key = Keychain.read("xf.apikey"), !key.isEmpty { apiKey = key }
+        if let secret = Keychain.read("xf.apisecret"), !secret.isEmpty { apiSecret = secret }
+        isLoadingKeychain = false
     }
 
     var isConfigured: Bool { !appId.isEmpty && !apiKey.isEmpty && !apiSecret.isEmpty }
 
     // MARK: - 转写（分块 60s）
     func transcribe(url: URL) async throws -> String {
+        loadStoredCredentials()
         guard isConfigured else {
             throw NSError(domain: "XFYun", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "请先在设置填写讯飞 APPID/APIKey/APISecret")])
         }

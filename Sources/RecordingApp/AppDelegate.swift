@@ -29,7 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .tint(Theme.shared.accent)
 
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 820),
+            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -42,7 +42,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: contentView)
         window.backgroundColor = .windowBackgroundColor
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 560, height: 680)
+        window.minSize = NSSize(width: 900, height: 620)
         window.center()
         window.makeKeyAndOrderFront(nil)
 

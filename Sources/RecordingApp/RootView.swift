@@ -48,7 +48,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            AuroraBackground()
+            AppCanvasBackground()
 
             #if os(iOS)
             VStack(spacing: 0) {
@@ -64,13 +64,8 @@ struct RootView: View {
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.85), value: recorder.isRecording)
             #else
-            VStack(spacing: 0) {
-                tabBar
-                Rectangle()
-                    .fill(Theme.cardBorder)
-                    .frame(height: 0.5)
+            MacRootSplitView(tab: $tab) {
                 content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             #endif
         }
@@ -131,6 +126,9 @@ struct RootView: View {
             }
         }
         #endif
+        .onReceive(NotificationCenter.default.publisher(for: .macShowLibrary)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { tab = .list }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .externalAudioImported)) { note in
             let n = note.object as? Int ?? 1
             withAnimation(.easeInOut(duration: 0.25)) { tab = .list }
@@ -186,7 +184,7 @@ struct RootView: View {
 
     private var lockScreen: some View {
         ZStack {
-            AuroraBackground()
+            AppCanvasBackground()
             VStack(spacing: 18) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 44, weight: .light))
@@ -304,6 +302,8 @@ extension Notification.Name {
     static let externalAudioImported = Notification.Name("audio.externalImported")
     /// 打开录音链路诊断（设置里长按版本号触发）
     static let showRecordSelfTest = Notification.Name("record.showSelfTest")
+    /// Mac 录音检查器：跳到录音列表
+    static let macShowLibrary = Notification.Name("mac.showLibrary")
     /// 小组件深链：开始 / 停止录音
     static let widgetStartRecording = Notification.Name("widget.startRecording")
     static let widgetStopRecording = Notification.Name("widget.stopRecording")

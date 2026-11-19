@@ -103,7 +103,7 @@ struct SettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraBackground())
+        .background(AppCanvasBackground())
         .sheet(isPresented: $showTemplateEditor) {
             TemplateEditorSheet(store: templateStore, editing: editingTemplate)
         }
@@ -398,6 +398,7 @@ struct SettingsView: View {
 
     // MARK: - 转写与 AI
     @ViewBuilder private var aiSections: some View {
+        Group {
         // 转写
         settingsSection("转写") {
             settingsRow("语言/方言", icon: "globe") {
@@ -822,6 +823,8 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
+        }
+        .onAppear { XFYunASR.shared.loadStoredCredentials() }
     }
 
     // MARK: - 同步与集成

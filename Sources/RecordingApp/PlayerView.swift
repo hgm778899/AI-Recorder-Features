@@ -122,7 +122,7 @@ struct PlayerView: View {
 
     var body: some View {
         ZStack {
-            AuroraBackground()
+            AppCanvasBackground()
 
             VStack(spacing: 0) {
                 topBar

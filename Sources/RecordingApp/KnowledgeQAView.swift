@@ -89,7 +89,7 @@ struct KnowledgeQAView: View {
         #else
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
-        .background(AuroraBackground())
+        .background(AppCanvasBackground())
         .sheet(item: $jumpTarget) { e in
             if let rec = store.recordings.first(where: { $0.id == e.recordingID }) {
                 // 高亮：主句 + 同一证据里的其它句子（多句连续高亮）

@@ -122,6 +122,10 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
         case "demo-player":
             base = AnyView(PlayerView(recording: DemoData.recording())
                 .environmentObject(store).environmentObject(recorder).environmentObject(systemAudio))
+        case "demo-recorder":
+            store.recordings = (0..<3).map { _ in DemoData.recording() }
+            base = AnyView(RecorderView()
+                .environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
         default:
             base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
         }
@@ -131,7 +135,7 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
             .tint(Theme.shared.accent)
 
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 786),
+            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
