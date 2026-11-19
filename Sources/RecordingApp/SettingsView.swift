@@ -234,7 +234,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             // 当前主题名（替代每格文字，避免撑高网格）
-            Text(Theme.presets.first(where: { $0.name == theme.accentName })?.label ?? "")
+            Text(LocalizedStringKey(Theme.presets.first(where: { $0.name == theme.accentName })?.label ?? ""))
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(Theme.text(0.45))
                 .padding(.horizontal, 14)
@@ -283,12 +283,21 @@ struct SettingsView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text(0.5))
             }
+            #if os(macOS)
+            Text("关闭主窗口或切到其他 App 时录音会继续，菜单栏会显示状态。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+                .fixedSize(horizontal: false, vertical: true)
+            #else
             Text("锁屏或切到其他 App 时录音会继续，灵动岛与锁屏会显示状态。")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)
                 .padding(.bottom, 8)
                 .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
 
         // 关键词自动打点
@@ -1285,7 +1294,7 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 11, weight: .semibold))
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -1314,7 +1323,7 @@ struct SettingsView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text(0.4))
                 .frame(width: 20)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.text(0.85))
             Spacer()

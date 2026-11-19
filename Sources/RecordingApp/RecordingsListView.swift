@@ -1301,9 +1301,15 @@ struct RecordingsListView: View {
             Text("还没有录音")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.text(0.8))
+            #if os(macOS)
+            Text("点击麦克风开始，或把音频文件拖到这里")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.text(0.4))
+            #else
             Text("点麦克风开始，或把音频文件拖到这里")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text(0.4))
+            #endif
             Button { importing = true } label: {
                 Label("导入音频", systemImage: "arrow.down.doc")
                     .font(.system(size: 12, weight: .medium))

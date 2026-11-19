@@ -22,8 +22,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.nick.recordingapp
         PRODUCT_NAME: RecordingApp
-        MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "30"
+        MARKETING_VERSION: "4.5"
+        CURRENT_PROJECT_VERSION: "45"
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"

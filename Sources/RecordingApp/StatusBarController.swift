@@ -31,8 +31,8 @@ final class StatusBarController: NSObject {
     // MARK: - 菜单栏
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "录音")
-        item.button?.toolTip = "录音 · ⌥⌘R 开始/停止"
+        item.button?.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: String(localized: "录音"))
+        item.button?.toolTip = String(localized: "录音 · ⌥⌘R 开始/停止")
         statusItem = item
         rebuildMenu()
     }
@@ -41,7 +41,9 @@ final class StatusBarController: NSObject {
         let menu = NSMenu()
 
         let recordItem = NSMenuItem(
-            title: recorder.isRecording ? "停止并保存" : "开始录音",
+            title: recorder.isRecording
+                ? String(localized: "停止并保存")
+                : String(localized: "开始录音"),
             action: #selector(toggleRecording),
             keyEquivalent: "r"
         )
@@ -51,31 +53,37 @@ final class StatusBarController: NSObject {
 
         if recorder.isRecording {
             let pauseItem = NSMenuItem(
-                title: recorder.isPaused ? "继续录音" : "暂停",
+                title: recorder.isPaused
+                    ? String(localized: "继续录音")
+                    : String(localized: "暂停"),
                 action: #selector(togglePause),
                 keyEquivalent: ""
             )
             pauseItem.target = self
             menu.addItem(pauseItem)
 
-            let markItem = NSMenuItem(title: "打点标记", action: #selector(addMarker), keyEquivalent: "")
+            let markItem = NSMenuItem(title: String(localized: "打点标记"),
+                                      action: #selector(addMarker), keyEquivalent: "")
             markItem.target = self
             menu.addItem(markItem)
 
-            let state = NSMenuItem(title: "● 录音中 \(formatDuration(recorder.durationSeconds))",
-                                   action: nil, keyEquivalent: "")
+            let stateTitle = String(format: String(localized: "录音中 %@"),
+                                    formatDuration(recorder.durationSeconds))
+            let state = NSMenuItem(title: "● " + stateTitle, action: nil, keyEquivalent: "")
             state.isEnabled = false
             menu.insertItem(state, at: 0)
         }
 
         menu.addItem(.separator())
 
-        let showItem = NSMenuItem(title: "打开主窗口", action: #selector(showWindow), keyEquivalent: "")
+        let showItem = NSMenuItem(title: String(localized: "打开主窗口"),
+                                  action: #selector(showWindow), keyEquivalent: "")
         showItem.target = self
         menu.addItem(showItem)
 
         menu.addItem(.separator())
-        let quitItem = NSMenuItem(title: "退出录音", action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: String(localized: "退出录音"),
+                                  action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -85,7 +93,7 @@ final class StatusBarController: NSObject {
     func refresh() {
         statusItem?.button?.image = NSImage(
             systemSymbolName: recorder.isRecording ? "record.circle.fill" : "mic.fill",
-            accessibilityDescription: "录音"
+            accessibilityDescription: String(localized: "录音")
         )
         rebuildMenu()
     }

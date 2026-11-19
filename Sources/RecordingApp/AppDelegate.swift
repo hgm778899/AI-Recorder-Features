@@ -29,7 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .tint(Theme.shared.accent)
 
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 720),
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -41,7 +41,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovableByWindowBackground = true
         window.contentView = NSHostingView(rootView: contentView)
         window.backgroundColor = .windowBackgroundColor
-        window.minSize = NSSize(width: 520, height: 620)
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 560, height: 680)
         window.center()
         window.makeKeyAndOrderFront(nil)
 
@@ -207,7 +208,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        // 关掉主窗口后继续留在菜单栏，后台录音不中断
+        false
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            window?.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        return true
     }
 
     // MARK: - URL Scheme（小组件 / 快捷方式唤起）
@@ -256,30 +266,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func buildMainMenu() {
         let mainMenu = NSMenu()
 
-        let appItem = NSMenuItem()
+        let appItem = NSMenuItem(title: String(localized: "AI录音"), action: nil, keyEquivalent: "")
         mainMenu.addItem(appItem)
         let appMenu = NSMenu()
         appItem.submenu = appMenu
-        appMenu.addItem(withTitle: "关于 AI录音",
+        appMenu.addItem(withTitle: String(localized: "关于 AI录音"),
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
                         keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "隐藏 AI录音",
+        appMenu.addItem(withTitle: String(localized: "隐藏 AI录音"),
                         action: #selector(NSApplication.hide(_:)),
                         keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 AI录音",
+        appMenu.addItem(withTitle: String(localized: "退出 AI录音"),
                         action: #selector(NSApplication.terminate(_:)),
                         keyEquivalent: "q")
 
         let windowItem = NSMenuItem()
         mainMenu.addItem(windowItem)
-        let windowMenu = NSMenu(title: "窗口")
+        let windowMenu = NSMenu(title: String(localized: "窗口"))
         windowItem.submenu = windowMenu
-        windowMenu.addItem(withTitle: "最小化",
+        windowMenu.addItem(withTitle: String(localized: "最小化"),
                            action: #selector(NSWindow.performMiniaturize(_:)),
                            keyEquivalent: "m")
-        windowMenu.addItem(withTitle: "关闭窗口",
+        windowMenu.addItem(withTitle: String(localized: "关闭窗口"),
                            action: #selector(NSWindow.performClose(_:)),
                            keyEquivalent: "w")
 
