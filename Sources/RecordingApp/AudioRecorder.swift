@@ -101,8 +101,13 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private var activityToken: NSObjectProtocol?
     #if os(iOS)
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    /// 当前暂停是否由系统中断触发（避免中断结束后覆盖用户手动暂停）
+    private var pausedByInterruption = false
     #endif
     private var disconnectObserver: Any?
+    #if os(iOS)
+    private var interruptionObserver: NSObjectProtocol?
+    #endif
     /// 高通滤波器状态（去除电流声/直流偏移）
     private var hpPrevIn: Float = 0
     private var hpPrevOut: Float = 0
@@ -142,10 +147,46 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                   device.uniqueID == self.selectedDeviceUID else { return }
             self.handleInputLost(lostName: device.localizedName)
         }
+
+        #if os(iOS)
+        // 来电 / 闹钟等系统中断：先暂停落盘，结束后按系统建议恢复
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] note in
+            guard let self,
+                  let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+            switch type {
+            case .began:
+                guard self.isRecording, !self.isPaused else { return }
+                #if os(iOS)
+                self.pausedByInterruption = true
+                #endif
+                self.pause()
+            case .ended:
+                let opts = AVAudioSession.InterruptionOptions(
+                    rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+                #if os(iOS)
+                guard opts.contains(.shouldResume), self.isRecording, self.isPaused,
+                      self.pausedByInterruption else { return }
+                #else
+                guard opts.contains(.shouldResume), self.isRecording, self.isPaused else { return }
+                #endif
+                self.resume()
+            @unknown default:
+                break
+            }
+        }
+        #endif
     }
 
     deinit {
         #if os(iOS)
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
         if let engine = audioEngine {
             if engineTapInstalled { engine.inputNode.removeTap(onBus: 0) }
             engine.stop()
@@ -387,10 +428,14 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
     func resume() {
         guard isRecording, isPaused else { return }
+        #if os(iOS)
+        pausedByInterruption = false
+        #endif
         stateLock.lock(); pausedFlag = false; stateLock.unlock()
         sessionQueue.async { [weak self] in
             guard let self else { return }
             #if os(iOS)
+            try? AVAudioSession.sharedInstance().setActive(true)
             try? self.audioEngine?.start()
             #else
             self.session?.startRunning()

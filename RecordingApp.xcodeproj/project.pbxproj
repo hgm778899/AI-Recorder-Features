@@ -268,6 +268,7 @@
 		F5A9C8B57410B6B3E7C865A7 /* RecoveryCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D90CDB3205165110B11327 /* RecoveryCenter.swift */; };
 		F615D74EA0B5A3ABD0E9972F /* CalendarLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3653210EA7F29DDCAD91A509 /* CalendarLink.swift */; };
 		F75043468CB8E3BE65927AEE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2765A8E2F987B67242CFF426 /* Assets.xcassets */; };
+		F768C78C12E47CDF49795278 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1F4E15D821B1F4FBE3356AC9 /* Localizable.xcstrings */; };
 		F79AC6F031304DAE5D6A4B5C /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B571B387E6E1537E463DC59 /* WatchBridge.swift */; };
 		F7CE62336D87FD4C77DB1C28 /* Voiceprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CF4FE60A4FE73D2FFFC7557 /* Voiceprint.swift */; };
 		F7F3F9E9549942DC3C5F490A /* TranslationHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D8713957C296046713A4F1 /* TranslationHelper.swift */; };
@@ -359,6 +360,7 @@
 		1BDCA912B6FC70043EDF6062 /* GlobalSpeakerRenameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSpeakerRenameSheet.swift; sourceTree = "<group>"; };
 		1C3E504884D1C434AEB1BE68 /* MinuteImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinuteImportSheet.swift; sourceTree = "<group>"; };
 		1CF4FE60A4FE73D2FFFC7557 /* Voiceprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voiceprint.swift; sourceTree = "<group>"; };
+		1F4E15D821B1F4FBE3356AC9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		201347DD98139357ACD1668B /* SearchAggregation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchAggregation.swift; sourceTree = "<group>"; };
 		22AC22A5CA6B504417045AB8 /* Accessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accessibility.swift; sourceTree = "<group>"; };
 		24536F38AD6CFF9D7C98D48C /* MarkerEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkerEditorSheet.swift; sourceTree = "<group>"; };
@@ -568,6 +570,7 @@
 			isa = PBXGroup;
 			children = (
 				A947E6773A6D0852ECE71968 /* Info.plist */,
+				1F4E15D821B1F4FBE3356AC9 /* Localizable.xcstrings */,
 				0AD2CC78FFA4BD6B0E643B63 /* PrivacyInfo.xcprivacy */,
 				4A6673E73F284B4D2F5BCBDE /* RecordingLiveActivity.swift */,
 				6194D1B48F020CD6DBD6EEE1 /* RecordingWidget.entitlements */,
@@ -920,6 +923,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F768C78C12E47CDF49795278 /* Localizable.xcstrings in Resources */,
 				8A8A4F0B18703BD6EC5CE19B /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

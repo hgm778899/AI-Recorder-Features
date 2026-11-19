@@ -15568,6 +15568,54 @@
           }
         }
       }
+    },
+    "后台录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台录音"
+          }
+        }
+      }
+    },
+    "已开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启"
+          }
+        }
+      }
+    },
+    "锁屏或切到其他 App 时录音会继续，灵动岛与锁屏会显示状态。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording continues when the screen is locked or you switch apps; the Dynamic Island and Lock Screen show the status."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁屏或切到其他 App 时录音会继续，灵动岛与锁屏会显示状态。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

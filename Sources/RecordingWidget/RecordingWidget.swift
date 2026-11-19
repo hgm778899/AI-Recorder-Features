@@ -105,7 +105,21 @@ struct RecordingWidgetView: View {
 
     private var accent: Color { WidgetShared.accent }
 
+    @ViewBuilder
     var body: some View {
+        switch size {
+        case .accessoryInline:
+            inlineAccessory
+        case .accessoryCircular:
+            circularAccessory
+        case .accessoryRectangular:
+            rectangularAccessory
+        default:
+            fullWidget
+        }
+    }
+
+    private var fullWidget: some View {
         VStack(alignment: .leading, spacing: size == .systemSmall ? 6 : 10) {
             header
 
@@ -132,6 +146,51 @@ struct RecordingWidgetView: View {
         }
     }
 
+    private var accessoryURL: URL {
+        URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!
+    }
+
+    // MARK: - 锁屏小组件
+
+    private var inlineAccessory: some View {
+        Text(entry.isRecording
+             ? LocalizedStringKey("录音中 · 打开")
+             : LocalizedStringKey("\(entry.recordingCount) 条录音 · 今天 \(entry.todayMinutes) 分钟"))
+            .widgetURL(accessoryURL)
+    }
+
+    private var circularAccessory: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 1) {
+                Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
+                    .font(.system(size: 13, weight: .semibold))
+                    .widgetAccentable()
+                Text("\(entry.recordingCount)")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+        }
+        .widgetURL(accessoryURL)
+    }
+
+    private var rectangularAccessory: some View {
+        HStack(spacing: 8) {
+            Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
+                .font(.system(size: 17, weight: .semibold))
+                .widgetAccentable()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.isRecording ? LocalizedStringKey("录音中") : LocalizedStringKey("AI录音"))
+                    .font(.system(size: 12, weight: .semibold))
+                Text("\(entry.recordingCount) 条 · 今天 \(entry.todayMinutes) 分钟")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .widgetURL(accessoryURL)
+    }
+
     // MARK: - 头部
     private var header: some View {
         HStack(spacing: 6) {
@@ -151,7 +210,7 @@ struct RecordingWidgetView: View {
                     Text("\(entry.streakDays)")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(WidgetShared.text(scheme, 0.5))
             }
         }
     }
@@ -160,7 +219,7 @@ struct RecordingWidgetView: View {
     private var bigNumber: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text("\(entry.recordingCount)")
-                .font(.system(size: size == .systemLarge ? 34 : 26, weight: .bold, design: .rounded))
+                .font(.system(size: size == .systemLarge ? 34 : 26, weight: .semibold, design: .rounded))
                 .foregroundStyle(WidgetShared.text(scheme))
             Text("条录音")
                 .font(.system(size: 11, weight: .medium))
@@ -181,7 +240,7 @@ struct RecordingWidgetView: View {
 
     private func statCell(_ label: String, _ value: String, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 10))
                 .foregroundStyle(WidgetShared.text(scheme, 0.45))
             HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -225,7 +284,7 @@ struct RecordingWidgetView: View {
             HStack(spacing: 5) {
                 Image(systemName: entry.isRecording ? "arrow.up.right.square" : "record.circle")
                     .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
-                Text(entry.isRecording ? "打开录音" : "开始录音")
+                Text(entry.isRecording ? LocalizedStringKey("打开录音") : LocalizedStringKey("开始录音"))
                     .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
             }
             .foregroundStyle(.white)
@@ -246,7 +305,8 @@ struct RecordingWidget: Widget {
         }
         .configurationDisplayName("录音")
         .description("查看录音数量并一键开始录音")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+                            .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 

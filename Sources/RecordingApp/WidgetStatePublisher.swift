@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WidgetKit
 
 /// 向小组件发布录音状态（写入 App Group UserDefaults，与小组件共享）。
 enum WidgetStatePublisher {
@@ -25,5 +26,8 @@ enum WidgetStatePublisher {
         d.set(Int((week.reduce(0.0) { $0 + $1.duration } / 60).rounded()), forKey: "weekMinutes")
         d.set(store.streak, forKey: "streakDays")
         d.synchronize()
+
+        // 写入后立刻刷新小组件时间线；否则要等系统下次调度
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

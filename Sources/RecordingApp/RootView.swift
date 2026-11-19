@@ -21,6 +21,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// iOS 上标签栏在底部（原生手感），录音时自动隐藏进入「沉浸模式」；macOS 上放顶部。
 struct RootView: View {
     @EnvironmentObject private var recorder: AudioRecorder
+    @EnvironmentObject private var store: RecordingStore
     @ObservedObject private var theme = Theme.shared
     @ObservedObject private var privacy = PrivacyLock.shared
     @Namespace private var tabNS
@@ -111,6 +112,12 @@ struct RootView: View {
                 .zIndex(10)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetStartRecording)) { _ in
+            startRecordingFromWidget()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetStopRecording)) { _ in
+            stopRecordingFromWidget()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .externalAudioImported)) { note in
             let n = note.object as? Int ?? 1
             withAnimation(.easeInOut(duration: 0.25)) { tab = .list }
@@ -134,6 +141,33 @@ struct RootView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
                 withAnimation(.easeOut(duration: 0.25)) { shareToast = nil }
             }
+        }
+    }
+
+    // MARK: - 小组件深链
+
+    /// 小组件「开始录音」：切到录音页，选首选输入设备后立即开录
+    private func startRecordingFromWidget() {
+        withAnimation(.easeOut(duration: 0.2)) { tab = .recorder }
+        guard !recorder.isRecording else { return }
+        let devices = AudioRecorder.discoverDevices()
+        guard let device = devices.first(where: { $0.uniqueID == recorder.selectedDeviceUID })
+                ?? devices.first else { return }
+        Task {
+            do {
+                try await recorder.start(device: device, to: makeRecordingURL())
+            } catch {
+                recorder.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// 小组件「打开录音」在录音中时只负责回到 App；这里保留停止入口给快捷指令
+    private func stopRecordingFromWidget() {
+        guard recorder.isRecording else { return }
+        Task {
+            let url = await recorder.stop()
+            if let url { store.save(url: url) }
         }
     }
 
@@ -257,4 +291,7 @@ extension Notification.Name {
     static let externalAudioImported = Notification.Name("audio.externalImported")
     /// 打开录音链路诊断（设置里长按版本号触发）
     static let showRecordSelfTest = Notification.Name("record.showSelfTest")
+    /// 小组件深链：开始 / 停止录音
+    static let widgetStartRecording = Notification.Name("widget.startRecording")
+    static let widgetStopRecording = Notification.Name("widget.stopRecording")
 }

@@ -275,7 +275,20 @@ struct SettingsView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)
+                .padding(.bottom, 4)
+                .fixedSize(horizontal: false, vertical: true)
+
+            settingsRow("后台录音", icon: "record.circle") {
+                Text("已开启")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text(0.5))
+            }
+            Text("锁屏或切到其他 App 时录音会继续，灵动岛与锁屏会显示状态。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.horizontal, 14)
                 .padding(.bottom, 8)
+                .fixedSize(horizontal: false, vertical: true)
         }
 
         // 关键词自动打点

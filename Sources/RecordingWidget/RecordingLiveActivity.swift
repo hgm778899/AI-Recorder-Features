@@ -18,7 +18,7 @@ struct RecordingLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.attributes.title).font(.headline)
                     Text(Self.fmt(context.state.duration))
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(.system(size: 22, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                 }
                 Spacer()
@@ -32,11 +32,11 @@ struct RecordingLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(Self.fmt(context.state.duration))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.isPaused ? "已暂停" : "录音中")
+                    Text(context.state.isPaused ? LocalizedStringKey("已暂停") : LocalizedStringKey("录音中"))
                         .font(.caption)
                 }
             } compactLeading: {
