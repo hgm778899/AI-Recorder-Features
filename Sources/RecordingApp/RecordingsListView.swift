@@ -2037,6 +2037,27 @@ private struct RecordingRow: View {
         .highPriorityGesture(TapGesture().onEnded { _ in onTap() })
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
+        #if os(macOS)
+        // 拖到访达 / 其它 App 直接导出音频文件
+        .draggable(recording.url) {
+            HStack(spacing: 6) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+                Text(recording.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.text(0.8))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Theme.hairline, lineWidth: 1)
+            )
+        }
+        #endif
         .contextMenu {
             Button("播放") { onTap() }
             Button(recording.pinned ? "取消置顶" : "置顶") { onTogglePin() }
