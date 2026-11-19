@@ -26,6 +26,8 @@ struct RecordingsListView: View {
 
     @State private var selected: RecordingStore.Recording?
     @State private var pendingDelete: RecordingStore.Recording?
+    /// Mac 三栏：当前预览的录音（点行只切预览，不弹窗）
+    @State private var macPreviewID: UUID?
     @State private var renaming: RecordingStore.Recording?
     @State private var renameText = ""
     @State private var query = ""
@@ -777,16 +779,79 @@ struct RecordingsListView: View {
     // MARK: - 内容
     @ViewBuilder
     private var content: some View {
-        if showingTrash {
-            trashContent
-        } else if store.recordings.isEmpty {
-            emptyState
-        } else if globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty {
-            globalSearchContent
+        #if os(macOS)
+        if !showingTrash, !store.recordings.isEmpty,
+           !(globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty) {
+            macTwoPaneContent
         } else {
-            listContent
+            singlePaneContent
+        }
+        #else
+        singlePaneContent
+        #endif
+    }
+
+    private var singlePaneContent: some View {
+        if showingTrash {
+            return AnyView(trashContent)
+        } else if store.recordings.isEmpty {
+            return AnyView(emptyState)
+        } else if globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            return AnyView(globalSearchContent)
+        } else {
+            return AnyView(listContent)
         }
     }
+
+    #if os(macOS)
+    /// Mac：左列表 + 右预览
+    private var macTwoPaneContent: some View {
+        HStack(spacing: 0) {
+            listContent
+                .frame(width: 380)
+                .clipped()
+
+            Rectangle()
+                .fill(Theme.cardBorder)
+                .frame(width: 1)
+
+            if let rec = macPreviewRecording {
+                MacRecordingPreview(
+                    recording: rec,
+                    waveform: store.thumbnails[rec.id],
+                    onOpen: { selected = rec },
+                    onExportAudio: { exportAudio(rec) },
+                    onRevealInFinder: {
+                        NSWorkspace.shared.activateFileViewerSelecting([rec.url])
+                    },
+                    onDelete: { pendingDelete = rec }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 22, weight: .light))
+                        .foregroundStyle(Theme.text(0.3))
+                    Text("选择一条录音查看波形与转写")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.35))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.pageBackground)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 预览用录音：优先用户选中，否则第一条
+    private var macPreviewRecording: RecordingStore.Recording? {
+        if let id = macPreviewID, let rec = store.recordings.first(where: { $0.id == id }) {
+            return rec
+        }
+        return store.recordings.first
+    }
+    #endif
 
     /// 全局搜索结果（按录音分组）
     private var globalSearchContent: some View {
@@ -1151,13 +1216,24 @@ struct RecordingsListView: View {
             recording: rec,
             waveform: store.thumbnails[rec.id],
             selectMode: selectMode,
-            isSelected: selection.contains(rec.id)
+            isSelected: selection.contains(rec.id) || macPreviewID == rec.id,
+            onOpen: { selected = rec }
         ) {
             if selectMode {
                 if selection.contains(rec.id) { selection.remove(rec.id) }
                 else { selection.insert(rec.id) }
             } else {
+                #if os(macOS)
+                // 双栏模式下单击只切换右侧预览，双击或「打开」按钮才进播放页
+                if !showingTrash,
+                   !(globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty) {
+                    withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
+                } else {
+                    selected = rec
+                }
+                #else
                 selected = rec
+                #endif
             }
         } onDelete: {
             pendingDelete = rec
@@ -1667,6 +1743,8 @@ private struct RecordingRow: View {
     let waveform: [Float]?
     let selectMode: Bool
     let isSelected: Bool
+    /// 双击打开（macOS 双栏模式下用于进播放页）
+    var onOpen: (() -> Void)? = nil
     var onTap: () -> Void
     var onDelete: () -> Void
     var onRename: () -> Void
@@ -1754,6 +1832,13 @@ private struct RecordingRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .glass(radius: 16)
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded {
+                #if os(macOS)
+                if let onOpen { onOpen() } else { onTap() }
+                #endif
+            }
+        )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .strokeBorder(

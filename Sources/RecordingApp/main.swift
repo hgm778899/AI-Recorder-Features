@@ -109,6 +109,31 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
         let store = RecordingStore()
         let systemAudio = SystemAudioRecorder()
 
+        // 快照预览：--seed 灌入带标签/转写的演示录音，用于检查有数据时的排版
+        if CommandLine.arguments.contains("--seed") {
+            var items: [RecordingStore.Recording] = []
+            let tags = [["方言识别", "产品评审"], ["方言识别"], ["转写准确率"], ["客户沟通"]]
+            for i in 0..<12 {
+                var rec = DemoData.recording()
+                rec.title = ["产品评审会议记录", "方言词库讨论", "转写准确率复盘", "客户沟通纪要"][i % 4]
+                rec.createdAt = Date().addingTimeInterval(-Double(i) * 86_400 * 1.4)
+                rec.tags = tags[i % 4]
+                rec.pinned = false
+                items.append(rec)
+            }
+            store.recordings = items
+            // 生成缩略图，便于检查预览栏波形排版
+            for rec in items {
+                let bars = (0..<96).map { i -> Float in
+                    let t = Double(i) / 96.0
+                    let wave = sin(t * .pi * 6) * 0.5 + 0.5
+                    let envelope = sin(t * .pi)
+                    return Float(max(0.08, wave * envelope * 0.95))
+                }
+                store.thumbnails[rec.id] = bars
+            }
+        }
+
         let base: AnyView
         switch variant {
         case "list":

@@ -228,11 +228,16 @@ struct RootView: View {
                         removal: .move(edge: .trailing).combined(with: .opacity)
                     ))
             case .stats:
+                #if os(macOS)
+                MacStatsDashboard()
+                    .transition(.opacity)
+                #else
                 StatsView()
                     .transition(.asymmetric(
                         insertion: .move(edge: .trailing).combined(with: .opacity),
                         removal: .move(edge: .trailing).combined(with: .opacity)
                     ))
+                #endif
             case .settings:
                 SettingsView()
                     .transition(.asymmetric(

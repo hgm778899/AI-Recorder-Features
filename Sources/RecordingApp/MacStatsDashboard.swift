@@ -1,0 +1,379 @@
+#if os(macOS)
+import SwiftUI
+import Charts
+
+/// Mac 统计仪表盘：顶部指标带 + 主趋势图 + 右侧分布，桌面比例而非手机长列表。
+struct MacStatsDashboard: View {
+    @EnvironmentObject var store: RecordingStore
+    @ObservedObject private var theme = Theme.shared
+
+    @State private var trendMode: TrendMode = .count
+    @State private var rangeDays = 30
+
+    private enum TrendMode: String, CaseIterable, Identifiable {
+        case count, duration
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .count: return String(localized: "条数")
+            case .duration: return String(localized: "时长")
+            }
+        }
+    }
+
+    private var window: [RecordingStore.Recording] {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -rangeDays, to: Date()) ?? .distantPast
+        return store.recordings.filter { $0.createdAt >= cutoff }
+    }
+
+    private var totalDuration: TimeInterval {
+        window.reduce(0) { $0 + $1.duration }
+    }
+
+    private var totalWords: Int {
+        window.reduce(0) { $0 + ($1.transcript?.count ?? 0) }
+    }
+
+    private var transcribedCount: Int {
+        window.filter { !($0.transcript?.isEmpty ?? true) }.count
+    }
+
+    private var totalBytes: Int64 {
+        window.reduce(Int64(0)) { $0 + $1.byteSize }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Divider().overlay(Theme.cardBorder)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    metricsBand
+                    HStack(alignment: .top, spacing: 16) {
+                        trendCard
+                        VStack(spacing: 16) {
+                            tagCard
+                            storageCard
+                        }
+                        .frame(width: 300)
+                    }
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    // MARK: - 头部
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("统计")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Theme.text())
+                HStack(spacing: 5) {
+                    Text("最近 \(rangeDays) 天")
+                    Text("·")
+                    Text("仅存本机")
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.42))
+            }
+
+            Spacer(minLength: 12)
+
+            if store.streak > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame")
+                        .font(.system(size: 10, weight: .medium))
+                    Text("\(store.streak) 天连续")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(Theme.text(0.45))
+            }
+
+            rangePicker
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+    }
+
+    private var rangePicker: some View {
+        HStack(spacing: 2) {
+            ForEach([7, 30, 90], id: \.self) { days in
+                let on = rangeDays == days
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { rangeDays = days }
+                } label: {
+                    Text("\(days) 天")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.45))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(on ? theme.accent.opacity(0.12) : .clear,
+                                    in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Theme.surface(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+    }
+
+    // MARK: - 指标带
+
+    private var metricsBand: some View {
+        HStack(spacing: 0) {
+            metric("\(window.count)", "条录音")
+            divider
+            metric(formatDuration(totalDuration), "总时长", mono: true)
+            divider
+            metric("\(totalWords)", "总字数", mono: true)
+            divider
+            metric("\(transcribedCount)/\(window.count)", "已转写", mono: true)
+            divider
+            metric(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file),
+                   "占用", mono: true)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.cardBorder)
+            .frame(width: 1, height: 30)
+    }
+
+    private func metric(_ value: String, _ label: String, mono: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.system(size: 20, weight: .semibold,
+                              design: mono ? .monospaced : .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Theme.text())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(LocalizedStringKey(label))
+                .font(.system(size: 9))
+                .foregroundStyle(Theme.text(0.38))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 16)
+    }
+
+    // MARK: - 主趋势图
+
+    private var trendCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("录音趋势")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.8))
+                    Text("按天统计")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.32))
+                }
+                Spacer(minLength: 8)
+                modePicker
+            }
+
+            Chart(trendPoints, id: \.date) { point in
+                if trendMode == .count {
+                    BarMark(
+                        x: .value("日期", point.date, unit: .day),
+                        y: .value("条数", point.count)
+                    )
+                    .foregroundStyle(theme.accent.opacity(point.date >= today ? 0.85 : 0.45))
+                    .cornerRadius(2)
+                } else {
+                    BarMark(
+                        x: .value("日期", point.date, unit: .day),
+                        y: .value("分钟", point.minutes)
+                    )
+                    .foregroundStyle(theme.accent.opacity(point.date >= today ? 0.85 : 0.45))
+                    .cornerRadius(2)
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: max(1, rangeDays / 6))) { _ in
+                    AxisGridLine().foregroundStyle(Theme.cardBorder)
+                    AxisValueLabel(format: .dateTime.month().day())
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.text(0.35))
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisGridLine().foregroundStyle(Theme.cardBorder)
+                    AxisValueLabel()
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.text(0.3))
+                }
+            }
+            .frame(minHeight: 220, maxHeight: .infinity)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var today: Date {
+        Calendar.current.startOfDay(for: Date())
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: 2) {
+            ForEach(TrendMode.allCases) { m in
+                let on = trendMode == m
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { trendMode = m }
+                } label: {
+                    Text(m.title)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.45))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(on ? theme.accent.opacity(0.12) : .clear,
+                                    in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Theme.surface(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+    }
+
+    private struct TrendPoint {
+        let date: Date
+        let count: Int
+        let minutes: Int
+    }
+
+    private var trendPoints: [TrendPoint] {
+        let cal = Calendar.current
+        return (0..<rangeDays).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { return nil }
+            let items = window.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
+            let total = items.reduce(0.0) { $0 + $1.duration }
+            return TrendPoint(date: cal.startOfDay(for: day),
+                              count: items.count,
+                              minutes: Int((total / 60).rounded()))
+        }
+    }
+
+    // MARK: - 主题分布
+
+    private var tagCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
+                Text("主题分布")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.8))
+                Spacer(minLength: 4)
+                Text("\(tagStats.count) 个标签")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.3))
+            }
+
+            if tagStats.isEmpty {
+                Text("还没有标签 · 试试「自动分主题」")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.32))
+            } else {
+                let peak = max(tagStats.first?.count ?? 1, 1)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(tagStats.prefix(7), id: \.name) { item in
+                        HStack(spacing: 8) {
+                            Text(item.name)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.text(0.65))
+                                .lineLimit(1)
+                                .frame(width: 78, alignment: .leading)
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Theme.surface(0.06))
+                                    Capsule()
+                                        .fill(theme.accent.opacity(0.6))
+                                        .frame(width: max(3, geo.size.width * CGFloat(item.count) / CGFloat(peak)))
+                                }
+                            }
+                            .frame(height: 5)
+                            Text("\(item.count)")
+                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.text(0.4))
+                                .frame(width: 18, alignment: .trailing)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var tagStats: [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for rec in window {
+            for tag in rec.tags { counts[tag, default: 0] += 1 }
+        }
+        return counts.sorted {
+            $0.value == $1.value
+                ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
+                : $0.value > $1.value
+        }.map { (name: $0.key, count: $0.value) }
+    }
+
+    // MARK: - 存储
+
+    private var storageCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("存储")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text(0.8))
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(Theme.text(0.35))
+                Text(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))
+                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text())
+            }
+
+            Text(store.isInICloudDrive ? "iCloud Drive" : "本机存储")
+                .font(.system(size: 9))
+                .foregroundStyle(Theme.text(0.32))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
+    }
+}
+#endif
