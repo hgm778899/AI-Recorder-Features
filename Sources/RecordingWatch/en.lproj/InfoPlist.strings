@@ -1,0 +1,2 @@
+CFBundleDisplayName = "AI Recorder";
+NSMicrophoneUsageDescription = "AI Recorder needs microphone access to record on your Apple Watch. Recordings stay on the watch or sync to your iPhone.";

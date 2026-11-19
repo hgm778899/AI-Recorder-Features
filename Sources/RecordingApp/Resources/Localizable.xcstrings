@@ -15616,6 +15616,22 @@
           }
         }
       }
+    },
+    "手表录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手表录音"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

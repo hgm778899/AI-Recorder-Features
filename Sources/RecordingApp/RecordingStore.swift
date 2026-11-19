@@ -243,6 +243,36 @@ final class RecordingStore: ObservableObject {
         cloudPush(rec)
     }
 
+    /// 手表录音入库：保留手表上的标题、录制时间和时长
+    @discardableResult
+    func saveWatchRecording(url: URL, title: String, createdAt: Date, duration: TimeInterval) -> Recording? {
+        let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
+        do { try FileManager.default.moveItem(at: url, to: dest) } catch { return nil }
+
+        let base = dest.deletingPathExtension().lastPathComponent
+        var itemMeta = ItemMeta(title: title, createdAt: createdAt)
+        itemMeta.duration = duration
+        meta[base] = itemMeta
+        saveMeta()
+
+        let rec = Recording(
+            id: UUID(), url: dest,
+            title: title,
+            createdAt: createdAt,
+            duration: duration,
+            byteSize: Self.fileSize(of: dest),
+            transcript: nil, markers: [], pinned: false, segments: [], mood: nil
+        )
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            recordings.insert(rec, at: 0)
+        }
+        refreshMetadata(for: rec)
+        compressIfNeeded(rec)
+        updateStreak()
+        cloudPush(rec)
+        return rec
+    }
+
     // MARK: - 导入外部音频（录音笔等）
     @discardableResult
     func importFiles(urls: [URL]) -> Int {

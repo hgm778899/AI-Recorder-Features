@@ -89,7 +89,15 @@ struct RecordingAppApp: App {
                         .environmentObject(systemAudio)
                         // 外观由 RootView 内部根据 Theme.preferredScheme 决定（可响应切换）
                         .tint(Theme.shared.accent)
-                        .onAppear { AppReviewHelper.onLaunch() }
+                        .onAppear {
+                            AppReviewHelper.onLaunch()
+                            WatchBridge.shared.activate()
+                            WatchBridge.shared.updatePhoneState(
+                                isRecording: recorder.isRecording,
+                                duration: recorder.durationSeconds
+                            )
+                            importWatchInbox()
+                        }
                         .onReceive(NotificationCenter.default.publisher(for: .showRecordSelfTest)) { _ in
                             showSelfTest = true
                         }
@@ -136,8 +144,13 @@ struct RecordingAppApp: App {
             .onAppear {
                 WidgetStatePublisher.publish(store: store, recorder: recorder)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .watchRecordingReceived)) { _ in
+                importWatchInbox()
+            }
             .onChange(of: recorder.isRecording) { _, recording in
                 WidgetStatePublisher.publish(store: store, recorder: recorder)
+                WatchBridge.shared.updatePhoneState(isRecording: recording,
+                                                    duration: recorder.durationSeconds)
                 guard !DemoData.isDemo else { return }
                 if recording {
                     LiveActivityManager.shared.start(title: String(localized: "录音"))
@@ -150,16 +163,48 @@ struct RecordingAppApp: App {
             }
             .onChange(of: scenePhase) { _, _ in
                 WidgetStatePublisher.publish(store: store, recorder: recorder)
+                WatchBridge.shared.updatePhoneState(isRecording: recorder.isRecording,
+                                                    duration: recorder.durationSeconds)
             }
             .onReceive(recorder.$durationSeconds.throttle(for: .seconds(1),
                                                           scheduler: RunLoop.main,
                                                           latest: true)) { d in
                 guard !DemoData.isDemo else { return }
                 LiveActivityManager.shared.update(duration: d, isPaused: recorder.isPaused)
+                WatchBridge.shared.updatePhoneState(isRecording: recorder.isRecording,
+                                                    duration: d)
             }
         }
         .onChange(of: store.recordings.count) { _, count in
             if count > 0 { AppReviewHelper.maybeRequest(recordingCount: count) }
+        }
+    }
+
+    /// 把 WatchInbox 里的手表录音导入录音库；App 不在前台时收到的文件会在下次启动补导
+    private func importWatchInbox() {
+        let dir = WatchBridge.inboxDirectory
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: dir,
+            includingPropertiesForKeys: [.creationDateKey]
+        ) else { return }
+
+        let audioExts = ["m4a", "caf", "wav", "mp3", "aac", "aiff", "aif", "flac", "m4b", "amr"]
+        for file in files {
+            guard audioExts.contains(file.pathExtension.lowercased()) else { continue }
+            let sidecar = file.deletingPathExtension().appendingPathExtension("json")
+            let meta = (try? Data(contentsOf: sidecar)).flatMap {
+                try? JSONDecoder().decode(WatchFileMeta.self, from: $0)
+            }
+            let attrs = try? FileManager.default.attributesOfItem(atPath: file.path)
+            let createdAt = meta?.createdAt ?? (attrs?[.creationDate] as? Date) ?? Date()
+            let title = meta?.title ?? String(localized: "手表录音")
+
+            if store.saveWatchRecording(url: file,
+                                        title: title,
+                                        createdAt: createdAt,
+                                        duration: meta?.duration ?? 0) != nil {
+                try? FileManager.default.removeItem(at: sidecar)
+            }
         }
     }
 }

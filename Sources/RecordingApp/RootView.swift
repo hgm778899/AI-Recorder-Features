@@ -113,14 +113,24 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .widgetStartRecording)) { _ in
-            startRecordingFromWidget()
+            startRecordingFromExternal()
         }
         .onReceive(NotificationCenter.default.publisher(for: .widgetOpenRecorder)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { tab = .recorder }
         }
         .onReceive(NotificationCenter.default.publisher(for: .widgetStopRecording)) { _ in
-            stopRecordingFromWidget()
+            stopRecordingFromExternal()
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: .watchRecordingCommand)) { note in
+            guard let cmd = note.object as? String else { return }
+            if cmd == "start" {
+                startRecordingFromExternal()
+            } else if cmd == "stop" {
+                stopRecordingFromExternal()
+            }
+        }
+        #endif
         .onReceive(NotificationCenter.default.publisher(for: .externalAudioImported)) { note in
             let n = note.object as? Int ?? 1
             withAnimation(.easeInOut(duration: 0.25)) { tab = .list }
@@ -150,7 +160,7 @@ struct RootView: View {
     // MARK: - 小组件深链
 
     /// 小组件「开始录音」：切到录音页，选首选输入设备后立即开录
-    private func startRecordingFromWidget() {
+    private func startRecordingFromExternal() {
         withAnimation(.easeOut(duration: 0.2)) { tab = .recorder }
         guard !recorder.isRecording else { return }
         let devices = AudioRecorder.discoverDevices()
@@ -166,7 +176,7 @@ struct RootView: View {
     }
 
     /// 小组件「打开录音」在录音中时只负责回到 App；这里保留停止入口给快捷指令
-    private func stopRecordingFromWidget() {
+    private func stopRecordingFromExternal() {
         guard recorder.isRecording else { return }
         Task {
             let url = await recorder.stop()
