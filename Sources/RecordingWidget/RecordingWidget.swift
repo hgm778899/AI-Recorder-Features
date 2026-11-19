@@ -202,7 +202,7 @@ struct RecordingWidgetView: View {
             Spacer(minLength: 6)
             actionRow
         }
-        .padding(isSmall ? 14 : 16)
+        .padding(isSmall ? 14 : (isLarge ? 20 : 16))
         .containerBackground(for: .widget) {
             WidgetShared.page(scheme)
         }
@@ -277,7 +277,7 @@ struct RecordingWidgetView: View {
     }
 
     private var largeBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 if entry.isRecording {
                     timerBlock(fontSize: 36)
@@ -297,34 +297,14 @@ struct RecordingWidgetView: View {
                 Rectangle()
                     .fill(WidgetShared.hairline(scheme))
                     .frame(height: 1)
-                HStack(spacing: 4) {
-                    Text("最近录音")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.4))
-                    Spacer(minLength: 4)
-                    Text("\(recentRows.count) 条")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.3))
-                }
+                Text("最近录音")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(WidgetShared.text(scheme, 0.4))
                 recentList
             }
 
-            if entry.totalBytes > 0 {
-                Rectangle()
-                    .fill(WidgetShared.hairline(scheme))
-                    .frame(height: 1)
-                HStack(spacing: 4) {
-                    Text("存储")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.35))
-                    Spacer(minLength: 4)
-                    Text(ByteCountFormatter.string(fromByteCount: entry.totalBytes, countStyle: .file))
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.3))
-                }
-            }
         }
-        .padding(.top, 10)
+        .padding(.top, 12)
     }
 
     // MARK: - 数字 / 计时
@@ -463,31 +443,21 @@ struct RecordingWidgetView: View {
 
     // MARK: - 最近录音
 
-    private var recentRows: [(title: String, duration: Double?, date: Date?)] {
-        entry.recentTitles.prefix(4).enumerated().map { index, title in
-            (title,
-             index < entry.recentDurations.count ? entry.recentDurations[index] : nil,
-             index < entry.recentDates.count ? entry.recentDates[index] : nil)
+    private var recentRows: [(title: String, duration: Double?)] {
+        entry.recentTitles.prefix(3).enumerated().map { index, title in
+            (title, index < entry.recentDurations.count ? entry.recentDurations[index] : nil)
         }
     }
 
     private var recentList: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(recentRows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(row.title)
-                            .font(.system(size: 10))
-                            .foregroundStyle(WidgetShared.text(scheme, 0.72))
-                            .lineLimit(1)
-                        if let date = row.date {
-                            Text(date.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
-                                .font(.system(size: 8, design: .monospaced))
-                                .foregroundStyle(WidgetShared.text(scheme, 0.3))
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 6)
+                HStack(spacing: 8) {
+                    Text(row.title)
+                        .font(.system(size: 10))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.72))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
                     if let duration = row.duration {
                         Text(durationText(duration))
                             .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -513,7 +483,7 @@ struct RecordingWidgetView: View {
             .foregroundStyle(entry.isRecording
                              ? WidgetShared.text(scheme, 0.55)
                              : (scheme == .dark ? accent : WidgetShared.text(scheme, 0.78)))
-            .padding(.top, 8)
+            .padding(.top, 10)
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(WidgetShared.hairline(scheme))
