@@ -115,6 +115,9 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .widgetStartRecording)) { _ in
             startRecordingFromWidget()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetOpenRecorder)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { tab = .recorder }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .widgetStopRecording)) { _ in
             stopRecordingFromWidget()
         }
@@ -294,4 +297,6 @@ extension Notification.Name {
     /// 小组件深链：开始 / 停止录音
     static let widgetStartRecording = Notification.Name("widget.startRecording")
     static let widgetStopRecording = Notification.Name("widget.stopRecording")
+    /// 小组件录音中「打开录音」：切到录音页但不改变录音状态
+    static let widgetOpenRecorder = Notification.Name("widget.openRecorder")
 }

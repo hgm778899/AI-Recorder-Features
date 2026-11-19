@@ -1,7 +1,7 @@
 import WidgetKit
 import SwiftUI
 
-/// 录音小组件：显示录音数量 / 今日时长 / 最近录音，支持一键开始录音。
+/// 录音小组件：数量 / 今日时长 / 近 7 天 / 最近录音，一键开始录音。
 /// 数据通过 App Group UserDefaults 与主 App 共享；按钮通过 URL Scheme 唤起主 App。
 
 enum WidgetShared {
@@ -33,7 +33,7 @@ enum WidgetShared {
         }
     }
 
-    /// 卡片底色（跟随系统深浅色，un-slop：中性底 + 实心卡片）
+    /// 卡片底色（跟随系统深浅色，中性底）
     static func page(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.055, green: 0.055, blue: 0.065)
                         : Color(red: 0.965, green: 0.965, blue: 0.972)
@@ -57,22 +57,51 @@ struct RecordingWidgetEntry: TimelineEntry {
     let isRecording: Bool
     /// 最近几条录音标题
     let recentTitles: [String]
+    /// 与 recentTitles 对应的时长（秒）
+    let recentDurations: [Double]
     /// 今日录音时长（分钟）
     let todayMinutes: Int
     /// 最近 7 天录音时长（分钟）
     let weekMinutes: Int
     /// 连续录音天数
     let streakDays: Int
+    /// 最近 7 天每日时长（分钟），从 6 天前到今天
+    let last7Days: [Int]
+    let isPaused: Bool
+    let recordingStartedAt: Date?
+    let currentDuration: Double
+}
+
+extension RecordingWidgetEntry {
+    /// 相册 / 组件库预览用的真实感数据，不写入用户状态
+    static func preview(date: Date = Date()) -> RecordingWidgetEntry {
+        RecordingWidgetEntry(
+            date: date,
+            recordingCount: 12,
+            recentTitle: "产品评审会议记录",
+            isRecording: false,
+            recentTitles: [String(localized: "产品评审会议记录"),
+                           String(localized: "方言词库讨论"),
+                           String(localized: "转写准确率复盘")],
+            recentDurations: [312, 188, 421],
+            todayMinutes: 24,
+            weekMinutes: 186,
+            streakDays: 3,
+            last7Days: [12, 0, 38, 18, 0, 54, 24],
+            isPaused: false,
+            recordingStartedAt: nil,
+            currentDuration: 0
+        )
+    }
 }
 
 struct RecordingWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> RecordingWidgetEntry {
-        RecordingWidgetEntry(date: Date(), recordingCount: 0, recentTitle: "", isRecording: false,
-                             recentTitles: [], todayMinutes: 0, weekMinutes: 0, streakDays: 0)
+        .preview()
     }
 
     func getSnapshot(in context: Context, completion: @escaping (RecordingWidgetEntry) -> Void) {
-        completion(readState())
+        completion(context.isPreview ? .preview() : readState())
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<RecordingWidgetEntry>) -> Void) {
@@ -80,17 +109,32 @@ struct RecordingWidgetProvider: TimelineProvider {
     }
 
     private func readState() -> RecordingWidgetEntry {
+        #if DEBUG_WIDGET_PREVIEW
+        // 设计预览：用编译条件注入真实感数据，不影响正式构建
+        return .preview()
+        #else
         let d = UserDefaults(suiteName: WidgetShared.suite)
+        let last7 = d?.array(forKey: "last7Days")?
+            .compactMap { ($0 as? NSNumber)?.intValue } ?? []
+        let recentDurations = d?.array(forKey: "recentDurations")?
+            .compactMap { ($0 as? NSNumber)?.doubleValue } ?? []
+
         return RecordingWidgetEntry(
             date: Date(),
             recordingCount: d?.integer(forKey: "recordingCount") ?? 0,
             recentTitle: d?.string(forKey: "recentTitle") ?? "",
             isRecording: d?.bool(forKey: "isRecording") ?? false,
             recentTitles: d?.stringArray(forKey: "recentTitles") ?? [],
+            recentDurations: recentDurations,
             todayMinutes: d?.integer(forKey: "todayMinutes") ?? 0,
             weekMinutes: d?.integer(forKey: "weekMinutes") ?? 0,
-            streakDays: d?.integer(forKey: "streakDays") ?? 0
+            streakDays: d?.integer(forKey: "streakDays") ?? 0,
+            last7Days: last7.count == 7 ? last7 : Array(repeating: 0, count: 7),
+            isPaused: d?.bool(forKey: "isPaused") ?? false,
+            recordingStartedAt: d?.object(forKey: "recordingStartedAt") as? Date,
+            currentDuration: d?.double(forKey: "currentDuration") ?? 0
         )
+        #endif
     }
 }
 
@@ -102,7 +146,8 @@ struct RecordingWidgetView: View {
     @Environment(\.colorScheme) private var scheme
 
     private var size: WidgetFamily { familyOverride ?? family }
-
+    private var isSmall: Bool { size == .systemSmall }
+    private var isLarge: Bool { size == .systemLarge }
     private var accent: Color { WidgetShared.accent }
 
     @ViewBuilder
@@ -119,38 +164,292 @@ struct RecordingWidgetView: View {
         }
     }
 
+    // MARK: - 桌面组件
+
     private var fullWidget: some View {
-        VStack(alignment: .leading, spacing: size == .systemSmall ? 6 : 10) {
+        VStack(alignment: .leading, spacing: 0) {
             header
 
-            if family != .systemSmall {
-                bigNumber
+            if isSmall {
+                smallBody
+            } else if isLarge {
+                largeBody
+            } else {
+                mediumBody
             }
 
-            if size == .systemLarge {
-                statsRow
-            }
-
-            if !recentLines.isEmpty {
-                Divider().overlay(WidgetShared.hairline(scheme))
-                recentList
-            }
-
-            Spacer(minLength: 0)
-
-            actionButton
+            Spacer(minLength: 6)
+            actionRow
         }
-        .padding(size == .systemSmall ? 12 : 14)
+        .padding(isSmall ? 14 : 16)
         .containerBackground(for: .widget) {
             WidgetShared.page(scheme)
         }
     }
 
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(entry.isRecording
+                                 ? Color.red.opacity(0.9)
+                                 : WidgetShared.text(scheme, 0.45))
+            Text("AI录音")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(WidgetShared.text(scheme, 0.55))
+            Spacer(minLength: 4)
+
+            if entry.isRecording {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Color.red.opacity(0.85))
+                        .frame(width: 4, height: 4)
+                    Text(entry.isPaused ? LocalizedStringKey("已暂停") : LocalizedStringKey("录音中"))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.5))
+                }
+            } else if entry.streakDays > 0 {
+                Text("连续 \(entry.streakDays) 天")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme, 0.35))
+            }
+        }
+    }
+
+    private var smallBody: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if entry.isRecording {
+                timerBlock(fontSize: 30)
+            } else {
+                countLine(fontSize: 30)
+            }
+            Text("今天 \(entry.todayMinutes) 分钟")
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(WidgetShared.text(scheme, 0.4))
+            latestLine
+        }
+        .padding(.top, 12)
+    }
+
+    private var mediumBody: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                if entry.isRecording {
+                    timerBlock(fontSize: 32)
+                } else {
+                    countLine(fontSize: 32)
+                }
+                Text("今天 \(entry.todayMinutes) 分钟")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme, 0.4))
+                latestLine
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            weekChart(height: 48)
+                .frame(width: 140)
+        }
+        .padding(.top, 10)
+    }
+
+    private var largeBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                if entry.isRecording {
+                    timerBlock(fontSize: 36)
+                } else {
+                    countLine(fontSize: 36)
+                }
+                Spacer(minLength: 8)
+                metricCell("今天", entry.todayMinutes)
+            }
+
+            weekChart(height: 64)
+
+            if !recentRows.isEmpty {
+                Rectangle()
+                    .fill(WidgetShared.hairline(scheme))
+                    .frame(height: 1)
+                recentList
+            }
+        }
+        .padding(.top, 10)
+    }
+
+    // MARK: - 数字 / 计时
+
+    private func countLine(fontSize: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text("\(entry.recordingCount)")
+                .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(WidgetShared.text(scheme))
+            Text("条录音")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(WidgetShared.text(scheme, 0.42))
+        }
+    }
+
+    private func timerBlock(fontSize: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let start = entry.recordingStartedAt, !entry.isPaused {
+                Text(timerInterval: start...Date.distantFuture,
+                     pauseTime: nil,
+                     countsDown: false,
+                     showsHours: false)
+                    .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme))
+            } else {
+                Text(durationText(entry.currentDuration))
+                    .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme, entry.isPaused ? 0.45 : 1))
+            }
+            Text(entry.isPaused ? LocalizedStringKey("已暂停") : LocalizedStringKey("录音中"))
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(WidgetShared.text(scheme, 0.38))
+        }
+    }
+
+    @ViewBuilder
+    private var latestLine: some View {
+        if let latest = entry.recentDurations.first {
+            HStack(spacing: 4) {
+                Text("最近")
+                Text(verbatim: durationText(latest))
+                    .monospacedDigit()
+            }
+            .font(.system(size: 9, weight: .medium, design: .monospaced))
+            .foregroundStyle(WidgetShared.text(scheme, scheme == .dark ? 0.3 : 0.42))
+        }
+    }
+
+    private func durationText(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s)
+                     : String(format: "%02d:%02d", m, s)
+    }
+
+    // MARK: - 统计 / 7 天
+
+    private func metricCell(_ label: LocalizedStringKey, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 9))
+                .foregroundStyle(WidgetShared.text(scheme, 0.38))
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("\(value)")
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme, 0.85))
+                Text("分钟")
+                    .font(.system(size: 9))
+                    .foregroundStyle(WidgetShared.text(scheme, 0.38))
+            }
+        }
+    }
+
+    private func weekChart(height: CGFloat) -> some View {
+        let values = entry.last7Days.count == 7 ? entry.last7Days : Array(repeating: 0, count: 7)
+        let peak = max(values.max() ?? 0, 1)
+        let barWidth: CGFloat = isLarge ? 9 : 7
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Text("近 7 天")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(WidgetShared.text(scheme, 0.4))
+                Spacer(minLength: 4)
+                Text("\(entry.weekMinutes) 分钟")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetShared.text(scheme, scheme == .dark ? 0.3 : 0.4))
+            }
+
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(index == values.count - 1
+                              ? accent.opacity(0.8)
+                              : WidgetShared.text(scheme, scheme == .dark ? 0.18 : 0.28))
+                        .frame(width: barWidth,
+                               height: value == 0
+                                   ? 1
+                                   : max(2, CGFloat(value) / CGFloat(peak) * height))
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
+            .frame(height: height, alignment: .bottom)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(WidgetShared.hairline(scheme))
+                    .frame(height: 1)
+            }
+        }
+    }
+
+    // MARK: - 最近录音
+
+    private var recentRows: [(title: String, duration: Double?)] {
+        entry.recentTitles.prefix(3).enumerated().map { index, title in
+            (title, index < entry.recentDurations.count ? entry.recentDurations[index] : nil)
+        }
+    }
+
+    private var recentList: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(recentRows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 6) {
+                    Text(row.title)
+                        .font(.system(size: 10))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.72))
+                        .lineLimit(1)
+                    Spacer(minLength: 6)
+                    if let duration = row.duration {
+                        Text(durationText(duration))
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(WidgetShared.text(scheme, 0.3))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 底部动作
+
+    private var actionRow: some View {
+        Link(destination: URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!) {
+            HStack(spacing: 5) {
+                Image(systemName: entry.isRecording ? "arrow.up.right" : "record.circle")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(entry.isRecording ? LocalizedStringKey("打开录音") : LocalizedStringKey("开始录音"))
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(entry.isRecording
+                             ? WidgetShared.text(scheme, 0.55)
+                             : (scheme == .dark ? accent : WidgetShared.text(scheme, 0.78)))
+            .padding(.top, 8)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(WidgetShared.hairline(scheme))
+                    .frame(height: 1)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    // MARK: - 锁屏组件
+
     private var accessoryURL: URL {
         URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!
     }
-
-    // MARK: - 锁屏小组件
 
     private var inlineAccessory: some View {
         Text(entry.isRecording
@@ -162,13 +461,23 @@ struct RecordingWidgetView: View {
     private var circularAccessory: some View {
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 1) {
-                Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
-                    .font(.system(size: 13, weight: .semibold))
-                    .widgetAccentable()
-                Text("\(entry.recordingCount)")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+            if entry.isRecording, let start = entry.recordingStartedAt, !entry.isPaused {
+                Text(timerInterval: start...Date.distantFuture,
+                     pauseTime: nil,
+                     countsDown: false,
+                     showsHours: false)
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
+                    .widgetAccentable()
+            } else {
+                VStack(spacing: 1) {
+                    Image(systemName: entry.isRecording ? "pause.fill" : "waveform")
+                        .font(.system(size: 12, weight: .semibold))
+                        .widgetAccentable()
+                    Text("\(entry.recordingCount)")
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                }
             }
         }
         .widgetURL(accessoryURL)
@@ -177,122 +486,20 @@ struct RecordingWidgetView: View {
     private var rectangularAccessory: some View {
         HStack(spacing: 8) {
             Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.isRecording ? LocalizedStringKey("录音中") : LocalizedStringKey("AI录音"))
-                    .font(.system(size: 12, weight: .semibold))
-                Text("\(entry.recordingCount) 条 · 今天 \(entry.todayMinutes) 分钟")
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .semibold))
+                Text(entry.isRecording
+                     ? LocalizedStringKey("打开 App 查看")
+                     : LocalizedStringKey("\(entry.recordingCount) 条 · 今天 \(entry.todayMinutes) 分钟"))
+                    .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
         .widgetURL(accessoryURL)
-    }
-
-    // MARK: - 头部
-    private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: entry.isRecording ? "record.circle.fill" : "waveform")
-                .font(.system(size: size == .systemSmall ? 13 : 14, weight: .semibold))
-                .foregroundStyle(entry.isRecording ? Color.red : accent)
-            if family != .systemSmall {
-                Text("AI录音")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(WidgetShared.text(scheme, 0.85))
-            }
-            Spacer(minLength: 0)
-            if entry.streakDays > 0 {
-                HStack(spacing: 2) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 9, weight: .semibold))
-                    Text("\(entry.streakDays)")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                }
-                .foregroundStyle(WidgetShared.text(scheme, 0.5))
-            }
-        }
-    }
-
-    // MARK: - 大数字
-    private var bigNumber: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text("\(entry.recordingCount)")
-                .font(.system(size: size == .systemLarge ? 34 : 26, weight: .semibold, design: .rounded))
-                .foregroundStyle(WidgetShared.text(scheme))
-            Text("条录音")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(WidgetShared.text(scheme, 0.5))
-            Spacer(minLength: 0)
-        }
-    }
-
-    // MARK: - 统计行（大尺寸）
-    private var statsRow: some View {
-        HStack(spacing: 10) {
-            statCell("今天", "\(entry.todayMinutes)", "分钟")
-            Rectangle().fill(WidgetShared.hairline(scheme)).frame(width: 0.5, height: 24)
-            statCell("近 7 天", "\(entry.weekMinutes)", "分钟")
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func statCell(_ label: String, _ value: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(LocalizedStringKey(label))
-                .font(.system(size: 10))
-                .foregroundStyle(WidgetShared.text(scheme, 0.45))
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(WidgetShared.text(scheme))
-                Text(unit)
-                    .font(.system(size: 9))
-                    .foregroundStyle(WidgetShared.text(scheme, 0.45))
-            }
-        }
-    }
-
-    // MARK: - 最近录音
-    private var recentLines: [String] {
-        var list = entry.recentTitles
-        if list.isEmpty, !entry.recentTitle.isEmpty { list = [entry.recentTitle] }
-        let maxCount = size == .systemLarge ? 4 : (size == .systemMedium ? 2 : 1)
-        return Array(list.prefix(maxCount))
-    }
-
-    private var recentList: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(recentLines, id: \.self) { title in
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(accent.opacity(0.75))
-                        .frame(width: 4, height: 4)
-                    Text(title)
-                        .font(.system(size: 11))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.75))
-                        .lineLimit(1)
-                }
-            }
-        }
-    }
-
-    // MARK: - 按钮
-    private var actionButton: some View {
-        Link(destination: URL(string: entry.isRecording ? WidgetShared.urlSchemeOpen : WidgetShared.urlSchemeRecord)!) {
-            HStack(spacing: 5) {
-                Image(systemName: entry.isRecording ? "arrow.up.right.square" : "record.circle")
-                    .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
-                Text(entry.isRecording ? LocalizedStringKey("打开录音") : LocalizedStringKey("开始录音"))
-                    .font(.system(size: size == .systemSmall ? 12 : 11, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, size == .systemSmall ? 7 : 6)
-            .background(entry.isRecording ? WidgetShared.text(scheme, 0.35) : accent,
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
     }
 }
 
@@ -304,9 +511,10 @@ struct RecordingWidget: Widget {
             RecordingWidgetView(entry: entry)
         }
         .configurationDisplayName("录音")
-        .description("查看录音数量并一键开始录音")
+        .description("查看录音数量、今日时长并直接开始录音")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .contentMarginsDisabled()
     }
 }
 

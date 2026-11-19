@@ -108,6 +108,7 @@ struct RecordingAppApp: App {
                                     NotificationCenter.default.post(name: .widgetStopRecording, object: nil)
                                     return
                                 case "open":
+                                    NotificationCenter.default.post(name: .widgetOpenRecorder, object: nil)
                                     return
                                 default:
                                     break
