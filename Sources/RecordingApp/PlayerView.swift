@@ -124,6 +124,9 @@ struct PlayerView: View {
         ZStack {
             AppCanvasBackground()
 
+            #if os(macOS)
+            macBody
+            #else
             VStack(spacing: 0) {
                 topBar
                 ScrollViewReader { proxy in
@@ -271,6 +274,7 @@ struct PlayerView: View {
                 }
                 }
             }
+            #endif
         }
         .onAppear {
             transcript = recording.transcript ?? ""
@@ -440,6 +444,164 @@ struct PlayerView: View {
             }
         }
     }
+
+    // MARK: - Mac 双栏
+
+    #if os(macOS)
+    /// 左栏固定播放控制，右栏独立滚动显示转写 / AI / 详情 / 工具
+    private var macBody: some View {
+        VStack(spacing: 0) {
+            topBar
+            Divider().overlay(Theme.cardBorder)
+
+            HStack(spacing: 0) {
+                macPlayerColumn
+                    .frame(width: 470)
+
+                Rectangle()
+                    .fill(Theme.cardBorder)
+                    .frame(width: 1)
+
+                macDetailColumn
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private var macPlayerColumn: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                titleBlock
+
+                if !segments.isEmpty && speakerList.count > 1 {
+                    speakerOverview
+                        .padding(.horizontal, 20)
+                }
+
+                waveformBlock
+                if !chapters.isEmpty { chapterBar }
+                timeRow
+                controls
+                optionsRow
+                    .padding(.horizontal, 20)
+                    .padding(.top, 2)
+
+                if editing { waveformEditorPanel }
+
+                if let busyText {
+                    Label(busyText, systemImage: "hourglass")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text(0.6))
+                }
+                if let errorText {
+                    Text(errorText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                }
+
+                Divider()
+                    .overlay(Theme.cardBorder)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+
+                actionRow
+            }
+            .padding(.bottom, 20)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var macDetailColumn: some View {
+        VStack(spacing: 0) {
+            sectionPicker
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        switch playerSection {
+                        case 0:
+                            VStack(spacing: 10) {
+                                languageRow
+                                if !markers.isEmpty { markerChips }
+                                if !markers.isEmpty && markerSelectionMode { markerBatchBar }
+                                if !markers.isEmpty { markerTimelineForMac }
+                                if !transcript.isEmpty { transcriptPanel }
+                                if !transcript.isEmpty { findPanel.id("findPanel") }
+                            }
+                            .glassGroup(id: "pgTranscriptMac", namespace: glassNS)
+                        case 1:
+                            VStack(spacing: 10) {
+                                moodRow
+                                summaryTemplateBar
+                                if summary != nil { summaryPanel }
+                                if !transcript.isEmpty { aiQAPanel }
+                                aiExtraRow
+                                if let sentiment { sentimentRow(sentiment) }
+                                if let longForm { longFormPanel(longForm) }
+                            }
+                            .glassGroup(id: "pgAIMac", namespace: glassNS)
+                        case 2:
+                            VStack(spacing: 10) {
+                                notesPanel
+                                statsCard
+                                if let quality { qualityRow(quality) }
+                            }
+                            .glassGroup(id: "pgDetailMac", namespace: glassNS)
+                        default:
+                            VStack(spacing: 10) {
+                                extraToolsRow
+                                abRow
+                                documentRow
+                            }
+                            .glassGroup(id: "pgToolsMac", namespace: glassNS)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                    .id("macDetailTop")
+                }
+                .onChange(of: playerSection) { _, _ in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo("macDetailTop", anchor: .top)
+                    }
+                }
+            }
+        }
+    }
+
+    /// 标记时间轴（Mac 右栏复用）
+    private var markerTimelineForMac: some View {
+        MarkerTimelineView(
+            markers: markers,
+            duration: totalDuration > 0 ? totalDuration : recording.duration,
+            currentTime: currentTime,
+            onSeek: { fraction in seek(toFraction: fraction) },
+            onSelect: { m in editingMarker = m },
+            onMove: { m, newTime in
+                store.moveMarker(m, to: newTime, for: recording)
+                showToast(String(localized: "标记已移到 \(formatDuration(newTime))"))
+                Haptics.impact()
+            },
+            onToggleSelect: { m in
+                if selectedMarkerIDs.contains(m.id) {
+                    selectedMarkerIDs.remove(m.id)
+                } else {
+                    selectedMarkerIDs.insert(m.id)
+                }
+                Haptics.impact()
+            },
+            selectionMode: markerSelectionMode,
+            selectedIDs: selectedMarkerIDs,
+            glassNamespace: glassNS
+        )
+        .id("markerTimeline")
+    }
+    #endif
 
     // MARK: - 内容分段
     private var sectionPicker: some View {
@@ -652,7 +814,6 @@ struct PlayerView: View {
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .tint(.white)
             .fixedSize()
 
             Button { loop.toggle() } label: {
@@ -680,7 +841,6 @@ struct PlayerView: View {
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .tint(.white)
             .fixedSize()
         }
     }
@@ -1757,7 +1917,6 @@ struct PlayerView: View {
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .tint(.white)
             .fixedSize()
         }
         .padding(.horizontal, 24)

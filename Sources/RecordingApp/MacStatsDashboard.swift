@@ -74,7 +74,7 @@ struct MacStatsDashboard: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.text())
                 HStack(spacing: 5) {
-                    Text("最近 \(rangeDays) 天")
+                    Text(String(format: String(localized: "最近 %lld 天"), rangeDays))
                     Text("·")
                     Text("仅存本机")
                 }
@@ -109,7 +109,7 @@ struct MacStatsDashboard: View {
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { rangeDays = days }
                 } label: {
-                    Text("\(days) 天")
+                    Text(String(format: String(localized: "%lld 天"), days))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(on ? theme.accent : Theme.text(0.45))
                         .padding(.horizontal, 8)
