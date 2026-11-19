@@ -1,6 +1,13 @@
 #if os(watchOS)
+import AVFoundation
 import Foundation
 import SwiftUI
+
+struct WatchMarker: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    let time: TimeInterval
+    let name: String
+}
 
 struct WatchRecording: Identifiable, Codable, Hashable {
     let id: UUID
@@ -9,6 +16,10 @@ struct WatchRecording: Identifiable, Codable, Hashable {
     var createdAt: Date
     var duration: TimeInterval
     var synced: Bool
+    /// 录音中的标记；旧索引没有该字段时为 nil
+    var markers: [WatchMarker]?
+
+    var markerList: [WatchMarker] { markers ?? [] }
 
     var dateText: String {
         createdAt.formatted(.dateTime.month(.abbreviated).day())
@@ -50,7 +61,7 @@ final class WatchRecordingStore: ObservableObject {
         folder.appendingPathComponent(recording.fileName)
     }
 
-    func add(url: URL, duration: TimeInterval) {
+    func add(url: URL, duration: TimeInterval, markers: [WatchMarker] = []) {
         let date = Date()
         let rec = WatchRecording(
             id: UUID(),
@@ -58,7 +69,8 @@ final class WatchRecordingStore: ObservableObject {
             title: Self.title(for: date),
             createdAt: date,
             duration: max(0, duration),
-            synced: false
+            synced: false,
+            markers: markers.isEmpty ? nil : markers
         )
         recordings.insert(rec, at: 0)
         save()
@@ -103,8 +115,9 @@ final class WatchRecordingStore: ObservableObject {
                 fileName: file.lastPathComponent,
                 title: Self.title(for: date),
                 createdAt: date,
-                duration: 0,
-                synced: false
+                duration: Self.duration(of: file),
+                synced: false,
+                markers: nil
             ))
         }
 
@@ -119,6 +132,12 @@ final class WatchRecordingStore: ObservableObject {
 
     private static func title(for date: Date) -> String {
         String(localized: "手表录音") + " " + date.formatted(.dateTime.hour().minute())
+    }
+
+    private static func duration(of url: URL) -> TimeInterval {
+        guard let file = try? AVAudioFile(forReading: url) else { return 0 }
+        let rate = file.processingFormat.sampleRate
+        return rate > 0 ? Double(file.length) / rate : 0
     }
 }
 #endif

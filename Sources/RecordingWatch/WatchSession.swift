@@ -49,12 +49,17 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
 
         syncing.insert(recording.id)
-        let metadata: [String: Any] = [
+        var metadata: [String: Any] = [
             "id": recording.id.uuidString,
             "title": recording.title,
             "createdAt": recording.createdAt.timeIntervalSince1970,
             "duration": recording.duration
         ]
+        if !recording.markerList.isEmpty {
+            metadata["markers"] = recording.markerList.map { marker in
+                ["time": marker.time, "name": marker.name]
+            }
+        }
         session.transferFile(url, metadata: metadata)
     }
 

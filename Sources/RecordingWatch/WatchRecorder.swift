@@ -9,12 +9,13 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
     static let shared = WatchRecorder()
 
     @Published private(set) var isRecording = false
+    @Published private(set) var isPaused = false
     @Published private(set) var elapsed: TimeInterval = 0
+    @Published private(set) var markers: [WatchMarker] = []
     @Published private(set) var levels: [Float] = Array(repeating: 0.1, count: 22)
     @Published private(set) var errorMessage: String?
 
     private var recorder: AVAudioRecorder?
-    private var startedAt: Date?
     private var timer: Timer?
     private var outputURL: URL?
 
@@ -51,8 +52,9 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
             }
             recorder = rec
             outputURL = url
-            startedAt = Date()
             elapsed = 0
+            markers = []
+            isPaused = false
             isRecording = true
             startTimer()
             WKInterfaceDevice.current().play(.start)
@@ -61,15 +63,44 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
         }
     }
 
+    func pause() {
+        guard isRecording, !isPaused, let recorder else { return }
+        elapsed = recorder.currentTime
+        recorder.pause()
+        isPaused = true
+        stopTimer()
+        WKInterfaceDevice.current().play(.stop)
+    }
+
+    func resume() {
+        guard isRecording, isPaused, let recorder else { return }
+        guard recorder.record() else {
+            errorMessage = String(localized: "录音失败")
+            return
+        }
+        isPaused = false
+        startTimer()
+        WKInterfaceDevice.current().play(.start)
+    }
+
+    func addMarker() {
+        guard isRecording, !isPaused, let recorder else { return }
+        let time = max(0, recorder.currentTime)
+        let name = String(localized: "标记") + " \(markers.count + 1)"
+        markers.append(WatchMarker(time: time, name: name))
+        WKInterfaceDevice.current().play(.click)
+    }
+
     func stop() {
         guard isRecording else { return }
-        let duration = max(0, Date().timeIntervalSince(startedAt ?? Date()))
+        let duration = max(0, recorder?.currentTime ?? elapsed)
         let url = outputURL
+        let recordedMarkers = markers
         recorder?.stop()
         recorder = nil
         outputURL = nil
-        startedAt = nil
         isRecording = false
+        isPaused = false
         stopTimer()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         WKInterfaceDevice.current().play(.stop)
@@ -81,7 +112,7 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 errorMessage = String(localized: "录音失败")
                 return
             }
-            WatchRecordingStore.shared.add(url: url, duration: duration)
+            WatchRecordingStore.shared.add(url: url, duration: duration, markers: recordedMarkers)
         }
     }
 
@@ -98,8 +129,8 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
     }
 
     private func tick() {
-        guard let recorder, isRecording else { return }
-        elapsed = max(0, Date().timeIntervalSince(startedAt ?? Date()))
+        guard let recorder, isRecording, !isPaused else { return }
+        elapsed = max(0, recorder.currentTime)
         recorder.updateMeters()
         let db = recorder.averagePower(forChannel: 0)
         let level = max(0, min(1, (db + 52) / 52))

@@ -32,32 +32,56 @@ struct WatchRecordPage: View {
 
             Spacer(minLength: 5)
 
-            Button {
+            HStack(spacing: 12) {
                 if recorder.isRecording {
-                    recorder.stop()
-                } else {
-                    recorder.start()
-                }
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(recorder.isRecording
-                              ? Color.red.opacity(0.9)
-                              : WatchTheme.accent)
-                        .frame(width: 58, height: 58)
-                    if recorder.isRecording {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(.white)
-                            .frame(width: 18, height: 18)
-                    } else {
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(.white)
+                    roundButton(icon: recorder.isPaused ? "play.fill" : "pause.fill") {
+                        if recorder.isPaused {
+                            recorder.resume()
+                        } else {
+                            recorder.pause()
+                        }
                     }
+                } else {
+                    Color.clear.frame(width: 34, height: 34)
                 }
-                .contentShape(Circle())
+
+                Button {
+                    if recorder.isRecording {
+                        recorder.stop()
+                    } else {
+                        recorder.start()
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(recorder.isRecording
+                                  ? Color.red.opacity(0.9)
+                                  : WatchTheme.accent)
+                            .frame(width: 58, height: 58)
+                        if recorder.isRecording {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(.white)
+                                .frame(width: 18, height: 18)
+                        } else {
+                            Image(systemName: "mic.fill")
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+
+                if recorder.isRecording {
+                    roundButton(icon: "bookmark.fill",
+                                disabled: recorder.isPaused,
+                                accent: true) {
+                        recorder.addMarker()
+                    }
+                } else {
+                    Color.clear.frame(width: 34, height: 34)
+                }
             }
-            .buttonStyle(.plain)
 
             Text(statusText)
                 .font(.system(size: 10))
@@ -109,13 +133,35 @@ struct WatchRecordPage: View {
     }
 
     private var statusText: String {
-        if recorder.isRecording { return String(localized: "正在录音") }
+        if recorder.isPaused { return String(localized: "已暂停") }
+        if recorder.isRecording {
+            if recorder.markers.isEmpty { return String(localized: "正在录音") }
+            return String(localized: "正在录音 · \(recorder.markers.count) 标记")
+        }
         if let latest = store.recordings.first {
             return latest.synced
                 ? String(localized: "已同步到 iPhone")
                 : String(localized: "已保存 · 待同步")
         }
         return String(localized: "点按开始")
+    }
+
+    private func roundButton(icon: String,
+                             disabled: Bool = false,
+                             accent: Bool = false,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(accent
+                                 ? WatchTheme.accent.opacity(disabled ? 0.3 : 0.9)
+                                 : WatchTheme.text(disabled ? 0.25 : 0.65))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(WatchTheme.text(0.07)))
+                .overlay(Circle().strokeBorder(WatchTheme.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
     }
 }
 

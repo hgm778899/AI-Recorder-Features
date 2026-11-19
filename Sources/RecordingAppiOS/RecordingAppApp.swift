@@ -189,6 +189,7 @@ struct RecordingAppApp: App {
         ) else { return }
 
         let audioExts = ["m4a", "caf", "wav", "mp3", "aac", "aiff", "aif", "flac", "m4b", "amr"]
+        var imported: [RecordingStore.Recording] = []
         for file in files {
             guard audioExts.contains(file.pathExtension.lowercased()) else { continue }
             let sidecar = file.deletingPathExtension().appendingPathExtension("json")
@@ -198,13 +199,24 @@ struct RecordingAppApp: App {
             let attrs = try? FileManager.default.attributesOfItem(atPath: file.path)
             let createdAt = meta?.createdAt ?? (attrs?[.creationDate] as? Date) ?? Date()
             let title = meta?.title ?? String(localized: "手表录音")
+            let group = String(localized: "手表")
+            let markers = (meta?.markers ?? []).map {
+                RecordingMarker(time: $0.time, name: $0.name, group: group, colorIndex: 4)
+            }
 
-            if store.saveWatchRecording(url: file,
-                                        title: title,
-                                        createdAt: createdAt,
-                                        duration: meta?.duration ?? 0) != nil {
+            if let recording = store.saveWatchRecording(url: file,
+                                                        title: title,
+                                                        createdAt: createdAt,
+                                                        duration: meta?.duration ?? 0,
+                                                        markers: markers) {
+                imported.append(recording)
                 try? FileManager.default.removeItem(at: sidecar)
             }
+        }
+
+        if !imported.isEmpty {
+            // 复用主 App 的「录完自动转写」开关
+            store.autoTranscribeAfterImport(imported)
         }
     }
 }

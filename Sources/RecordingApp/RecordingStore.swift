@@ -245,13 +245,15 @@ final class RecordingStore: ObservableObject {
 
     /// 手表录音入库：保留手表上的标题、录制时间和时长
     @discardableResult
-    func saveWatchRecording(url: URL, title: String, createdAt: Date, duration: TimeInterval) -> Recording? {
+    func saveWatchRecording(url: URL, title: String, createdAt: Date, duration: TimeInterval,
+                            markers: [RecordingMarker] = []) -> Recording? {
         let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
         do { try FileManager.default.moveItem(at: url, to: dest) } catch { return nil }
 
         let base = dest.deletingPathExtension().lastPathComponent
         var itemMeta = ItemMeta(title: title, createdAt: createdAt)
         itemMeta.duration = duration
+        itemMeta.markers = markers.isEmpty ? nil : markers
         meta[base] = itemMeta
         saveMeta()
 
@@ -261,7 +263,7 @@ final class RecordingStore: ObservableObject {
             createdAt: createdAt,
             duration: duration,
             byteSize: Self.fileSize(of: dest),
-            transcript: nil, markers: [], pinned: false, segments: [], mood: nil
+            transcript: nil, markers: markers, pinned: false, segments: [], mood: nil
         )
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
             recordings.insert(rec, at: 0)

@@ -3,11 +3,17 @@ import Foundation
 import WatchConnectivity
 import SwiftUI
 
+struct WatchFileMarker: Codable, Hashable {
+    var time: Double
+    var name: String
+}
+
 /// 手表同步到 iPhone 的元数据（与音频文件同名的 .json sidecar）
 struct WatchFileMeta: Codable {
     var title: String
     var createdAt: Date
     var duration: Double
+    var markers: [WatchFileMarker]?
 }
 
 /// iPhone 侧 Watch 桥接：接收手表的「开始/停止」指令、录音文件，并把 iPhone 录音状态回传。
@@ -84,10 +90,17 @@ final class WatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
 
+        let rawMarkers = metadata["markers"] as? [[String: Any]] ?? []
+        let markers = rawMarkers.compactMap { item -> WatchFileMarker? in
+            guard let time = item["time"] as? Double else { return nil }
+            return WatchFileMarker(time: time,
+                                   name: item["name"] as? String ?? String(localized: "标记"))
+        }
         let meta = WatchFileMeta(
             title: metadata["title"] as? String ?? String(localized: "手表录音"),
             createdAt: Date(timeIntervalSince1970: metadata["createdAt"] as? Double ?? Date().timeIntervalSince1970),
-            duration: metadata["duration"] as? Double ?? 0
+            duration: metadata["duration"] as? Double ?? 0,
+            markers: markers.isEmpty ? nil : markers
         )
         if let data = try? JSONEncoder().encode(meta) {
             try? data.write(to: dest.deletingPathExtension().appendingPathExtension("json"),

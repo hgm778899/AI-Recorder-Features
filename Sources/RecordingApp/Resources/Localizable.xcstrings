@@ -15632,6 +15632,22 @@
           }
         }
       }
+    },
+    "手表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手表"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

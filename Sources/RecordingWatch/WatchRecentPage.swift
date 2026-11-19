@@ -1,9 +1,11 @@
 #if os(watchOS)
 import AVFoundation
 import SwiftUI
+import WatchKit
 
 struct WatchRecentPage: View {
     @ObservedObject private var store = WatchRecordingStore.shared
+    @ObservedObject private var session = WatchSession.shared
 
     var body: some View {
         NavigationStack {
@@ -13,6 +15,17 @@ struct WatchRecentPage: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(WatchTheme.text(0.55))
                     Spacer(minLength: 2)
+                    if store.pendingCount > 0 {
+                        Button {
+                            session.syncPending()
+                            WKInterfaceDevice.current().play(.click)
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(WatchTheme.text(0.4))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("\(store.recordings.count)")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(WatchTheme.text(0.32))
@@ -74,6 +87,12 @@ struct WatchRecordingRow: View {
                     Text(recording.dateText)
                     Text(recording.durationText)
                         .monospacedDigit()
+                    if !recording.markerList.isEmpty {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 7, weight: .medium))
+                        Text("\(recording.markerList.count)")
+                            .monospacedDigit()
+                    }
                 }
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                 .foregroundStyle(WatchTheme.text(0.4))
@@ -124,6 +143,35 @@ struct WatchRecordingDetail: View {
                 Text(current.durationText)
                     .font(.system(size: 20, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
+
+                if !current.markerList.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("标记")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(WatchTheme.text(0.35))
+                        ForEach(current.markerList) { marker in
+                            Button {
+                                player.play(current, at: marker.time)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text(WatchFormat.duration(marker.time))
+                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(WatchTheme.text(0.35))
+                                    Text(marker.name)
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(WatchTheme.text(0.65))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 1)
+                }
 
                 HStack(spacing: 3) {
                     Image(systemName: current.synced ? "checkmark.circle" : "arrow.up.circle")
@@ -177,6 +225,15 @@ final class WatchPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         } catch {
             playingID = nil
         }
+    }
+
+    /// 从标记位置开始播放
+    func play(_ recording: WatchRecording, at time: TimeInterval) {
+        if playingID != recording.id {
+            toggle(recording)
+        }
+        guard let player else { return }
+        player.currentTime = min(max(0, time), max(0, player.duration - 0.1))
     }
 
     func stop() {
