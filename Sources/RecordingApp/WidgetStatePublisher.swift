@@ -18,6 +18,8 @@ enum WidgetStatePublisher {
         d.set(store.recordings.first?.title ?? "", forKey: "recentTitle")
         d.set(store.recordings.prefix(4).map(\.title), forKey: "recentTitles")
         d.set(store.recordings.prefix(4).map(\.duration), forKey: "recentDurations")
+        d.set(store.recordings.prefix(4).map(\.createdAt), forKey: "recentDates")
+        d.set(store.recordings.reduce(Int64(0)) { $0 + $1.byteSize }, forKey: "totalBytes")
 
         // 录音中的起点：小组件用 Text(timerInterval:) 自己走秒
         if recorder.isRecording {
@@ -34,17 +36,25 @@ enum WidgetStatePublisher {
         }
         d.set(Int((today.reduce(0.0) { $0 + $1.duration } / 60).rounded()), forKey: "todayMinutes")
         d.set(Int((week.reduce(0.0) { $0 + $1.duration } / 60).rounded()), forKey: "weekMinutes")
+        d.set(week.count, forKey: "weekCount")
         d.set(store.streak, forKey: "streakDays")
 
-        // 最近 7 天每日时长（分钟），从 6 天前到今天
-        let last7 = (0..<7).reversed().map { offset -> Int in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { return 0 }
-            let total = store.recordings
-                .filter { cal.isDate($0.createdAt, inSameDayAs: day) }
-                .reduce(0.0) { $0 + $1.duration }
-            return Int((total / 60).rounded())
+        // 最近 7 天每日时长（分钟）与条数：条数用于组件趋势，短录音不会缩成 0
+        var last7Minutes: [Int] = []
+        var last7Counts: [Int] = []
+        for offset in (0..<7).reversed() {
+            guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else {
+                last7Minutes.append(0)
+                last7Counts.append(0)
+                continue
+            }
+            let items = store.recordings.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
+            let total = items.reduce(0.0) { $0 + $1.duration }
+            last7Minutes.append(Int((total / 60).rounded()))
+            last7Counts.append(items.count)
         }
-        d.set(last7, forKey: "last7Days")
+        d.set(last7Minutes, forKey: "last7Days")
+        d.set(last7Counts, forKey: "last7DaysCounts")
 
         d.synchronize()
 

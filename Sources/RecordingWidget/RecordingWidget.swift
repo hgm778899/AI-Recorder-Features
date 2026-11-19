@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Foundation
 
 /// 录音小组件：数量 / 今日时长 / 近 7 天 / 最近录音，一键开始录音。
 /// 数据通过 App Group UserDefaults 与主 App 共享；按钮通过 URL Scheme 唤起主 App。
@@ -59,17 +60,25 @@ struct RecordingWidgetEntry: TimelineEntry {
     let recentTitles: [String]
     /// 与 recentTitles 对应的时长（秒）
     let recentDurations: [Double]
+    /// 与 recentTitles 对应的录制时间
+    let recentDates: [Date]
     /// 今日录音时长（分钟）
     let todayMinutes: Int
     /// 最近 7 天录音时长（分钟）
     let weekMinutes: Int
+    /// 最近 7 天录音条数
+    let weekCount: Int
     /// 连续录音天数
     let streakDays: Int
     /// 最近 7 天每日时长（分钟），从 6 天前到今天
     let last7Days: [Int]
+    /// 最近 7 天每日条数，从 6 天前到今天
+    let last7DaysCounts: [Int]
     let isPaused: Bool
     let recordingStartedAt: Date?
     let currentDuration: Double
+    /// 全部录音占用（字节）
+    let totalBytes: Int64
 }
 
 extension RecordingWidgetEntry {
@@ -84,13 +93,19 @@ extension RecordingWidgetEntry {
                            String(localized: "方言词库讨论"),
                            String(localized: "转写准确率复盘")],
             recentDurations: [312, 188, 421],
+            recentDates: [date.addingTimeInterval(-3600),
+                          date.addingTimeInterval(-86_400),
+                          date.addingTimeInterval(-172_800)],
             todayMinutes: 24,
             weekMinutes: 186,
+            weekCount: 7,
             streakDays: 3,
             last7Days: [12, 0, 38, 18, 0, 54, 24],
+            last7DaysCounts: [1, 0, 2, 1, 0, 2, 1],
             isPaused: false,
             recordingStartedAt: nil,
-            currentDuration: 0
+            currentDuration: 0,
+            totalBytes: 84_000_000
         )
     }
 }
@@ -116,6 +131,8 @@ struct RecordingWidgetProvider: TimelineProvider {
         let d = UserDefaults(suiteName: WidgetShared.suite)
         let last7 = d?.array(forKey: "last7Days")?
             .compactMap { ($0 as? NSNumber)?.intValue } ?? []
+        let last7Counts = d?.array(forKey: "last7DaysCounts")?
+            .compactMap { ($0 as? NSNumber)?.intValue } ?? []
         let recentDurations = d?.array(forKey: "recentDurations")?
             .compactMap { ($0 as? NSNumber)?.doubleValue } ?? []
 
@@ -126,13 +143,17 @@ struct RecordingWidgetProvider: TimelineProvider {
             isRecording: d?.bool(forKey: "isRecording") ?? false,
             recentTitles: d?.stringArray(forKey: "recentTitles") ?? [],
             recentDurations: recentDurations,
+            recentDates: d?.array(forKey: "recentDates") as? [Date] ?? [],
             todayMinutes: d?.integer(forKey: "todayMinutes") ?? 0,
             weekMinutes: d?.integer(forKey: "weekMinutes") ?? 0,
+            weekCount: d?.integer(forKey: "weekCount") ?? 0,
             streakDays: d?.integer(forKey: "streakDays") ?? 0,
             last7Days: last7.count == 7 ? last7 : Array(repeating: 0, count: 7),
+            last7DaysCounts: last7Counts.count == 7 ? last7Counts : Array(repeating: 0, count: 7),
             isPaused: d?.bool(forKey: "isPaused") ?? false,
             recordingStartedAt: d?.object(forKey: "recordingStartedAt") as? Date,
-            currentDuration: d?.double(forKey: "currentDuration") ?? 0
+            currentDuration: d?.double(forKey: "currentDuration") ?? 0,
+            totalBytes: Int64(d?.integer(forKey: "totalBytes") ?? 0)
         )
         #endif
     }
@@ -257,23 +278,50 @@ struct RecordingWidgetView: View {
 
     private var largeBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .top) {
                 if entry.isRecording {
                     timerBlock(fontSize: 36)
                 } else {
                     countLine(fontSize: 36)
                 }
                 Spacer(minLength: 8)
-                metricCell("今天", entry.todayMinutes)
+                VStack(alignment: .leading, spacing: 5) {
+                    metricCell("今天", entry.todayMinutes)
+                    metricCell("近 7 天", entry.weekCount, unit: "条")
+                }
             }
 
-            weekChart(height: 64)
+            weekChart(height: 64, caption: "7 天趋势", showTotal: false)
 
             if !recentRows.isEmpty {
                 Rectangle()
                     .fill(WidgetShared.hairline(scheme))
                     .frame(height: 1)
+                HStack(spacing: 4) {
+                    Text("最近录音")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.4))
+                    Spacer(minLength: 4)
+                    Text("\(recentRows.count) 条")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.3))
+                }
                 recentList
+            }
+
+            if entry.totalBytes > 0 {
+                Rectangle()
+                    .fill(WidgetShared.hairline(scheme))
+                    .frame(height: 1)
+                HStack(spacing: 4) {
+                    Text("存储")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.35))
+                    Spacer(minLength: 4)
+                    Text(ByteCountFormatter.string(fromByteCount: entry.totalBytes, countStyle: .file))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.3))
+                }
             }
         }
         .padding(.top, 10)
@@ -337,7 +385,8 @@ struct RecordingWidgetView: View {
 
     // MARK: - 统计 / 7 天
 
-    private func metricCell(_ label: LocalizedStringKey, _ value: Int) -> some View {
+    private func metricCell(_ label: LocalizedStringKey, _ value: Int,
+                            unit: LocalizedStringKey = "分钟") -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
                 .font(.system(size: 9))
@@ -347,68 +396,97 @@ struct RecordingWidgetView: View {
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(WidgetShared.text(scheme, 0.85))
-                Text("分钟")
+                Text(unit)
                     .font(.system(size: 9))
                     .foregroundStyle(WidgetShared.text(scheme, 0.38))
             }
         }
     }
 
-    private func weekChart(height: CGFloat) -> some View {
-        let values = entry.last7Days.count == 7 ? entry.last7Days : Array(repeating: 0, count: 7)
+    private func weekChart(height: CGFloat,
+                           caption: LocalizedStringKey = "近 7 天",
+                           showTotal: Bool = true) -> some View {
+        let values = entry.last7DaysCounts.count == 7
+            ? entry.last7DaysCounts
+            : Array(repeating: 0, count: 7)
         let peak = max(values.max() ?? 0, 1)
+        let hasData = values.contains { $0 > 0 }
+        let total = values.reduce(0, +)
         let barWidth: CGFloat = isLarge ? 9 : 7
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Text("近 7 天")
+                Text(caption)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(WidgetShared.text(scheme, 0.4))
                 Spacer(minLength: 4)
-                Text("\(entry.weekMinutes) 分钟")
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(WidgetShared.text(scheme, scheme == .dark ? 0.3 : 0.4))
-            }
-
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(index == values.count - 1
-                              ? accent.opacity(0.8)
-                              : WidgetShared.text(scheme, scheme == .dark ? 0.18 : 0.28))
-                        .frame(width: barWidth,
-                               height: value == 0
-                                   ? 1
-                                   : max(2, CGFloat(value) / CGFloat(peak) * height))
-                        .frame(maxWidth: .infinity, alignment: .center)
+                if showTotal {
+                    Text("\(total) 条")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(WidgetShared.text(scheme, scheme == .dark ? 0.3 : 0.4))
                 }
             }
-            .frame(height: height, alignment: .bottom)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(WidgetShared.hairline(scheme))
-                    .frame(height: 1)
+
+            if hasData {
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(index == values.count - 1
+                                  ? accent.opacity(0.8)
+                                  : WidgetShared.text(scheme, scheme == .dark ? 0.18 : 0.28))
+                            .frame(width: barWidth,
+                                   height: max(2, CGFloat(value) / CGFloat(peak) * height))
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                }
+                .frame(height: height, alignment: .bottom)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(WidgetShared.hairline(scheme))
+                        .frame(height: 1)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Rectangle()
+                        .fill(WidgetShared.hairline(scheme))
+                        .frame(height: 1)
+                    Text("还没有记录")
+                        .font(.system(size: 9))
+                        .foregroundStyle(WidgetShared.text(scheme, 0.3))
+                        .lineLimit(1)
+                }
+                .frame(height: 18)
             }
         }
     }
 
     // MARK: - 最近录音
 
-    private var recentRows: [(title: String, duration: Double?)] {
-        entry.recentTitles.prefix(3).enumerated().map { index, title in
-            (title, index < entry.recentDurations.count ? entry.recentDurations[index] : nil)
+    private var recentRows: [(title: String, duration: Double?, date: Date?)] {
+        entry.recentTitles.prefix(4).enumerated().map { index, title in
+            (title,
+             index < entry.recentDurations.count ? entry.recentDurations[index] : nil,
+             index < entry.recentDates.count ? entry.recentDates[index] : nil)
         }
     }
 
     private var recentList: some View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(recentRows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 6) {
-                    Text(row.title)
-                        .font(.system(size: 10))
-                        .foregroundStyle(WidgetShared.text(scheme, 0.72))
-                        .lineLimit(1)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(row.title)
+                            .font(.system(size: 10))
+                            .foregroundStyle(WidgetShared.text(scheme, 0.72))
+                            .lineLimit(1)
+                        if let date = row.date {
+                            Text(date.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
+                                .font(.system(size: 8, design: .monospaced))
+                                .foregroundStyle(WidgetShared.text(scheme, 0.3))
+                                .lineLimit(1)
+                        }
+                    }
                     Spacer(minLength: 6)
                     if let duration = row.duration {
                         Text(durationText(duration))
