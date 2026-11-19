@@ -1348,6 +1348,13 @@ struct PlayerView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text(0.45))
                 Spacer()
+                #if os(macOS)
+                if !segments.isEmpty && !editingTranscript {
+                    Text("↑↓ 选句 · ↵ 编辑 · ⇥ 下一句 · ⌘⌫ 删除")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.25))
+                }
+                #endif
                 Button {
                     if editingTranscript {
                         store.setTranscript(transcript, segments: segments, for: recording)
@@ -1406,6 +1413,34 @@ struct PlayerView: View {
                 }
                 .padding(.vertical, 4)
                 .glass(radius: 16, highlight: 0.6, shadowOpacity: 0.2, unionID: "transcriptPanel", namespace: glassNS)
+                #if os(macOS)
+                .onKeyPress(.upArrow) {
+                    moveSegmentSelection(-1)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    moveSegmentSelection(1)
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    if editingSegmentID == nil { beginEditingFocusedSegment() }
+                    return .handled
+                }
+                .onKeyPress(.tab) {
+                    editNextSegment()
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    if editingSegmentID != nil { endSegmentEdit() }
+                    focusedSegmentID = nil
+                    return .handled
+                }
+                .onKeyPress(.delete, phases: .down) { press in
+                    guard press.modifiers.contains(.command) else { return .ignored }
+                    deleteFocusedSegment()
+                    return .handled
+                }
+                #endif
             }
         }
         .padding(.horizontal, 20)
@@ -1514,6 +1549,7 @@ struct PlayerView: View {
     private func segmentRow(_ seg: TranscriptSegment) -> some View {
         let isActive = activeSegmentID == seg.id
         let isEditing = editingSegmentID == seg.id
+        let isFocused = focusedSegmentID == seg.id
         return HStack(alignment: .top, spacing: 8) {
             // 时间戳：点击 = 重听定位（跳到该段播放）
             Button {
@@ -1527,7 +1563,7 @@ struct PlayerView: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                .foregroundStyle(isActive ? theme.accent : Theme.shadeBase.opacity(0.9))
+                .foregroundStyle((isActive || isFocused) ? theme.accent : Theme.shadeBase.opacity(0.9))
                 .frame(width: 56, alignment: .leading)
                 .padding(.top, 1)
                 .contentShape(Rectangle())
@@ -1565,6 +1601,14 @@ struct PlayerView: View {
                         .foregroundStyle(isActive ? Theme.text() : Theme.text(0.85))
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(alignment: .leading) {
+                            if isFocused && !isEditing {
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(theme.accent.opacity(0.07))
+                                    .padding(.horizontal, -6)
+                                    .padding(.vertical, -3)
+                            }
+                        }
                 }
 
                 HStack(spacing: 6) {
@@ -1746,6 +1790,50 @@ struct PlayerView: View {
     }
 
     /// 内联编辑结束后保存
+    // MARK: - 转写键盘流
+
+    /// ↑/↓ 在分段间移动；回车进入编辑；Esc 退出
+    private func moveSegmentSelection(_ delta: Int) {
+        guard !segments.isEmpty else { return }
+        let current = focusedSegmentID ?? editingSegmentID
+        let index = current.flatMap { id in segments.firstIndex { $0.id == id } } ?? -1
+        let next = min(max(0, index + delta), segments.count - 1)
+        focusedSegmentID = segments[next].id
+        seekToSegment(segments[next])
+    }
+
+    /// 进入当前段的编辑态；没有焦点时从第一段开始
+    private func beginEditingFocusedSegment() {
+        guard !segments.isEmpty else { return }
+        let id = focusedSegmentID ?? segments[0].id
+        editingSegmentID = id
+        focusedSegmentID = id
+    }
+
+    /// Tab：结束当前段编辑，跳到下一段并继续编辑
+    private func editNextSegment() {
+        guard !segments.isEmpty else { return }
+        let current = editingSegmentID ?? focusedSegmentID
+        let index = current.flatMap { id in segments.firstIndex { $0.id == id } } ?? -1
+        let next = index + 1
+        guard next < segments.count else {
+            endSegmentEdit()
+            return
+        }
+        syncTranscriptFromSegments()
+        store.setTranscript(transcript, segments: segments, for: recording)
+        editingSegmentID = segments[next].id
+        focusedSegmentID = segments[next].id
+        seekToSegment(segments[next])
+    }
+
+    /// ⌘⌫：删除当前分段
+    private func deleteFocusedSegment() {
+        let id = focusedSegmentID ?? editingSegmentID
+        guard let id, let seg = segments.first(where: { $0.id == id }) else { return }
+        deleteSegment(seg)
+    }
+
     private func endSegmentEdit() {
         editingSegmentID = nil
         focusedSegmentID = nil

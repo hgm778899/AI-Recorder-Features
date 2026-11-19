@@ -17008,6 +17008,22 @@
           }
         }
       }
+    },
+    "↑↓ 选句 · ↵ 编辑 · ⇥ 下一句 · ⌘⌫ 删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↑↓ select · ↵ edit · ⇥ next · ⌘⌫ delete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↑↓ 选句 · ↵ 编辑 · ⇥ 下一句 · ⌘⌫ 删除"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
