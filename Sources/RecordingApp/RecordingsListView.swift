@@ -806,6 +806,22 @@ struct RecordingsListView: View {
     #if os(macOS)
     /// Mac：左列表 + 右预览
     private var macTwoPaneContent: some View {
+        macTwoPane
+            .onKeyPress(.upArrow) {
+                moveMacPreview(-1)
+                return .handled
+            }
+            .onKeyPress(.downArrow) {
+                moveMacPreview(1)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                if let rec = macPreviewRecording { selected = rec }
+                return .handled
+            }
+    }
+
+    private var macTwoPane: some View {
         HStack(spacing: 0) {
             listContent
                 .frame(width: 380)
@@ -842,6 +858,17 @@ struct RecordingsListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// ↑ / ↓ 在预览栏里切换录音
+    private func moveMacPreview(_ delta: Int) {
+        let items = sortedItems
+        guard !items.isEmpty else { return }
+        let currentIndex = items.firstIndex(where: { $0.id == macPreviewRecording?.id }) ?? 0
+        let next = min(max(0, currentIndex + delta), items.count - 1)
+        withAnimation(.easeOut(duration: 0.12)) {
+            macPreviewID = items[next].id
+        }
     }
 
     /// 预览用录音：优先用户选中，否则第一条

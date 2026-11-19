@@ -11,18 +11,39 @@ struct MacRecordingPreview: View {
     let onDelete: () -> Void
 
     @ObservedObject private var theme = Theme.shared
+    @State private var pane: Pane = .overview
+
+    private enum Pane: String, CaseIterable, Identifiable {
+        case overview, transcript, details
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .overview: return String(localized: "概览")
+            case .transcript: return String(localized: "转写")
+            case .details: return String(localized: "详情")
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider().overlay(Theme.cardBorder)
 
+            panePicker
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    waveformBlock
-                    metaBlock
-                    if !recording.markers.isEmpty { markerBlock }
-                    transcriptBlock
+                    switch pane {
+                    case .overview:
+                        waveformBlock
+                        transcriptBlock()
+                    case .transcript:
+                        transcriptBlock(full: true)
+                    case .details:
+                        metaBlock
+                        if !recording.markers.isEmpty { markerBlock }
+                    }
                 }
                 .padding(20)
             }
@@ -58,6 +79,31 @@ struct MacRecordingPreview: View {
         .padding(.horizontal, 20)
         .padding(.top, 20)
         .padding(.bottom, 14)
+    }
+
+    private var panePicker: some View {
+        HStack(spacing: 2) {
+            ForEach(Pane.allCases) { item in
+                let on = pane == item
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { pane = item }
+                } label: {
+                    Text(LocalizedStringKey(item.title))
+                        .font(.system(size: 10, weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.45))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(on ? theme.accent.opacity(0.12) : .clear,
+                                    in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Theme.surface(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
     }
 
     // MARK: - 波形
@@ -139,7 +185,7 @@ struct MacRecordingPreview: View {
 
     // MARK: - 转写预览
 
-    private var transcriptBlock: some View {
+    private func transcriptBlock(full: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 sectionLabel("转写预览")
@@ -156,7 +202,7 @@ struct MacRecordingPreview: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text(0.62))
                     .lineSpacing(3)
-                    .lineLimit(14)
+                    .lineLimit(full ? nil : 14)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             } else {

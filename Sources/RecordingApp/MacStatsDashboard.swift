@@ -58,6 +58,7 @@ struct MacStatsDashboard: View {
                         }
                         .frame(width: 300)
                     }
+                    hourHeatmap
                 }
                 .padding(20)
             }
@@ -275,6 +276,91 @@ struct MacStatsDashboard: View {
                               count: items.count,
                               minutes: Int((total / 60).rounded()))
         }
+    }
+
+    // MARK: - 活跃热力图
+
+    /// 一周 × 24 小时的录音分布：横轴小时，纵轴星期
+    private var heatmap: [[Int]] {
+        var grid = Array(repeating: Array(repeating: 0, count: 24), count: 7)
+        let cal = Calendar.current
+        for rec in window {
+            let weekday = cal.component(.weekday, from: rec.createdAt) - 1
+            let hour = cal.component(.hour, from: rec.createdAt)
+            guard (0..<7).contains(weekday), (0..<24).contains(hour) else { continue }
+            grid[weekday][hour] += 1
+        }
+        return grid
+    }
+
+    private var hourHeatmap: some View {
+        let grid = heatmap
+        let peak = max(grid.flatMap { $0 }.max() ?? 0, 1)
+        let weekdays = ["日", "一", "二", "三", "四", "五", "六"]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("活跃时段")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.8))
+                    Text("按星期与小时统计")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.32))
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 3) {
+                    Text("少")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.text(0.3))
+                    ForEach(1...4, id: \.self) { step in
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(theme.accent.opacity(Double(step) * 0.22))
+                            .frame(width: 8, height: 8)
+                    }
+                    Text("多")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.text(0.3))
+                }
+            }
+
+            VStack(spacing: 3) {
+                HStack(spacing: 3) {
+                    Color.clear.frame(width: 18, height: 10)
+                    ForEach(0..<24, id: \.self) { hour in
+                        Text(hour % 6 == 0 ? "\(hour)" : "")
+                            .font(.system(size: 7, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.text(0.28))
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+
+                ForEach(0..<7, id: \.self) { day in
+                    HStack(spacing: 3) {
+                        Text(LocalizedStringKey(weekdays[day]))
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(Theme.text(0.32))
+                            .frame(width: 18, alignment: .leading)
+                        ForEach(0..<24, id: \.self) { hour in
+                            let value = grid[day][hour]
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(value == 0
+                                      ? Theme.surface(0.05)
+                                      : theme.accent.opacity(0.18 + 0.62 * Double(value) / Double(peak)))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 14)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
     }
 
     // MARK: - 主题分布
