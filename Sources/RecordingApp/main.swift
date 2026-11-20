@@ -147,6 +147,15 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
         case "demo-player":
             base = AnyView(PlayerView(recording: DemoData.recording())
                 .environmentObject(store).environmentObject(recorder).environmentObject(systemAudio))
+        case "demo-multiwindow":
+            store.recordings = (0..<3).map { _ in DemoData.recording() }
+            base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
+            // 等主窗口就绪后再开播放窗口
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                for rec in store.recordings.prefix(2) {
+                    PlayerWindowManager.shared.open(recording: rec, store: store)
+                }
+            }
         case "demo-recorder":
             store.recordings = (0..<3).map { _ in DemoData.recording() }
             // 预览实时转写侧栏：伪造录音中状态与字幕内容

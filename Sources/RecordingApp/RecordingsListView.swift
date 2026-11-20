@@ -950,6 +950,9 @@ struct RecordingsListView: View {
                     recording: rec,
                     waveform: store.thumbnails[rec.id],
                     onOpen: { selected = rec },
+                    onOpenInNewWindow: {
+                        PlayerWindowManager.shared.open(recording: rec, store: store)
+                    },
                     onExportAudio: { exportAudio(rec) },
                     onRevealInFinder: {
                         NSWorkspace.shared.activateFileViewerSelecting([rec.url])
@@ -1400,7 +1403,12 @@ struct RecordingsListView: View {
             waveform: store.thumbnails[rec.id],
             selectMode: selectMode,
             isSelected: selection.contains(rec.id) || macPreviewID == rec.id,
-            onOpen: { selected = rec }
+            onOpen: { selected = rec },
+            onOpenInNewWindow: {
+                #if os(macOS)
+                PlayerWindowManager.shared.open(recording: rec, store: store)
+                #endif
+            }
         ) {
             #if os(macOS)
             // Mac：⌘ 点击切换选中、⇧ 点击连选，自动进入多选模式
@@ -1980,6 +1988,8 @@ private struct RecordingRow: View {
     let isSelected: Bool
     /// 双击打开（macOS 双栏模式下用于进播放页）
     var onOpen: (() -> Void)? = nil
+    /// 在新窗口打开（macOS 多窗口对照）
+    var onOpenInNewWindow: (() -> Void)? = nil
     var onTap: () -> Void
     var onDelete: () -> Void
     var onRename: () -> Void
@@ -2109,6 +2119,9 @@ private struct RecordingRow: View {
         #endif
         .contextMenu {
             Button("播放") { onTap() }
+            #if os(macOS)
+            Button("在新窗口打开") { onOpenInNewWindow?() }
+            #endif
             Button(recording.pinned ? "取消置顶" : "置顶") { onTogglePin() }
             Button("重命名…") { onRename() }
             Button("标签…") { onAddTag() }

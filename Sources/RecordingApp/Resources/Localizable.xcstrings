@@ -17776,6 +17776,22 @@
           }
         }
       }
+    },
+    "在新窗口打开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in New Window"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在新窗口打开"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

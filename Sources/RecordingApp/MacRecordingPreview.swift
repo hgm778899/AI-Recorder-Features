@@ -6,6 +6,8 @@ struct MacRecordingPreview: View {
     let recording: RecordingStore.Recording
     let waveform: [Float]?
     let onOpen: () -> Void
+    /// 在新窗口打开（多窗口对照）
+    var onOpenInNewWindow: (() -> Void)? = nil
     let onExportAudio: () -> Void
     let onRevealInFinder: () -> Void
     let onDelete: () -> Void
@@ -231,6 +233,9 @@ struct MacRecordingPreview: View {
             }
             .buttonStyle(.plain)
 
+            if let onOpenInNewWindow {
+                iconButton("macwindow.badge.plus", help: "在新窗口打开", action: onOpenInNewWindow)
+            }
             iconButton("square.and.arrow.up", help: "导出音频", action: onExportAudio)
             iconButton("folder", help: "在访达中显示", action: onRevealInFinder)
             Spacer(minLength: 0)

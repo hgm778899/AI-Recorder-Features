@@ -61,6 +61,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
 
+        // 开发预览：--demo-multiwindow 额外打开两个播放窗口
+        if CommandLine.arguments.contains("--demo-multiwindow") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                for rec in store.recordings.prefix(2) {
+                    PlayerWindowManager.shared.open(recording: rec, store: store)
+                }
+            }
+        }
+
         // 窗口不可见 / 最小化时，停掉电平重绘
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in

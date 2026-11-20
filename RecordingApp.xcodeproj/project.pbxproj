@@ -26,6 +26,7 @@
 		0C182369E4007A0902AADCD6 /* SpeakerClustering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5905B070E7B2A3B294A80E6B /* SpeakerClustering.swift */; };
 		0D0845CAA656BD44AD612CDC /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B571B387E6E1537E463DC59 /* WatchBridge.swift */; };
 		0E0C3DA69F1569714F10CDE7 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6811464FBB0579B5D3138D9F /* DemoData.swift */; };
+		1020A50059DC6A9EFDD7EA98 /* PlayerWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1233BE53C119FAFE6916B9B1 /* PlayerWindowManager.swift */; };
 		103F3ACB6D06FD1F8A593686 /* TeleprompterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01951D0B2E6905AB54FE6CCB /* TeleprompterView.swift */; };
 		11D3EED47DDCDD90B969781B /* AppReviewHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */; };
 		121C5291FEC1D1EBB48B7CAA /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11E8D94AB6BBB65E664A6A8 /* AppServices.swift */; };
@@ -250,6 +251,7 @@
 		D6FB8DD0CD4CF03F964A62E0 /* WatchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D442B57372EA5979B85186 /* WatchSession.swift */; };
 		D710020F37244F5A4BC60CC0 /* VideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DB1E1037D59ACE9F76E0604 /* VideoExporter.swift */; };
 		D7F5A91825E539A4EADF2DE5 /* VideoAudioExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */; };
+		D81A8711C96C42A586B6E8CD /* PlayerWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1233BE53C119FAFE6916B9B1 /* PlayerWindowManager.swift */; };
 		D864C2D4729C3DFA22DF07BB /* SpeakerFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2807456E528622438A8B7C6E /* SpeakerFeatures.swift */; };
 		D8A1C81677C28A47877CE53D /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11E8D94AB6BBB65E664A6A8 /* AppServices.swift */; };
 		D9425AC8A0FE00CF1A10049F /* MacCloudStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146713958898FADBA7209882 /* MacCloudStatusView.swift */; };
@@ -399,6 +401,7 @@
 		0CEA04956217FC4D5D308507 /* PrivacyLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyLock.swift; sourceTree = "<group>"; };
 		0D6633BB902A9F7D83573927 /* LLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMClient.swift; sourceTree = "<group>"; };
 		0E7B49A818DEAAE04F45F456 /* QRScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerSheet.swift; sourceTree = "<group>"; };
+		1233BE53C119FAFE6916B9B1 /* PlayerWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerWindowManager.swift; sourceTree = "<group>"; };
 		146713958898FADBA7209882 /* MacCloudStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCloudStatusView.swift; sourceTree = "<group>"; };
 		14982F2A1076ABD369356E55 /* ContactExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactExporter.swift; sourceTree = "<group>"; };
 		14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
@@ -751,6 +754,7 @@
 				1C3E504884D1C434AEB1BE68 /* MinuteImportSheet.swift */,
 				E9FC9608210D7587C7C411E3 /* OnboardingView.swift */,
 				59314BEB357536EA81437F3D /* PlayerView.swift */,
+				1233BE53C119FAFE6916B9B1 /* PlayerWindowManager.swift */,
 				BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */,
 				0CEA04956217FC4D5D308507 /* PrivacyLock.swift */,
 				549C8285F5C7AA732DF96BD6 /* QRCodeGenerator.swift */,
@@ -1101,6 +1105,7 @@
 				40B58D61D8988983CEF74469 /* MinuteImportSheet.swift in Sources */,
 				D67564CA1E3CD41416F008C6 /* OnboardingView.swift in Sources */,
 				3ECBBCD4EDC2088FFE0615B3 /* PlayerView.swift in Sources */,
+				D81A8711C96C42A586B6E8CD /* PlayerWindowManager.swift in Sources */,
 				1A18DFC7A950361DD7F05257 /* PodcastRSS.swift in Sources */,
 				6A5096E3993498ABD2486A0C /* PrivacyLock.swift in Sources */,
 				FB2ED4076CD1ADAB639F6460 /* QRCodeGenerator.swift in Sources */,
@@ -1247,6 +1252,7 @@
 				811F4B26A69667CCE88076BA /* MinuteImportSheet.swift in Sources */,
 				22A051C55F8BDABF3A476DFE /* OnboardingView.swift in Sources */,
 				EBD5403D97953AF13EFB1E65 /* PlayerView.swift in Sources */,
+				1020A50059DC6A9EFDD7EA98 /* PlayerWindowManager.swift in Sources */,
 				EAC5395CA98967489BF347F9 /* PodcastRSS.swift in Sources */,
 				BB59D403B6F4E68B4912E94A /* PrivacyLock.swift in Sources */,
 				CBB34CA72C71770A57FF504D /* QRCodeGenerator.swift in Sources */,
