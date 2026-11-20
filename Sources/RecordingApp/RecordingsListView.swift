@@ -28,6 +28,9 @@ struct RecordingsListView: View {
     @State private var pendingDelete: RecordingStore.Recording?
     /// Mac 三栏：当前预览的录音（点行只切预览，不弹窗）
     @State private var macPreviewID: UUID?
+    /// 全局搜索命中后要打开的播放页
+    @State private var macOpenPlayerID: UUID?
+    @State private var macOpenPlayerTime: Double = 0
     @State private var renaming: RecordingStore.Recording?
     @State private var renameText = ""
     @State private var query = ""
@@ -111,6 +114,9 @@ struct RecordingsListView: View {
             handleDrop(providers)
             return true
         }
+        .modifier(MacPlayerRouteModifier(store: store,
+                                         targetID: $macOpenPlayerID,
+                                         seekTime: $macOpenPlayerTime))
         .sheet(item: $selected) { rec in
             PlayerView(recording: rec).environmentObject(store)
                 #if os(iOS)
@@ -1925,6 +1931,43 @@ struct RecordingsListView: View {
                 if toast == text { toast = nil }
             }
         }
+    }
+}
+
+// MARK: - 全局搜索打开播放页
+
+/// UUID 包装：sheet(item:) 需要 Identifiable
+private struct MacPlayerTarget: Identifiable {
+    let id: UUID
+}
+
+private struct MacPlayerRouteModifier: ViewModifier {
+    let store: RecordingStore
+    @Binding var targetID: UUID?
+    @Binding var seekTime: Double
+
+    private var target: Binding<MacPlayerTarget?> {
+        Binding(
+            get: { targetID.map { MacPlayerTarget(id: $0) } },
+            set: { targetID = $0?.id }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .macOpenPlayer)) { note in
+                guard let payload = note.object as? [String: Any],
+                      let id = payload["id"] as? UUID,
+                      store.recordings.contains(where: { $0.id == id }) else { return }
+                seekTime = payload["time"] as? Double ?? 0
+                targetID = id
+            }
+            .sheet(item: target) { item in
+                if let rec = store.recordings.first(where: { $0.id == item.id }) {
+                    PlayerView(recording: rec, initialSeekTime: seekTime)
+                        .environmentObject(store)
+                }
+            }
     }
 }
 

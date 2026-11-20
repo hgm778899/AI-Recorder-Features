@@ -27,6 +27,10 @@ struct RootView: View {
     @Namespace private var tabNS
     @Namespace private var glassNS
     @State private var tab: AppTab = .recorder
+    #if os(macOS)
+    /// ⌘F 全局搜索浮层
+    @State private var showGlobalSearch = false
+    #endif
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
 
@@ -83,6 +87,25 @@ struct RootView: View {
         .overlay {
             if privacy.isLocked { lockScreen }
         }
+        #if os(macOS)
+        .onAppear {
+            // 开发预览：--demo-search 直接打开全局搜索浮层
+            if CommandLine.arguments.contains("--demo-search") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    showGlobalSearch = true
+                }
+            }
+        }
+        .modifier(MacGlobalSearchModifier(isPresented: $showGlobalSearch) { id, time in
+            withAnimation(.easeOut(duration: 0.2)) { tab = .list }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                NotificationCenter.default.post(
+                    name: .macOpenPlayer,
+                    object: ["id": id, "time": time]
+                )
+            }
+        })
+        #endif
         .sheet(isPresented: $showOnboarding) { OnboardingView() }
         .onAppear {
             // 开发预览模式不弹引导页，避免遮挡 UI 验证
@@ -321,9 +344,43 @@ extension Notification.Name {
     static let macOpenRecording = Notification.Name("mac.openRecording")
     /// 列表页收到后切到该录音的预览
     static let macPreviewRecording = Notification.Name("mac.previewRecording")
+    /// 全局搜索选中后打开播放页（object 为 ["id": UUID, "time": Double]）
+    static let macOpenPlayer = Notification.Name("mac.openPlayer")
     /// 小组件深链：开始 / 停止录音
     static let widgetStartRecording = Notification.Name("widget.startRecording")
     static let widgetStopRecording = Notification.Name("widget.stopRecording")
     /// 小组件录音中「打开录音」：切到录音页但不改变录音状态
     static let widgetOpenRecorder = Notification.Name("widget.openRecorder")
 }
+
+#if os(macOS)
+/// ⌘F 全局搜索浮层 + 快捷键
+private struct MacGlobalSearchModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    var onOpen: (UUID, Double) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isPresented {
+                    ZStack {
+                        Color.black.opacity(0.22)
+                            .ignoresSafeArea()
+                            .onTapGesture { isPresented = false }
+
+                        MacGlobalSearchPanel(isPresented: $isPresented, onOpen: onOpen)
+                            .padding(.top, 90)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .background {
+                Button("") { isPresented.toggle() }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+            }
+    }
+}
+#endif
