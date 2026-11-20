@@ -237,6 +237,17 @@ struct RecorderView: View {
             }
         }
         .onAppear {
+            // 开发预览：--demo-live 伪造实时字幕内容，便于检查右栏排版
+            if CommandLine.arguments.contains("--demo-live") {
+                liveTranscriber.finalText = """
+                大家好，我是张伟，负责这块。
+                今天我们讨论三个方向。
+                第一是方言识别，要覆盖黄山话，词库还得补。
+                第二是转写准确率，电流声要彻底解决。
+                """
+                liveTranscriber.partialText = "第三是本地优先，录音不能上云"
+                showLiveCaptions = true
+            }
             // 开发预览模式（--demo-*）不请求麦克风权限，避免弹窗遮挡
             if !DemoData.isDemo {
                 Task { await recorder.requestPermission() }
@@ -350,9 +361,7 @@ struct RecorderView: View {
 
                             macRecorderPanel
 
-                            if recorder.isRecording && showLiveCaptions && !showTeleprompter {
-                                LiveCaptionCard(liveTranscriber: liveTranscriber)
-                            }
+                            // 实时字幕已在右栏显示，左栏不重复
                             if recorder.isRecording && showLiveSummary {
                                 LiveSummaryPanel(text: liveTranscriber.finalText)
                             }
@@ -395,9 +404,15 @@ struct RecorderView: View {
 
             Divider().overlay(Theme.cardBorder)
 
-            MacRecorderInspector()
-                .frame(width: 270)
-                .background(Theme.surface(0.02))
+            if recorder.isRecording && showLiveCaptions {
+                // 录音中：右栏换成实时转写，录完自动回到检查器
+                MacLiveTranscriptSidebar(liveTranscriber: liveTranscriber,
+                                         lastKeywordHit: lastKeywordHit)
+            } else {
+                MacRecorderInspector()
+                    .frame(width: 270)
+                    .background(Theme.surface(0.02))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -477,6 +492,20 @@ struct RecorderView: View {
                          duration: recorder.durationSeconds,
                          markers: recorder.markerItems)
                 .frame(minHeight: 190, maxHeight: .infinity)
+                .overlay {
+                    // 没有输入电平时给出说明，避免一条虚线看起来像故障
+                    if recorder.meter.waveform.allSatisfy({ $0 == 0 }) {
+                        Text(recorder.isRecording
+                             ? LocalizedStringKey("正在等待输入信号…")
+                             : LocalizedStringKey("点按开始录音，波形会实时出现"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.text(0.32))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Theme.pageBackground.opacity(0.9), in: Capsule())
+                            .allowsHitTesting(false)
+                    }
+                }
 
             LevelMeterView(meter: recorder.meter, isRecording: recorder.isRecording)
 
@@ -538,6 +567,32 @@ struct RecorderView: View {
         .buttonStyle(.plain)
     }
 
+    /// Mac：字幕开关（语言放进右键菜单，避免处理栏换行）
+    private var macCaptionPill: some View {
+        Button {
+            showLiveCaptions.toggle()
+        } label: {
+            recorderPillLabel(icon: showLiveCaptions ? "captions.bubble.fill" : "captions.bubble",
+                              title: "字幕",
+                              selected: showLiveCaptions)
+        }
+        .buttonStyle(.plain)
+        .help("实时字幕 · 右键切换语言")
+        .contextMenu {
+            ForEach(LiveTranscriber.Language.allCases) { lang in
+                Button {
+                    liveTranscriber.selectedLanguage = lang
+                } label: {
+                    if liveTranscriber.selectedLanguage == lang {
+                        Label(lang.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(lang.displayName)
+                    }
+                }
+            }
+        }
+    }
+
     private var macPillRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("处理")
@@ -545,8 +600,12 @@ struct RecorderView: View {
                 .foregroundStyle(Theme.text(0.35))
 
             HStack(spacing: 8) {
+                #if os(macOS)
+                macCaptionPill
+                #else
                 LiveCaptionToggle(showLiveCaptions: $showLiveCaptions,
                                   liveTranscriber: liveTranscriber)
+                #endif
                 TimerPanelButton(showTimerPanel: $showTimerPanel)
 
                 Button {

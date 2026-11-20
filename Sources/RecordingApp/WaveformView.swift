@@ -92,7 +92,9 @@ struct WaveformView: View {
                 rects.append(CGRect(x: x, y: y, width: barWidth, height: h))
             }
 
-            let alpha: CGFloat = active ? 1.0 : 0.45
+            // 完全没有电平数据时（尚未开录 / 输入设备无信号），
+            // 用更淡的基线，避免一条 3px 虚线看起来像故障
+            let alpha: CGFloat = active ? 1.0 : 0.3
 
             context.withCGContext { cg in
                 let path = CGMutablePath()

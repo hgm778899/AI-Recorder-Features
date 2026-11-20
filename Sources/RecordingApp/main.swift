@@ -149,6 +149,12 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
                 .environmentObject(store).environmentObject(recorder).environmentObject(systemAudio))
         case "demo-recorder":
             store.recordings = (0..<3).map { _ in DemoData.recording() }
+            // 预览实时转写侧栏：伪造录音中状态与字幕内容
+            if CommandLine.arguments.contains("--demo-live") {
+                recorder.isRecording = true
+                recorder.durationSeconds = 132
+                recorder.markerItems = [RecordingMarker(time: 12, name: "重点", group: "重点", colorIndex: 0)]
+            }
             base = AnyView(RecorderView()
                 .environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
         default:
