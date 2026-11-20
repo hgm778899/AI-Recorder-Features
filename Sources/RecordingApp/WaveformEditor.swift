@@ -172,6 +172,29 @@ struct WaveformEditorView: View {
                             .onChanged { value in handleDragChanged(value: value, geo: geo) }
                             .onEnded { _ in handleDragEnded() }
                     )
+
+                // 空状态：音频还没分析完 / 文件不可读时给明确提示，而不是一块空白
+                if model.bars.isEmpty {
+                    VStack(spacing: 6) {
+                        if model.isAnalyzing {
+                            ProgressView().controlSize(.small)
+                            Text("正在分析波形…")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.text(0.4))
+                        } else {
+                            Image(systemName: "waveform.slash")
+                                .font(.system(size: 20, weight: .light))
+                                .foregroundStyle(Theme.text(0.3))
+                            Text("波形不可用")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Theme.text(0.45))
+                            Text("音频文件可能已移动或无法读取")
+                                .font(.system(size: 9))
+                                .foregroundStyle(Theme.text(0.3))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
             }
         }
         .frame(height: 160)

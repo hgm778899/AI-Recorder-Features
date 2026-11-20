@@ -31,6 +31,10 @@ struct PlayerView: View {
             : args.contains("--demo-details") ? 2
             : args.contains("--demo-tools") ? 3 : 0
         _playerSection = State(initialValue: section)
+        // 开发预览：--demo-edit 直接进入裁剪编辑态
+        if args.contains("--demo-edit") {
+            _editing = State(initialValue: true)
+        }
     }
 
     @StateObject private var analyzer = WaveformAnalyzer()
@@ -486,7 +490,9 @@ struct PlayerView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 2)
 
+                #if !os(macOS)
                 if editing { waveformEditorPanel }
+                #endif
 
                 if let busyText {
                     Label(busyText, systemImage: "hourglass")
@@ -520,6 +526,16 @@ struct PlayerView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 10)
 
+            if editing {
+                // 裁剪编辑：用右栏整宽，波形看得清
+                ScrollView {
+                    VStack(spacing: 10) {
+                        waveformEditorPanel
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                }
+            } else {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 10) {
@@ -570,6 +586,7 @@ struct PlayerView: View {
                         proxy.scrollTo("macDetailTop", anchor: .top)
                     }
                 }
+            }
             }
         }
     }

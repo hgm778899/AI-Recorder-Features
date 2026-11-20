@@ -17040,6 +17040,54 @@
           }
         }
       }
+    },
+    "正在分析波形…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyzing waveform…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在分析波形…"
+          }
+        }
+      }
+    },
+    "波形不可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waveform unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "波形不可用"
+          }
+        }
+      }
+    },
+    "音频文件可能已移动或无法读取": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audio file may have moved or be unreadable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频文件可能已移动或无法读取"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
