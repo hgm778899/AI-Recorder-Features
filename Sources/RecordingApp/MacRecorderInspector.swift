@@ -62,7 +62,19 @@ struct MacRecorderInspector: View {
                 }
 
                 section("存储") {
-                    row("位置", store.isInICloudDrive ? "iCloud Drive" : String(localized: "本机"))
+                    HStack(spacing: 4) {
+                        Image(systemName: store.isInICloudDrive ? "icloud.fill" : "internaldrive")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(store.isInICloudDrive
+                                             ? theme.accent
+                                             : Theme.text(0.35))
+                        Text(store.isInICloudDrive
+                             ? "iCloud Drive"
+                             : LocalizedStringKey("仅本机"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Theme.text(0.68))
+                        Spacer(minLength: 4)
+                    }
                     row("占用", byteText, mono: true)
                     row("文件", "\(store.recordings.count)", mono: true)
                 }

@@ -55,6 +55,8 @@ struct MacStatsDashboard: View {
                         VStack(spacing: 16) {
                             tagCard
                             storageCard
+                            MacCloudStatusView()
+                                .environmentObject(store)
                         }
                         .frame(width: 300)
                     }
