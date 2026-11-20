@@ -30,6 +30,8 @@ struct RootView: View {
     #if os(macOS)
     /// ⌘F 全局搜索浮层
     @State private var showGlobalSearch = false
+    /// ⌘/ 快捷键一览
+    @State private var showShortcuts = false
     #endif
     @State private var showOnboarding = false
     @AppStorage("app.didOnboard") private var didOnboard = false
@@ -95,7 +97,14 @@ struct RootView: View {
                     showGlobalSearch = true
                 }
             }
+            // 开发预览：--demo-shortcuts 直接打开快捷键面板
+            if CommandLine.arguments.contains("--demo-shortcuts") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    showShortcuts = true
+                }
+            }
         }
+        .modifier(MacShortcutsModifier(isPresented: $showShortcuts))
         .modifier(MacGlobalSearchModifier(isPresented: $showGlobalSearch) { id, time in
             withAnimation(.easeOut(duration: 0.2)) { tab = .list }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -378,6 +387,34 @@ private struct MacGlobalSearchModifier: ViewModifier {
             .background {
                 Button("") { isPresented.toggle() }
                     .keyboardShortcut("f", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+            }
+    }
+}
+#endif
+
+#if os(macOS)
+/// ⌘/ 快捷键一览浮层
+private struct MacShortcutsModifier: ViewModifier {
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isPresented {
+                    ZStack {
+                        Color.black.opacity(0.22)
+                            .ignoresSafeArea()
+                            .onTapGesture { isPresented = false }
+                        MacShortcutsPanel(isPresented: $isPresented)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .background {
+                Button("") { isPresented.toggle() }
+                    .keyboardShortcut("/", modifiers: .command)
                     .opacity(0)
                     .frame(width: 0, height: 0)
             }

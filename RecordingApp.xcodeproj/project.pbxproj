@@ -170,6 +170,7 @@
 		960562D3DF9D6545C51DDDEE /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19EF5E8C29FFC1B602CDA367 /* Theme.swift */; };
 		9607DD0575BCD2C90E1C3A6C /* MarkerGroupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87674C9180A3C945BFF823B2 /* MarkerGroupStore.swift */; };
 		96CDD75A716A4C68059F0D94 /* ASRRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC15A5E4998C50C66E22438 /* ASRRouter.swift */; };
+		977C1A31F858F50B06AD1D9C /* MacShortcutsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11D52CD9A2BDE681C2D85C8 /* MacShortcutsPanel.swift */; };
 		97E591A996A8F7545C2A8A13 /* Voiceprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CF4FE60A4FE73D2FFFC7557 /* Voiceprint.swift */; };
 		9819C17237071FDD4CE50649 /* SummaryTemplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C449FC18E58943677C1DEF9 /* SummaryTemplateStore.swift */; };
 		999A0ED2F7AB8C71C2F2907A /* TranslationHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D8713957C296046713A4F1 /* TranslationHelper.swift */; };
@@ -260,6 +261,7 @@
 		E21FD08E14AA94DBEDBF488D /* CustomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC43A15073C6FF1664C0FA6 /* CustomTemplates.swift */; };
 		E281F582D8757A90F39403A4 /* AILanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33542A4331758069956C71DC /* AILanguage.swift */; };
 		E36497F109316204B2DAAFD3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9507F3236F2E3AF3FE76C44 /* SettingsView.swift */; };
+		E401F15D6A3592215F57961D /* MacShortcutsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11D52CD9A2BDE681C2D85C8 /* MacShortcutsPanel.swift */; };
 		E436F9004BAC339CBCFDFCD1 /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6EAB573BD5D108CF718CA3F /* MacRootView.swift */; };
 		E478D9967B87FCFE04D26012 /* WatchRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187B58128A04C41895589910 /* WatchRecorder.swift */; };
 		E4D3E9B6FD7FB4EF07F9C698 /* ContactExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14982F2A1076ABD369356E55 /* ContactExporter.swift */; };
@@ -524,6 +526,7 @@
 		CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopicClusterer.swift; sourceTree = "<group>"; };
 		CE22FE886A60637E7C5A5ED6 /* RecordingsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingsListView.swift; sourceTree = "<group>"; };
 		CF12CC74880890DE8E6B974C /* MacRecorderInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRecorderInspector.swift; sourceTree = "<group>"; };
+		D11D52CD9A2BDE681C2D85C8 /* MacShortcutsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShortcutsPanel.swift; sourceTree = "<group>"; };
 		D1469192619E5654F5B1A67C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		D426D255428D894226E58946 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		D948A3E9C6FE3D49B1712B2D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -731,6 +734,7 @@
 				CF12CC74880890DE8E6B974C /* MacRecorderInspector.swift */,
 				9FD74E2A91F6D7B8256E83A1 /* MacRecordingPreview.swift */,
 				E6EAB573BD5D108CF718CA3F /* MacRootView.swift */,
+				D11D52CD9A2BDE681C2D85C8 /* MacShortcutsPanel.swift */,
 				923290B49E9433A5DBB66E97 /* MacStatsDashboard.swift */,
 				FA8FC70834AFBFF2E9197809 /* main.swift */,
 				24536F38AD6CFF9D7C98D48C /* MarkerEditorSheet.swift */,
@@ -1079,6 +1083,7 @@
 				CA0E269874EECD60FB82DD0F /* MacRecorderInspector.swift in Sources */,
 				6FCD521FCD3B759DB65D02FD /* MacRecordingPreview.swift in Sources */,
 				E436F9004BAC339CBCFDFCD1 /* MacRootView.swift in Sources */,
+				977C1A31F858F50B06AD1D9C /* MacShortcutsPanel.swift in Sources */,
 				A7217C6CF723A675ED860561 /* MacStatsDashboard.swift in Sources */,
 				BD33C57B33B24E613C0C278B /* MarkerEditorSheet.swift in Sources */,
 				6EFC331ABACBE727B50456A6 /* MarkerGroupStore.swift in Sources */,
@@ -1222,6 +1227,7 @@
 				484DD8D860CF0E90A35CA220 /* MacRecorderInspector.swift in Sources */,
 				F86FC956ED3F60F6CA04E6A9 /* MacRecordingPreview.swift in Sources */,
 				5BB8B77A835EFD55A1C46473 /* MacRootView.swift in Sources */,
+				E401F15D6A3592215F57961D /* MacShortcutsPanel.swift in Sources */,
 				8F04302682E0839756C52B6D /* MacStatsDashboard.swift in Sources */,
 				9CB85C6232E37913877DAFB6 /* MarkerEditorSheet.swift in Sources */,
 				9607DD0575BCD2C90E1C3A6C /* MarkerGroupStore.swift in Sources */,
