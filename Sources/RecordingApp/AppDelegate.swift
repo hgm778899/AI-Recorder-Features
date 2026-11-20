@@ -21,6 +21,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         self.recorder = recorder
         self.store = store
 
+        // 开发预览：--seed 灌入演示录音，便于检查菜单栏/列表等界面
+        if CommandLine.arguments.contains("--seed"), store.recordings.isEmpty {
+            let tags = [["方言识别", "产品评审"], ["方言识别"], ["转写准确率"], ["客户沟通"]]
+            var items: [RecordingStore.Recording] = []
+            for i in 0..<8 {
+                var rec = DemoData.recording()
+                rec.title = ["产品评审会议记录", "方言词库讨论", "转写准确率复盘", "客户沟通纪要"][i % 4]
+                rec.createdAt = Date().addingTimeInterval(-Double(i) * 86_400 * 1.4)
+                rec.tags = tags[i % 4]
+                rec.pinned = false
+                items.append(rec)
+            }
+            store.recordings = items
+        }
+
         let contentView = RootView()
             .environmentObject(recorder)
             .environmentObject(store)

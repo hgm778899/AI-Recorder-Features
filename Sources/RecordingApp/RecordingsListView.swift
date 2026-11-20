@@ -215,6 +215,12 @@ struct RecordingsListView: View {
             SpeakerClusterSheet()
                 .environmentObject(store)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .macPreviewRecording)) { note in
+            guard let id = note.object as? UUID else { return }
+            if let rec = store.recordings.first(where: { $0.id == id }) {
+                withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
+            }
+        }
         .onAppear {
             // 开发预览：--demo-batch 直接进入多选并选中前三条
             if CommandLine.arguments.contains("--demo-batch") {

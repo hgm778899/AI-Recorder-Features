@@ -129,6 +129,14 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macShowLibrary)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { tab = .list }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .macOpenRecording)) { note in
+            guard let id = note.object as? UUID else { return }
+            withAnimation(.easeOut(duration: 0.2)) { tab = .list }
+            // 让列表页把它设为预览/打开
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                NotificationCenter.default.post(name: .macPreviewRecording, object: id)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .externalAudioImported)) { note in
             let n = note.object as? Int ?? 1
             withAnimation(.easeInOut(duration: 0.25)) { tab = .list }
@@ -309,6 +317,10 @@ extension Notification.Name {
     static let showRecordSelfTest = Notification.Name("record.showSelfTest")
     /// Mac 录音检查器：跳到录音列表
     static let macShowLibrary = Notification.Name("mac.showLibrary")
+    /// 菜单栏「最近录音」：跳到列表并定位某条录音
+    static let macOpenRecording = Notification.Name("mac.openRecording")
+    /// 列表页收到后切到该录音的预览
+    static let macPreviewRecording = Notification.Name("mac.previewRecording")
     /// 小组件深链：开始 / 停止录音
     static let widgetStartRecording = Notification.Name("widget.startRecording")
     static let widgetStopRecording = Notification.Name("widget.stopRecording")

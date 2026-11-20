@@ -76,6 +76,30 @@ final class StatusBarController: NSObject {
 
         menu.addItem(.separator())
 
+        // 最近录音：直接跳到列表并定位
+        let recent = store.recordings.prefix(5)
+        if recent.isEmpty {
+            let empty = NSMenuItem(title: String(localized: "还没有录音"), action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            menu.addItem(empty)
+        } else {
+            let recentItem = NSMenuItem(title: String(localized: "最近录音"),
+                                        action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            for rec in recent {
+                let title = "\(rec.title)  ·  \(formatDuration(rec.duration))"
+                let item = NSMenuItem(title: title,
+                                      action: #selector(openRecent(_:)),
+                                      keyEquivalent: "")
+                item.target = self
+                item.representedObject = rec.id
+                item.toolTip = rec.createdAt.formatted(.dateTime.year().month().day().hour().minute())
+                submenu.addItem(item)
+            }
+            recentItem.submenu = submenu
+            menu.addItem(recentItem)
+        }
+
         let showItem = NSMenuItem(title: String(localized: "打开主窗口"),
                                   action: #selector(showWindow), keyEquivalent: "")
         showItem.target = self
@@ -142,6 +166,13 @@ final class StatusBarController: NSObject {
     @objc private func addMarker() {
         recorder.addMarkerNow()
         refresh()
+    }
+
+    @objc private func openRecent(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name: .macOpenRecording, object: id)
     }
 
     @objc private func showWindow() {
