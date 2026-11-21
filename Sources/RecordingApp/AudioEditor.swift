@@ -34,10 +34,11 @@ enum AudioEditor {
         let asset = AVURLAsset(url: url)
         guard end > start + 0.05 else { throw EditError.noAudio }
 
-        let outExt = url.pathExtension.lowercased() == "caf" ? "m4a" : url.pathExtension.lowercased()
+        // 导出器固定使用 Apple M4A，扩展名也必须统一为 m4a，
+        // 否则 wav/mp3 源会得到「内容是 AAC、后缀却是 wav/mp3」的文件。
         let out = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension(outExt)
+            .appendingPathExtension("m4a")
         try? FileManager.default.removeItem(at: out)
 
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {

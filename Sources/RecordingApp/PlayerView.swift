@@ -29,11 +29,17 @@ struct PlayerView: View {
         let args = ProcessInfo.processInfo.arguments
         let section = args.contains("--demo-ai") ? 1
             : args.contains("--demo-details") ? 2
-            : args.contains("--demo-tools") ? 3 : 0
+            : (args.contains("--demo-tools") || args.contains("--demo-ab")) ? 3 : 0
         _playerSection = State(initialValue: section)
         // 开发预览：--demo-edit 直接进入裁剪编辑态
         if args.contains("--demo-edit") {
             _editing = State(initialValue: true)
+        }
+        // 开发预览：--demo-ab 预置一段 A-B 选区，便于检查波形高亮
+        if args.contains("--demo-ab") {
+            _abA = State(initialValue: 42)
+            _abB = State(initialValue: 128)
+            _abLoop = State(initialValue: true)
         }
     }
 
@@ -63,6 +69,8 @@ struct PlayerView: View {
     @State private var abA: Double?
     @State private var abB: Double?
     @State private var abLoop = false
+    /// 片段导出进行中
+    @State private var exportingSegment = false
     @StateObject private var reader = SpeechReader()
     @State private var findQuery = ""
     /// 搜索模式：精确 / 正则 / 模糊
@@ -755,7 +763,8 @@ struct PlayerView: View {
                     progress: totalDuration > 0 ? min(1, currentTime / totalDuration) : 0,
                     duration: totalDuration,
                     markers: markers,
-                    selection: editing ? (trimStart...max(trimStart + 0.001, trimEnd)) : nil
+                    selection: editing ? (trimStart...max(trimStart + 0.001, trimEnd)) : nil,
+                    abRange: editing ? nil : abFractionRange
                 ) { fraction in
                     seek(toFraction: fraction)
                 } onMarkerTap: { m in
@@ -2175,41 +2184,195 @@ struct PlayerView: View {
     }
 
     private var abRow: some View {
-        HStack(spacing: 8) {
-            Button { abA = currentTime } label: {
-                Text(abA.map { "A \(formatDuration($0))" } ?? "设 A")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.shadeBright)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Theme.shadeBright.opacity(0.12), in: Capsule())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Button { setABStart() } label: {
+                    Text(abA.map { "A \(formatDuration($0))" } ?? String(localized: "设 A"))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Theme.shadeBright)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Theme.shadeBright.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("把当前播放位置设为 A 点")
+
+                Button { setABEnd() } label: {
+                    Text(abB.map { "B \(formatDuration($0))" } ?? String(localized: "设 B"))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(theme.accent.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("把当前播放位置设为 B 点")
+
+                Text(abStatusText)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.42))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 4)
+
+                if abA != nil || abB != nil {
+                    Button { clearABRange() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.text(0.35))
+                    }
+                    .buttonStyle(.plain)
+                    .help("清除 A-B 选区")
+                }
             }
-            .buttonStyle(.plain)
-            Button { abB = currentTime } label: {
-                Text(abB.map { "B \(formatDuration($0))" } ?? "设 B")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(theme.accent)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(theme.accent.opacity(0.12), in: Capsule())
+
+            HStack(spacing: 6) {
+                Button { toggleABLoop() } label: {
+                    Label(abLoop ? String(localized: "停止复读") : String(localized: "A-B 复读"),
+                          systemImage: abLoop ? "pause.fill" : "repeat")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(abLoop ? .white : Theme.text(0.8))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(abLoop ? theme.accent : Theme.surface(0.06), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(abRange == nil)
+                .opacity(abRange == nil ? 0.45 : 1)
+                .help("在 A 点和 B 点之间循环播放")
+
+                Button { exportABSegment() } label: {
+                    Label(exportingSegment ? String(localized: "导出中…") : String(localized: "导出片段"),
+                          systemImage: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(abRange == nil ? Theme.text(0.3) : theme.accent)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(
+                            (abRange == nil ? Theme.surface(0.05) : theme.accent.opacity(0.12)),
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(abRange == nil || exportingSegment)
+                .help("只导出 A 到 B 之间的音频")
+
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            Button { abLoop.toggle() } label: {
-                Label("复读", systemImage: "repeat")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(abLoop ? .white : Theme.surface(0.5))
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(abLoop ? Theme.shadeDeep.opacity(0.6) : Theme.surface(0.08), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            Button { abA = nil; abB = nil; abLoop = false } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.text(0.35))
-            }
-            .buttonStyle(.plain)
-            Spacer()
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
         .glass(radius: 18, unionID: "abRow", namespace: glassNS)
+        .padding(.horizontal, 6)
+    }
+
+    // MARK: - A-B 片段
+
+    private var abRange: (start: Double, end: Double)? {
+        guard let a = abA, let b = abB, b > a + 0.05 else { return nil }
+        return (a, b)
+    }
+
+    /// 波形上的归一化选区（0...1）
+    private var abFractionRange: ClosedRange<Double>? {
+        guard let range = abRange, totalDuration > 0 else { return nil }
+        let lower = min(1, max(0, range.start / totalDuration))
+        let upper = min(1, max(0, range.end / totalDuration))
+        return upper - lower > 0.002 ? lower...upper : nil
+    }
+
+    private var abStatusText: String {
+        if let range = abRange {
+            return String(format: String(localized: "片段 %@"), formatDuration(range.end - range.start))
+        }
+        if abA != nil && abB != nil { return String(localized: "B 需晚于 A") }
+        if abA != nil { return String(localized: "再设 B") }
+        if abB != nil { return String(localized: "再设 A") }
+        return String(localized: "设 A 开始，设 B 结束")
+    }
+
+    private func setABStart() {
+        let t = currentTime
+        abA = t
+        if let b = abB, b <= t + 0.05 {
+            abB = nil
+            abLoop = false
+            showToast(String(localized: "A 点已过 B，请重新设置 B"))
+        }
+    }
+
+    private func setABEnd() {
+        guard let a = abA else {
+            // 还没设 A：允许先记下 B，随后再补 A
+            abB = currentTime
+            return
+        }
+        guard currentTime > a + 0.05 else {
+            showToast(String(localized: "B 必须晚于 A"))
+            return
+        }
+        abB = currentTime
+    }
+
+    private func toggleABLoop() {
+        guard let range = abRange else { return }
+        if abLoop {
+            abLoop = false
+            return
+        }
+        abLoop = true
+        if currentTime < range.start || currentTime >= range.end {
+            engine.seek(to: range.start)
+            currentTime = range.start
+        }
+        Haptics.impact()
+    }
+
+    private func clearABRange() {
+        abA = nil
+        abB = nil
+        abLoop = false
+    }
+
+    private func exportABSegment() {
+        guard let range = abRange, !exportingSegment else { return }
+        let stampStart = abFileStamp(range.start)
+        let stampEnd = abFileStamp(range.end)
+        let name = "\(recording.baseName)-片段-\(stampStart)-\(stampEnd)"
+
+        #if os(macOS)
+        guard let dest = ExportHelper.askAudioDestination(defaultName: name, ext: "m4a") else { return }
+        #endif
+
+        exportingSegment = true
+        errorText = nil
+        let src = recording.url
+
+        Task {
+            defer { exportingSegment = false }
+            do {
+                let tmp = try await AudioEditor.trim(url: src, from: range.start, to: range.end)
+                let named = FileManager.default.temporaryDirectory
+                    .appendingPathComponent(name)
+                    .appendingPathExtension("m4a")
+                try? FileManager.default.removeItem(at: named)
+                try FileManager.default.moveItem(at: tmp, to: named)
+
+                #if os(macOS)
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.moveItem(at: named, to: dest)
+                ExportHelper.reveal(dest)
+                #else
+                shareFile(named)
+                #endif
+                showToast(String(localized: "片段已导出"))
+            } catch {
+                errorText = error.localizedDescription
+                showToast(String(localized: "片段导出失败"))
+            }
+        }
+    }
+
+    private func abFileStamp(_ time: Double) -> String {
+        let total = max(0, Int(time.rounded()))
+        return String(format: "%02d-%02d", total / 60, total % 60)
     }
 
     private func longFormPanel(_ text: String) -> some View {
@@ -3690,6 +3853,8 @@ struct WaveformProgressView: View {
     var duration: Double = 0
     var markers: [RecordingMarker] = []
     var selection: ClosedRange<Double>?
+    /// A-B 复读选区（归一化 0...1）
+    var abRange: ClosedRange<Double>?
     var onSeek: ((Double) -> Void)?
     /// 点击标记点时回调
     var onMarkerTap: ((RecordingMarker) -> Void)?
@@ -3730,6 +3895,32 @@ struct WaveformProgressView: View {
                     let rect = CGRect(x: x0, y: 0, width: max(1, x1 - x0), height: size.height)
                     context.fill(Path(rect), with: .color(theme.accent.opacity(0.12)))
                     context.stroke(Path(rect), with: .color(theme.accent.opacity(0.55)), lineWidth: 1)
+                }
+
+                // A-B 复读选区：底色 + 边界 + 角标，和裁剪选区区分开
+                if let abRange {
+                    let x0 = CGFloat(abRange.lowerBound) * size.width
+                    let x1 = CGFloat(abRange.upperBound) * size.width
+                    let rect = CGRect(x: x0, y: 0, width: max(1, x1 - x0), height: size.height)
+                    context.fill(Path(rect), with: .color(theme.accent.opacity(0.13)))
+                    for x in [x0, x1] {
+                        let line = CGRect(x: x - 0.75, y: 0, width: 1.5, height: size.height)
+                        context.fill(Path(line), with: .color(theme.accent.opacity(0.85)))
+                    }
+                    if x1 - x0 > 30 {
+                        for (x, label) in [(x0 + 8, "A"), (x1 - 8, "B")] {
+                            let badge = CGRect(x: x - 7, y: 2, width: 14, height: 14)
+                            context.fill(Path(roundedRect: badge, cornerRadius: 4),
+                                         with: .color(theme.accent.opacity(0.92)))
+                            context.draw(
+                                Text(label)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.white),
+                                at: CGPoint(x: x, y: 9),
+                                anchor: .center
+                            )
+                        }
+                    }
                 }
 
                 // 标记：按分组着色，未分组用主题色
