@@ -240,6 +240,13 @@ struct RecorderView: View {
             }
         }
         .onAppear {
+            // 开发预览：--demo-clipping 伪造削波状态，便于检查输入提示
+            if CommandLine.arguments.contains("--demo-clipping") {
+                recorder.activeDeviceName = "MacBook Pro 麦克风"
+                recorder.isClipping = true
+                recorder.meter.level = 0.92
+                recorder.meter.peak = 0.99
+            }
             // 开发预览：--demo-live 伪造实时字幕内容，便于检查右栏排版
             if CommandLine.arguments.contains("--demo-live") {
                 liveTranscriber.finalText = """
@@ -569,6 +576,23 @@ struct RecorderView: View {
             LevelMeterView(meter: recorder.meter, isRecording: recorder.isRecording)
 
             HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    Image(systemName: "mic")
+                        .font(.system(size: 9, weight: .medium))
+                    Text(recorder.activeDeviceName.isEmpty
+                         ? String(localized: "未选择输入设备")
+                         : recorder.activeDeviceName)
+                        .font(.system(size: 9, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .foregroundStyle(Theme.text(0.4))
+
+                if recorder.isClipping {
+                    ClippingBadge()
+                        .transition(.opacity)
+                }
+
                 Spacer(minLength: 8)
                 Text("⌥⌘R 开始 / 停止 · ⌘M 标记")
                     .font(.system(size: 9, design: .monospaced))

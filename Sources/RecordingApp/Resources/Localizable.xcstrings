@@ -19392,6 +19392,102 @@
           }
         }
       }
+    },
+    "削波 · 请调低输入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipping · lower the input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削波 · 请调低输入"
+          }
+        }
+      }
+    },
+    "在顶部「输入设备」菜单切换": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch devices from the input menu at the top"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在顶部「输入设备」菜单切换"
+          }
+        }
+      }
+    },
+    "录音时显示输入电平和削波提示": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input level and clipping warnings appear while recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音时显示输入电平和削波提示"
+          }
+        }
+      }
+    },
+    "未选择输入设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No input selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择输入设备"
+          }
+        }
+      }
+    },
+    "未发现输入设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No input device found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现输入设备"
+          }
+        }
+      }
+    },
+    "连接麦克风后可在这里查看电平": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a microphone to monitor the level here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接麦克风后可在这里查看电平"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

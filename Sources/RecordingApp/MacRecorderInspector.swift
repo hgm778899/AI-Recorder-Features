@@ -7,6 +7,7 @@ struct MacRecorderInspector: View {
     @EnvironmentObject private var recorder: AudioRecorder
     @EnvironmentObject private var store: RecordingStore
     @ObservedObject private var theme = Theme.shared
+    @State private var inputDeviceCount = -1
 
     var body: some View {
         ScrollView {
@@ -15,7 +16,44 @@ struct MacRecorderInspector: View {
                     row("状态", statusText)
                     row("时长", formatDuration(recorder.durationSeconds), mono: true)
                     row("标记", "\(recorder.markerItems.count)", mono: true)
-                    row("输入", inputName)
+                }
+
+                section("输入设备") {
+                    HStack(spacing: 6) {
+                        Image(systemName: "mic")
+                            .font(.system(size: 9, weight: .medium))
+                        Text(inputName)
+                            .font(.system(size: 10, weight: .medium))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .foregroundStyle(Theme.text(0.7))
+
+                    if inputDeviceCount == 0 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text("未发现输入设备")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(.orange)
+                        Text("连接麦克风后可在这里查看电平")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Theme.text(0.3))
+                    } else if recorder.isRecording {
+                        LevelMeterView(meter: recorder.meter, isRecording: true)
+                    } else if !recorder.isClipping {
+                        Text("在顶部「输入设备」菜单切换")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Theme.text(0.3))
+                        Text("录音时显示输入电平和削波提示")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Theme.text(0.3))
+                    }
+
+                    if recorder.isClipping {
+                        ClippingBadge(compact: true)
+                    }
                 }
 
                 section("最近录音") {
@@ -87,6 +125,9 @@ struct MacRecorderInspector: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 20)
         }
+        .task {
+            inputDeviceCount = AudioRecorder.discoverDevices().count
+        }
     }
 
     private var statusText: String {
@@ -98,7 +139,7 @@ struct MacRecorderInspector: View {
 
     private var inputName: String {
         let name = recorder.activeDeviceName
-        return name.isEmpty ? String(localized: "系统默认输入") : name
+        return name.isEmpty ? String(localized: "未选择输入设备") : name
     }
 
     private var byteText: String {

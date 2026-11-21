@@ -67,8 +67,21 @@ struct DeviceSelector: View {
     private func loadDevices() {
         let found = AudioRecorder.discoverDevices()
         devices = found
-        guard recorder.selectedDeviceUID.isEmpty else { return }
-        let preferred = found.first { $0.localizedName.contains("麦克风") || $0.localizedName.lowercased().contains("microphone") }
+        guard !found.isEmpty else { return }
+
+        // 上次选择的设备还在：同步显示名（设备可能被重命名）
+        if let current = found.first(where: { $0.uniqueID == recorder.selectedDeviceUID }) {
+            if recorder.activeDeviceName != current.localizedName {
+                recorder.activeDeviceName = current.localizedName
+            }
+            return
+        }
+
+        // 首次启动，或原设备已断开：回退到默认/首选设备
+        let preferred = found.first {
+            $0.localizedName.contains("麦克风")
+                || $0.localizedName.lowercased().contains("microphone")
+        }
         if let pick = preferred ?? found.first {
             recorder.selectedDeviceUID = pick.uniqueID
             recorder.activeDeviceName = pick.localizedName

@@ -203,6 +203,25 @@ struct WaveformView: View {
 }
 
 /// 实时电平条
+/// 输入削波提示：录音面板与检查器共用
+struct ClippingBadge: View {
+    var compact: Bool = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: compact ? 8 : 9, weight: .semibold))
+            Text(compact ? String(localized: "削波") : String(localized: "削波 · 请调低输入"))
+                .font(.system(size: compact ? 9 : 10, weight: .semibold))
+        }
+        .foregroundStyle(.orange)
+        .padding(.horizontal, compact ? 6 : 7)
+        .padding(.vertical, 3)
+        .background(Color.orange.opacity(0.15), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.3), lineWidth: 1))
+    }
+}
+
 struct LevelMeterView: View {
     @ObservedObject var meter: MeterModel
     let isRecording: Bool

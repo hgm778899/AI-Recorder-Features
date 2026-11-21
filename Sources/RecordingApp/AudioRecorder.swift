@@ -28,7 +28,15 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     @Published var isRecording = false
     @Published var isPaused = false
     @Published var activeDeviceName: String = ""
-    @Published var selectedDeviceUID: String = ""
+    @Published var selectedDeviceUID: String = "" {
+        didSet {
+            guard !selectedDeviceUID.isEmpty else { return }
+            UserDefaults.standard.set(selectedDeviceUID, forKey: Self.deviceUIDKey)
+        }
+    }
+
+    /// 记住用户上次选择的输入设备
+    private static let deviceUIDKey = "recorder.deviceUID"
     @Published var errorMessage: String?
     @Published var durationSeconds: Double = 0
     /// 录音过程中打的标记（秒）
@@ -136,6 +144,16 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     override init() {
         meter = MeterModel(barCount: 72)
         super.init()
+
+        // 恢复上次选择的输入设备；设备暂时不可用时保留 UID，
+        // 由 DeviceSelector 在设备列表刷新后决定回退。
+        if let savedUID = UserDefaults.standard.string(forKey: Self.deviceUIDKey), !savedUID.isEmpty {
+            selectedDeviceUID = savedUID
+            if let saved = Self.discoverDevices().first(where: { $0.uniqueID == savedUID }) {
+                activeDeviceName = saved.localizedName
+            }
+        }
+
         disconnectObserver = NotificationCenter.default.addObserver(
             forName: AVCaptureDevice.wasDisconnectedNotification,
             object: nil,
