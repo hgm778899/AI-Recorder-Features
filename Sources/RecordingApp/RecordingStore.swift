@@ -23,6 +23,8 @@ struct ItemMeta: Codable {
     var pinned: Bool?
     /// 手动排序位置（越小越靠前；nil = 还没手动排过）
     var manualOrder: Int?
+    /// 收藏的 A-B 片段
+    var clips: [RecordingClip]?
     var segments: [TranscriptSegment]?
     var mood: String?
     var tags: [String]?
@@ -38,6 +40,7 @@ struct ItemMeta: Codable {
          markers: [RecordingMarker]? = nil,
          pinned: Bool? = nil,
          manualOrder: Int? = nil,
+         clips: [RecordingClip]? = nil,
          segments: [TranscriptSegment]? = nil,
          mood: String? = nil,
          tags: [String]? = nil,
@@ -51,6 +54,7 @@ struct ItemMeta: Codable {
         self.markers = markers
         self.pinned = pinned
         self.manualOrder = manualOrder
+        self.clips = clips
         self.segments = segments
         self.mood = mood
         self.tags = tags
@@ -69,6 +73,7 @@ struct ItemMeta: Codable {
         markers = try c.decodeIfPresent([RecordingMarker].self, forKey: .markers)
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned)
         manualOrder = try c.decodeIfPresent(Int.self, forKey: .manualOrder)
+        clips = try c.decodeIfPresent([RecordingClip].self, forKey: .clips)
         segments = try c.decodeIfPresent([TranscriptSegment].self, forKey: .segments)
         mood = try c.decodeIfPresent(String.self, forKey: .mood)
         tags = try c.decodeIfPresent([String].self, forKey: .tags)
@@ -101,6 +106,8 @@ final class RecordingStore: ObservableObject {
         var pinned: Bool = false
         /// 手动排序位置（列表切到「手动排序」时使用）
         var manualOrder: Int? = nil
+        /// 收藏的 A-B 片段
+        var clips: [RecordingClip] = []
         var segments: [TranscriptSegment] = []
         var mood: String? = nil
         var tags: [String] = []
@@ -493,6 +500,39 @@ final class RecordingStore: ObservableObject {
             }
         }
         if changed { saveMeta() }
+    }
+
+    // MARK: - 片段收藏
+
+    func addClip(_ clip: RecordingClip, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].clips.insert(clip, at: 0)
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.clips = recordings[i].clips
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func renameClip(id: UUID, to name: String, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }),
+              let c = recordings[i].clips.firstIndex(where: { $0.id == id }) else { return }
+        recordings[i].clips[c].name = name
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.clips = recordings[i].clips
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    func deleteClip(_ clip: RecordingClip, for recording: Recording) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].clips.removeAll { $0.id == clip.id }
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.clips = recordings[i].clips
+        meta[recording.baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
     }
 
     func addMarker(_ time: Double, for recording: Recording) {
@@ -1088,6 +1128,7 @@ final class RecordingStore: ObservableObject {
                 markers: m?.markers ?? [],
                 pinned: m?.pinned ?? false,
                 manualOrder: m?.manualOrder,
+                clips: m?.clips ?? [],
                 segments: m?.segments ?? [],
                 mood: m?.mood,
                 tags: m?.tags ?? [],

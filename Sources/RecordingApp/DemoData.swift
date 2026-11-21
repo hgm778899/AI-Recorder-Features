@@ -48,6 +48,8 @@ enum DemoData {
                       RecordingMarker(time: 190, name: "排期确认", group: "待办", colorIndex: 1),
                       RecordingMarker(time: 240, name: "本地优先", group: "其他", colorIndex: 3)],
             pinned: true,
+            clips: [RecordingClip(name: "方言样本讨论", start: 42, end: 128),
+                    RecordingClip(name: "本地优先结论", start: 190, end: 245)],
             segments: segments,
             mood: "积极",
             tags: ["方言识别", "产品评审"],

@@ -98,6 +98,7 @@
 		4E210404755829349C865721 /* LiveNotesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC0FEBCBA078B26500853F /* LiveNotesPanel.swift */; };
 		4E24607899AA44BCB61F8214 /* SelfIntroDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */; };
 		504DA6510CAD75042D568D79 /* ContactsWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7840AD79EDE9A3855932317 /* ContactsWriter.swift */; };
+		50E691B4CCFEE0AADCF3423E /* RecordingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F5E59E68FE698E552F5CF9 /* RecordingClip.swift */; };
 		510F9C7D44861084C078EBBA /* RecordingShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; };
 		51E44CC1099C3DD081AFDA49 /* AudioEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */; };
 		52A20CA9712E12D8A8D63896 /* SummaryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638123F327B1698CFD2DE11 /* SummaryEngine.swift */; };
@@ -239,6 +240,7 @@
 		CC12416055283C3C734A9751 /* SummaryTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9442890A9A15672F7EBC970 /* SummaryTemplate.swift */; };
 		CD91E96866A3DDC022EA4335 /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */; };
 		CF03452989F226ED019CCBE2 /* KeywordMarkerWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96869A1D327CE8C1D40C554 /* KeywordMarkerWatcher.swift */; };
+		CF5197D068D496865E771BE7 /* RecordingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F5E59E68FE698E552F5CF9 /* RecordingClip.swift */; };
 		CF9B357CF1F25388D2EFD698 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01A8A75EE4C8F003DA94F2DF /* AppDelegate.swift */; };
 		D045BD2A864C8B758B97CB48 /* KnowledgeQAView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E26D650F5168F6DA8B32BB7B /* KnowledgeQAView.swift */; };
 		D070E2059AF388D8F07C155D /* DeviceSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */; };
@@ -459,6 +461,7 @@
 		549C8285F5C7AA732DF96BD6 /* QRCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeGenerator.swift; sourceTree = "<group>"; };
 		55C8EBB74518C9C83CCD765C /* AIEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIEngine.swift; sourceTree = "<group>"; };
 		57732525B529B33CE18DDAC2 /* FillerRemover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillerRemover.swift; sourceTree = "<group>"; };
+		57F5E59E68FE698E552F5CF9 /* RecordingClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingClip.swift; sourceTree = "<group>"; };
 		5905B070E7B2A3B294A80E6B /* SpeakerClustering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerClustering.swift; sourceTree = "<group>"; };
 		59314BEB357536EA81437F3D /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		5A0D9D4DF50D305B6DCAFF28 /* TemplateCloudShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateCloudShare.swift; sourceTree = "<group>"; };
@@ -767,6 +770,7 @@
 				3D2647844B097A4CAB4A0E14 /* RecorderView.swift */,
 				C6C80DDC58E87A75958AA930 /* RecordingApp-iCloud.entitlements */,
 				703509F68C0BDBC8CE284CE9 /* RecordingApp.entitlements */,
+				57F5E59E68FE698E552F5CF9 /* RecordingClip.swift */,
 				E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */,
 				96C5F75E7B19C8E4914427F0 /* RecordingMarker.swift */,
 				CE22FE886A60637E7C5A5ED6 /* RecordingsListView.swift */,
@@ -1119,6 +1123,7 @@
 				EBD1F5A2157A5E871EEEBAD3 /* RecordSelfTest.swift in Sources */,
 				FFDAC808B97C240BEB43AADF /* RecorderView.swift in Sources */,
 				C89D7C0D52D12C5FB73BE50F /* RecordingAppApp.swift in Sources */,
+				CF5197D068D496865E771BE7 /* RecordingClip.swift in Sources */,
 				18C792C1647E3D6A5F7F3522 /* RecordingIntents.swift in Sources */,
 				14927B5EEC1171EF85A06BAB /* RecordingMarker.swift in Sources */,
 				9EA5AADAD74F304E0102D537 /* RecordingStore.swift in Sources */,
@@ -1265,6 +1270,7 @@
 				4AA9BE6A02A4D4707044C189 /* QRScannerSheet.swift in Sources */,
 				5DCD7652860B4F96B044BCD7 /* QRScannerView.swift in Sources */,
 				DDAEE5F89AD9F84934056EA4 /* RecorderView.swift in Sources */,
+				50E691B4CCFEE0AADCF3423E /* RecordingClip.swift in Sources */,
 				9DEA753D07B7BEB3B2707E09 /* RecordingIntents.swift in Sources */,
 				F4B30574F5CC1BC4FED3AF4D /* RecordingMarker.swift in Sources */,
 				8C4C706AD19E5D61C904D902 /* RecordingStore.swift in Sources */,

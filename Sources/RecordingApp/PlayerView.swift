@@ -71,6 +71,12 @@ struct PlayerView: View {
     @State private var abLoop = false
     /// 片段导出进行中
     @State private var exportingSegment = false
+    /// 收藏片段：新建 / 重命名弹窗
+    @State private var clipPrompt: ClipPrompt?
+    @State private var clipNameDraft = ""
+    /// 正在试听的收藏片段（用于按钮态与结束自动暂停）
+    @State private var previewingClipID: UUID?
+    @State private var clipPreviewEnd: Double?
     @StateObject private var reader = SpeechReader()
     @State private var findQuery = ""
     /// 搜索模式：精确 / 正则 / 模糊
@@ -131,6 +137,7 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var markers: [RecordingMarker] { store.recordings.first(where: { $0.id == recording.id })?.markers ?? recording.markers }
+    private var clips: [RecordingClip] { store.recordings.first(where: { $0.id == recording.id })?.clips ?? recording.clips }
 
     var body: some View {
         ZStack {
@@ -234,6 +241,7 @@ struct PlayerView: View {
                             VStack(spacing: 10) {
                                 extraToolsRow
                                 abRow
+                                clipLibrary
                                 documentRow
                             }
                             .glassGroup(id: "pgTools", namespace: glassNS)
@@ -366,6 +374,15 @@ struct PlayerView: View {
         .onReceive(engine.$currentTime) { t in
             currentTime = t
             if totalDuration <= 0 { totalDuration = engine.totalDuration }
+            // 收藏片段试听：到 B 点自动暂停，不进入循环
+            if let end = clipPreviewEnd, t >= end - 0.02 {
+                clipPreviewEnd = nil
+                previewingClipID = nil
+                engine.pause()
+                engine.seek(to: end)
+                currentTime = end
+                return
+            }
             if abLoop, let a = abA, let b = abB, b > a, t >= b {
                 engine.seek(to: a)
             }
@@ -429,6 +446,16 @@ struct PlayerView: View {
             Button("取消", role: .cancel) { renameTarget = nil }
         } message: {
             Text("同一条录音里所有这个说话人的段落都会一起改名")
+        }
+        .alert(clipPrompt?.title ?? "", isPresented: Binding(
+            get: { clipPrompt != nil },
+            set: { if !$0 { clipPrompt = nil } }
+        )) {
+            TextField("片段名称", text: $clipNameDraft)
+            Button("保存") { commitClipPrompt() }
+            Button("取消", role: .cancel) { clipPrompt = nil }
+        } message: {
+            Text(clipPromptMessage)
         }
         .overlay(alignment: .bottom) {
             if let toast {
@@ -580,6 +607,7 @@ struct PlayerView: View {
                             VStack(spacing: 10) {
                                 extraToolsRow
                                 abRow
+                                clipLibrary
                                 documentRow
                             }
                             .glassGroup(id: "pgToolsMac", namespace: glassNS)
@@ -2239,6 +2267,18 @@ struct PlayerView: View {
                 .opacity(abRange == nil ? 0.45 : 1)
                 .help("在 A 点和 B 点之间循环播放")
 
+                Button { beginCreateClip() } label: {
+                    Label("收藏片段", systemImage: "bookmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(abRange == nil ? Theme.text(0.3) : Theme.text(0.8))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Theme.surface(0.05), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(abRange == nil)
+                .opacity(abRange == nil ? 0.45 : 1)
+                .help("把当前 A-B 选区收藏为片段")
+
                 Button { exportABSegment() } label: {
                     Label(exportingSegment ? String(localized: "导出中…") : String(localized: "导出片段"),
                           systemImage: "square.and.arrow.up")
@@ -2289,6 +2329,7 @@ struct PlayerView: View {
     }
 
     private func setABStart() {
+        cancelClipPreview()
         let t = currentTime
         abA = t
         if let b = abB, b <= t + 0.05 {
@@ -2299,6 +2340,7 @@ struct PlayerView: View {
     }
 
     private func setABEnd() {
+        cancelClipPreview()
         guard let a = abA else {
             // 还没设 A：允许先记下 B，随后再补 A
             abB = currentTime
@@ -2312,6 +2354,7 @@ struct PlayerView: View {
     }
 
     private func toggleABLoop() {
+        cancelClipPreview()
         guard let range = abRange else { return }
         if abLoop {
             abLoop = false
@@ -2326,6 +2369,7 @@ struct PlayerView: View {
     }
 
     private func clearABRange() {
+        cancelClipPreview()
         abA = nil
         abB = nil
         abLoop = false
@@ -2373,6 +2417,207 @@ struct PlayerView: View {
     private func abFileStamp(_ time: Double) -> String {
         let total = max(0, Int(time.rounded()))
         return String(format: "%02d-%02d", total / 60, total % 60)
+    }
+
+    // MARK: - 片段收藏
+
+    private enum ClipPrompt: Equatable {
+        case create(start: Double, end: Double)
+        case rename(id: UUID)
+
+        var title: String {
+            switch self {
+            case .create: return String(localized: "收藏片段")
+            case .rename: return String(localized: "重命名片段")
+            }
+        }
+    }
+
+    private var clipPromptMessage: String {
+        guard let prompt = clipPrompt else { return "" }
+        switch prompt {
+        case .create(let start, let end):
+            return String(format: String(localized: "A %@ – B %@ · 共 %@"),
+                          formatDuration(start), formatDuration(end), formatDuration(end - start))
+        case .rename:
+            return String(localized: "给片段起一个方便查找的名字")
+        }
+    }
+
+    private var clipLibrary: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "bookmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.45))
+                Text("片段收藏")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.5))
+                Spacer(minLength: 4)
+                Text("\(clips.count)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.3))
+            }
+
+            if clips.isEmpty {
+                Text("设好 A-B 后收藏，下次可直接试听")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.32))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
+            } else {
+                ForEach(clips) { clip in
+                    clipRow(clip)
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .glass(radius: 18, unionID: "clipLibrary", namespace: glassNS)
+        .padding(.horizontal, 6)
+    }
+
+    private func clipRow(_ clip: RecordingClip) -> some View {
+        HStack(spacing: 8) {
+            Button { previewClip(clip) } label: {
+                Image(systemName: previewingClipID == clip.id && engine.isPlaying
+                      ? "pause.fill" : "play.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(theme.accent, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("试听片段")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(clip.name)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.text(0.82))
+                    .lineLimit(1)
+                Text("\(formatDuration(clip.start)) – \(formatDuration(clip.end)) · \(formatDuration(clip.duration))")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.36))
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { previewClip(clip) }
+
+            Spacer(minLength: 4)
+
+            Button { loadClipRange(clip) } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Theme.text(0.4))
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("把 A/B 设为这个片段")
+
+            Button { deleteClip(clip) } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Theme.text(0.32))
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("删除片段")
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Theme.surface(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Theme.hairline, lineWidth: 1)
+        )
+        .contextMenu {
+            Button("重命名…") { beginRenameClip(clip) }
+            Button("把 A/B 设为这个片段") { loadClipRange(clip) }
+            Divider()
+            Button("删除片段", role: .destructive) { deleteClip(clip) }
+        }
+    }
+
+    private func beginCreateClip() {
+        guard let range = abRange else { return }
+        clipNameDraft = defaultClipName()
+        clipPrompt = .create(start: range.start, end: range.end)
+        cancelClipPreview()
+    }
+
+    private func beginRenameClip(_ clip: RecordingClip) {
+        clipNameDraft = clip.name
+        clipPrompt = .rename(id: clip.id)
+    }
+
+    private func commitClipPrompt() {
+        guard let prompt = clipPrompt else { return }
+        let name = clipNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch prompt {
+        case .create(let start, let end):
+            let final = name.isEmpty ? defaultClipName() : name
+            store.addClip(RecordingClip(name: final, start: start, end: end), for: recording)
+            showToast(String(localized: "已收藏片段"))
+        case .rename(let id):
+            guard !name.isEmpty else { clipPrompt = nil; return }
+            store.renameClip(id: id, to: name, for: recording)
+            showToast(String(localized: "已重命名片段"))
+        }
+        clipPrompt = nil
+    }
+
+    private func defaultClipName() -> String {
+        guard let range = abRange else { return String(localized: "片段") }
+        if let seg = segments.first(where: { $0.time >= range.start - 1 && $0.time <= range.end }) {
+            let cleaned = seg.text.replacingOccurrences(of: "\n", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty { return String(cleaned.prefix(16)) }
+        }
+        return String(format: String(localized: "片段 %@–%@"),
+                      formatDuration(range.start), formatDuration(range.end))
+    }
+
+    private func previewClip(_ clip: RecordingClip) {
+        guard totalDuration > 0 else { return }
+        if previewingClipID == clip.id, engine.isPlaying {
+            engine.pause()
+            cancelClipPreview()
+            return
+        }
+        let start = min(max(0, clip.start), max(0, totalDuration - 0.1))
+        let end = min(max(start + 0.1, clip.end), totalDuration)
+        abA = start
+        abB = end
+        abLoop = false
+        previewingClipID = clip.id
+        clipPreviewEnd = end
+        engine.seek(to: start)
+        currentTime = start
+        if !engine.isPlaying { engine.play(rate: rate, pitch: pitch) }
+        Haptics.impact()
+    }
+
+    private func loadClipRange(_ clip: RecordingClip) {
+        abA = clip.start
+        abB = clip.end
+        abLoop = false
+        cancelClipPreview()
+        engine.seek(to: clip.start)
+        currentTime = clip.start
+        showToast(String(format: String(localized: "已载入片段「%@」"), clip.name))
+    }
+
+    private func deleteClip(_ clip: RecordingClip) {
+        if previewingClipID == clip.id {
+            engine.pause()
+            cancelClipPreview()
+        }
+        store.deleteClip(clip, for: recording)
+        showToast(String(localized: "已删除片段"))
+    }
+
+    private func cancelClipPreview() {
+        clipPreviewEnd = nil
+        previewingClipID = nil
     }
 
     private func longFormPanel(_ text: String) -> some View {
@@ -3705,6 +3950,7 @@ struct PlayerView: View {
 
     private func togglePlay() {
         guard totalDuration > 0 else { return }
+        cancelClipPreview()
         if engine.isPlaying {
             engine.pause()
         } else {
@@ -3717,12 +3963,14 @@ struct PlayerView: View {
 
     private func skip(_ seconds: Double) {
         guard totalDuration > 0 else { return }
+        cancelClipPreview()
         let target = min(max(0, currentTime + seconds), max(0, totalDuration - 0.05))
         engine.seek(to: target)
     }
 
     private func seek(toFraction fraction: Double) {
         guard totalDuration > 0 else { return }
+        cancelClipPreview()
         let target = min(max(0, fraction), 1) * totalDuration
         engine.seek(to: target)
     }
