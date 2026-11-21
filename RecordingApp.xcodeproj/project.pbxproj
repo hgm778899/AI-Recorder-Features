@@ -102,6 +102,7 @@
 		510F9C7D44861084C078EBBA /* RecordingShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; };
 		51E44CC1099C3DD081AFDA49 /* AudioEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */; };
 		52A20CA9712E12D8A8D63896 /* SummaryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638123F327B1698CFD2DE11 /* SummaryEngine.swift */; };
+		53A4DC4BD33DF865C6E98EA1 /* StatsFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFB95A82EA43A62E6D79568 /* StatsFilter.swift */; };
 		551926BC085A6CF18EE87AF4 /* SmartPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */; };
 		5659FA1924E77ED59622BD1D /* HotwordStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD7DAE692100CD9B3740927 /* HotwordStore.swift */; };
 		56F16ACB80C57C741E7690BF /* FunFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D54D15ED67566C58108F41 /* FunFeatures.swift */; };
@@ -214,6 +215,7 @@
 		BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901E67812A34760428B3987C /* SemanticSearch.swift */; };
 		BB0D754245272243038777DD /* CustomASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = E512CB613F238F28224C2D05 /* CustomASR.swift */; };
 		BB59D403B6F4E68B4912E94A /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
+		BBC8327E87346EBD2E0B0938 /* StatsFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFB95A82EA43A62E6D79568 /* StatsFilter.swift */; };
 		BC81A2C1D64BDD4A1DCAD04E /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22AC22A5CA6B504417045AB8 /* Accessibility.swift */; };
 		BCA035E556842FD9653909E9 /* IOSPolish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D85A30907A076DD6ACFD1E9 /* IOSPolish.swift */; };
 		BCED126D2E64A249F6F0B4D3 /* LLMConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4AF0720CC4273D469B2F73 /* LLMConfig.swift */; };
@@ -472,6 +474,7 @@
 		59314BEB357536EA81437F3D /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		5A0D9D4DF50D305B6DCAFF28 /* TemplateCloudShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateCloudShare.swift; sourceTree = "<group>"; };
 		5A1277108887CFA8FB99B426 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		5BFB95A82EA43A62E6D79568 /* StatsFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsFilter.swift; sourceTree = "<group>"; };
 		5DB1E1037D59ACE9F76E0604 /* VideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoExporter.swift; sourceTree = "<group>"; };
 		5E5DCBC5D7A4D4C03AF3575F /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 		608C00A394EA8A4682813FC3 /* FeishuAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeishuAPI.swift; sourceTree = "<group>"; };
@@ -804,6 +807,7 @@
 				300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */,
 				818D3597C7208F6FDEE3F453 /* SpeechReader.swift */,
 				B777AD696B653BD3912A7326 /* SpeechTranscriber.swift */,
+				5BFB95A82EA43A62E6D79568 /* StatsFilter.swift */,
 				C0F4D2D8C3BB382D98783F1D /* StatsView.swift */,
 				BA6421A3A46B8BD1BC4E0FF4 /* StatusBarController.swift */,
 				528715F0ED0EF1899DE0A189 /* SubtitleFormatSheet.swift */,
@@ -1160,6 +1164,7 @@
 				F545486F5B39A65117A62F28 /* SpeakerNameMatcher.swift in Sources */,
 				D0A78562D3CD41EED128BDCA /* SpeechReader.swift in Sources */,
 				361485BE940B0F696DC97ADC /* SpeechTranscriber.swift in Sources */,
+				BBC8327E87346EBD2E0B0938 /* StatsFilter.swift in Sources */,
 				F28141EE9F31F6FE6E536575 /* StatsView.swift in Sources */,
 				AD4767F21D9D643B738841DB /* StatusBarController.swift in Sources */,
 				6D973D40F6446C3A70A0D7CA /* SubtitleFormatSheet.swift in Sources */,
@@ -1309,6 +1314,7 @@
 				22869F83112A63D7CB714981 /* SpeakerNameMatcher.swift in Sources */,
 				E1DC5C8254F1BD972CF5E059 /* SpeechReader.swift in Sources */,
 				3E53A61C497C5A56BDF964BA /* SpeechTranscriber.swift in Sources */,
+				53A4DC4BD33DF865C6E98EA1 /* StatsFilter.swift in Sources */,
 				7F8E29564F89AC2497B8A71B /* StatsView.swift in Sources */,
 				1E99985AF37043F340BA7BCD /* StatusBarController.swift in Sources */,
 				FF51B83C4122E707FC543D66 /* SubtitleFormatSheet.swift in Sources */,

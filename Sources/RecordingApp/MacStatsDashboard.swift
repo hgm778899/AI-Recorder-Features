@@ -11,6 +11,7 @@ struct MacStatsDashboard: View {
 
     @State private var trendMode: TrendMode = .count
     @State private var rangeDays = 30
+    @State private var filter: StatsFilter?
 
     private enum TrendMode: String, CaseIterable, Identifiable {
         case count, duration
@@ -23,9 +24,29 @@ struct MacStatsDashboard: View {
         }
     }
 
-    private var window: [RecordingStore.Recording] {
+    /// 时间范围内的全部录音
+    private var baseWindow: [RecordingStore.Recording] {
         let cutoff = Calendar.current.date(byAdding: .day, value: -rangeDays, to: Date()) ?? .distantPast
         return store.recordings.filter { $0.createdAt >= cutoff }
+    }
+
+    /// 应用主题 / 说话人筛选后的录音
+    private var window: [RecordingStore.Recording] {
+        guard let filter else { return baseWindow }
+        switch filter {
+        case .tag(let tag):
+            return baseWindow.filter { $0.tags.contains(tag) }
+        case .speaker(let name):
+            return baseWindow.filter { rec in
+                rec.segments.contains { $0.speaker == name }
+            }
+        }
+    }
+
+    private func toggleFilter(_ f: StatsFilter) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            filter = filter == f ? nil : f
+        }
     }
 
     private var totalDuration: TimeInterval {
@@ -51,11 +72,13 @@ struct MacStatsDashboard: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if filter != nil { filterBar }
                     metricsBand
                     HStack(alignment: .top, spacing: 16) {
                         trendCard
                         VStack(spacing: 16) {
                             tagCard
+                            speakerCard
                             storageCard
                             MacCloudStatusView()
                                 .environmentObject(store)
@@ -74,6 +97,8 @@ struct MacStatsDashboard: View {
     /// 用独立排版的导出卡片渲染 PNG，避免直接截屏带上窗口边框
     private func exportImage() {
         let card = MacStatsExportCard(recordings: window,
+                                      allRecordings: baseWindow,
+                                      filterLabel: filter?.label,
                                       rangeDays: rangeDays,
                                       trendMode: trendMode.rawValue,
                                       isLight: theme.isLight,
@@ -173,6 +198,45 @@ struct MacStatsDashboard: View {
         .padding(2)
         .background(Theme.surface(0.05), in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+    }
+
+    // MARK: - 筛选条
+
+    @ViewBuilder
+    private var filterBar: some View {
+        if let filter {
+            HStack(spacing: 8) {
+                Image(systemName: filter.icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(String(format: String(localized: "已筛选：%@"), filter.label))
+                    .font(.system(size: 11, weight: .medium))
+                Text(String(format: String(localized: "%lld 条"), window.count))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.4))
+                Spacer(minLength: 8)
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { self.filter = nil }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("清除筛选")
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundStyle(theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+            .foregroundStyle(theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(theme.accent.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(theme.accent.opacity(0.2), lineWidth: 1)
+            )
+        }
     }
 
     // MARK: - 指标带
@@ -416,11 +480,16 @@ struct MacStatsDashboard: View {
     // MARK: - 主题分布
 
     private var tagCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 4) {
-                Text("主题分布")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.text(0.8))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("主题分布")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.8))
+                    Text("点击标签筛选")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.3))
+                }
                 Spacer(minLength: 4)
                 Text("\(tagStats.count) 个标签")
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -433,29 +502,41 @@ struct MacStatsDashboard: View {
                     .foregroundStyle(Theme.text(0.32))
             } else {
                 let peak = max(tagStats.first?.count ?? 1, 1)
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(tagStats.prefix(7), id: \.name) { item in
-                        HStack(spacing: 8) {
-                            Text(item.name)
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.text(0.65))
-                                .lineLimit(1)
-                                .frame(width: 78, alignment: .leading)
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Theme.surface(0.06))
-                                    Capsule()
-                                        .fill(theme.accent.opacity(0.6))
-                                        .frame(width: max(3, geo.size.width * CGFloat(item.count) / CGFloat(peak)))
+                        let active = filter == .tag(item.name)
+                        Button {
+                            toggleFilter(.tag(item.name))
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(item.name)
+                                    .font(.system(size: 10, weight: active ? .semibold : .regular))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.65))
+                                    .lineLimit(1)
+                                    .frame(width: 78, alignment: .leading)
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Theme.surface(0.06))
+                                        Capsule()
+                                            .fill(theme.accent.opacity(active ? 0.9 : 0.6))
+                                            .frame(width: max(3, geo.size.width * CGFloat(item.count) / CGFloat(peak)))
+                                    }
                                 }
+                                .frame(height: 5)
+                                Text("\(item.count)")
+                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.4))
+                                    .frame(width: 18, alignment: .trailing)
                             }
-                            .frame(height: 5)
-                            Text("\(item.count)")
-                                .font(.system(size: 9, weight: .medium, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.text(0.4))
-                                .frame(width: 18, alignment: .trailing)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(active ? theme.accent.opacity(0.1) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .help(active ? "取消筛选" : "按这个标签筛选")
                     }
                 }
             }
@@ -471,7 +552,7 @@ struct MacStatsDashboard: View {
 
     private var tagStats: [(name: String, count: Int)] {
         var counts: [String: Int] = [:]
-        for rec in window {
+        for rec in baseWindow {
             for tag in rec.tags { counts[tag, default: 0] += 1 }
         }
         return counts.sorted {
@@ -479,6 +560,83 @@ struct MacStatsDashboard: View {
                 ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
                 : $0.value > $1.value
         }.map { (name: $0.key, count: $0.value) }
+    }
+
+    private var speakerStats: [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for rec in baseWindow {
+            let names = Set(rec.segments.compactMap { $0.speaker }.filter { !$0.isEmpty })
+            for name in names { counts[name, default: 0] += 1 }
+        }
+        return counts.sorted {
+            $0.value == $1.value
+                ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
+                : $0.value > $1.value
+        }.map { (name: $0.key, count: $0.value) }
+    }
+
+    // MARK: - 说话人分布
+
+    private var speakerCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("说话人分布")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.8))
+                    Text("点击说话人筛选")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.text(0.3))
+                }
+                Spacer(minLength: 4)
+                Text("\(speakerStats.count) 人")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.3))
+            }
+
+            if speakerStats.isEmpty {
+                Text("还没有说话人分段")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.text(0.32))
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(speakerStats.prefix(5).enumerated()), id: \.element.name) { index, item in
+                        let active = filter == .speaker(item.name)
+                        Button {
+                            toggleFilter(.speaker(item.name))
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(MarkerPalette.color(at: index % MarkerPalette.names.count))
+                                    .frame(width: 6, height: 6)
+                                Text(item.name)
+                                    .font(.system(size: 10, weight: active ? .semibold : .regular))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.65))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text("\(item.count) 条")
+                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.4))
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(active ? theme.accent.opacity(0.1) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(active ? "取消筛选" : "按这个说话人筛选")
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.cardBorder, lineWidth: 1)
+        )
     }
 
     // MARK: - 存储

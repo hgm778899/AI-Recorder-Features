@@ -7,6 +7,8 @@ struct StatsView: View {
     @ObservedObject private var theme = Theme.shared
     /// 趋势图口径：条数 / 时长
     @State private var trendMode: TrendMode = .count
+    /// 主题 / 说话人联动筛选
+    @State private var filter: StatsFilter?
 
     private enum TrendMode: String, CaseIterable, Identifiable {
         case count, duration
@@ -19,17 +21,52 @@ struct StatsView: View {
         }
     }
 
+    /// 最近 30 天的全部录音
+    private var baseWindow: [RecordingStore.Recording] {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast
+        return store.recordings.filter { $0.createdAt >= cutoff }
+    }
+
+    /// 应用主题 / 说话人筛选后的录音
+    private var window: [RecordingStore.Recording] {
+        guard let filter else { return baseWindow }
+        switch filter {
+        case .tag(let tag):
+            return baseWindow.filter { $0.tags.contains(tag) }
+        case .speaker(let name):
+            return baseWindow.filter { rec in
+                rec.segments.contains { $0.speaker == name }
+            }
+        }
+    }
+
+    private func toggleFilter(_ f: StatsFilter) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            filter = filter == f ? nil : f
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 header
+                if filter != nil { filterBar }
                 summaryCard
                 dailyTrend
                 tagDistribution
+                speakerDistribution
                 storageCard
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
+        }
+        .onAppear {
+            // 开发预览：--demo-stats-tag / --demo-stats-speaker 预置筛选
+            if CommandLine.arguments.contains("--demo-stats-tag") {
+                filter = .tag("方言识别")
+            } else if CommandLine.arguments.contains("--demo-stats-speaker") {
+                filter = .speaker("说话人1")
+            }
         }
     }
 
@@ -64,12 +101,51 @@ struct StatsView: View {
         .padding(.top, 12)
     }
 
+    // MARK: - 筛选条
+
+    @ViewBuilder
+    private var filterBar: some View {
+        if let filter {
+            HStack(spacing: 8) {
+                Image(systemName: filter.icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(String(format: String(localized: "已筛选：%@"), filter.label))
+                    .font(.system(size: 11, weight: .medium))
+                Text(String(format: String(localized: "%lld 条"), window.count))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.text(0.4))
+                Spacer(minLength: 8)
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { self.filter = nil }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                        Text("清除筛选")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+            .foregroundStyle(theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(theme.accent.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(theme.accent.opacity(0.2), lineWidth: 1)
+            )
+        }
+    }
+
     // MARK: - 总览
     private var summaryCard: some View {
-        let totalDur = store.recordings.reduce(0.0) { $0 + $1.duration }
-        let totalWords = store.recordings.reduce(0) { $0 + ($1.transcript?.count ?? 0) }
-        let transcribed = store.recordings.filter { !($0.transcript?.isEmpty ?? true) }.count
-        let count = store.recordings.count
+        let totalDur = window.reduce(0.0) { $0 + $1.duration }
+        let totalWords = window.reduce(0) { $0 + ($1.transcript?.count ?? 0) }
+        let transcribed = window.filter { !($0.transcript?.isEmpty ?? true) }.count
+        let count = window.count
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -81,7 +157,7 @@ struct StatsView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text(0.45))
                 Spacer(minLength: 4)
-                if let latest = store.recordings.first {
+                if let latest = window.first {
                     HStack(spacing: 4) {
                         Text("最近一次")
                         Text(latest.createdAt, format: .relative(presentation: .named))
@@ -251,7 +327,7 @@ struct StatsView: View {
         var result: [DayStat] = []
         for offset in (0..<30).reversed() {
             guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { continue }
-            let sameDay = store.recordings.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
+            let sameDay = window.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
             let count = sameDay.count
             let seconds = sameDay.reduce(0.0) { $0 + $1.duration }
             result.append(DayStat(label: fmt.string(from: day),
@@ -263,53 +339,150 @@ struct StatsView: View {
     }
 
     // MARK: - 标签分布
+
     private var tagDistribution: some View {
-        let tags = store.allTags
+        let counts = store.allTags.compactMap { tag -> (String, Int)? in
+            let n = baseWindow.filter { $0.tags.contains(tag) }.count
+            return n > 0 ? (tag, n) : nil
+        }.sorted {
+            $0.1 == $1.1
+                ? $0.0.localizedStandardCompare($1.0) == .orderedAscending
+                : $0.1 > $1.1
+        }
+
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("主题分布")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.text(0.7))
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("主题分布")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.7))
+                    Text("点击标签筛选")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.text(0.32))
+                }
                 Spacer()
-                if !tags.isEmpty {
-                    Text("\(tags.count) 个标签")
+                if !counts.isEmpty {
+                    Text("\(counts.count) 个标签")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(Theme.text(0.35))
                 }
             }
 
-            if tags.isEmpty {
+            if counts.isEmpty {
                 Text("还没有标签 · 试试「自动分主题」")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text(0.3))
             } else {
-                let counts = tags.map { tag in
-                    (tag, store.recordings.filter { $0.tags.contains(tag) }.count)
-                }.sorted { $0.1 > $1.1 }
                 let maxCount = max(counts.first?.1 ?? 1, 1)
-
-                VStack(spacing: 10) {
+                VStack(spacing: 4) {
                     ForEach(counts.prefix(8), id: \.0) { tag, count in
-                        HStack(spacing: 10) {
-                            Text(tag)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Theme.text(0.8))
-                                .frame(width: 88, alignment: .leading)
-                                .lineLimit(1)
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Theme.surface(0.055))
-                                    Capsule()
-                                        .fill(theme.accent.opacity(0.78))
-                                        .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
+                        let active = filter == .tag(tag)
+                        Button {
+                            toggleFilter(.tag(tag))
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(tag)
+                                    .font(.system(size: 11, weight: active ? .semibold : .medium))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.8))
+                                    .frame(width: 88, alignment: .leading)
+                                    .lineLimit(1)
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Theme.surface(0.055))
+                                        Capsule()
+                                            .fill(theme.accent.opacity(active ? 0.95 : 0.78))
+                                            .frame(width: max(4, geo.size.width * CGFloat(count) / CGFloat(maxCount)))
+                                    }
                                 }
+                                .frame(height: 6)
+                                Text("\(count)")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.5))
+                                    .frame(width: 24, alignment: .trailing)
                             }
-                            .frame(height: 6)
-                            Text("\(count)")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Theme.text(0.5))
-                                .frame(width: 24, alignment: .trailing)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(active ? theme.accent.opacity(0.1) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 12)
+    }
+
+    // MARK: - 说话人分布
+
+    private var speakerStats: [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for rec in baseWindow {
+            let names = Set(rec.segments.compactMap { $0.speaker }.filter { !$0.isEmpty })
+            for name in names { counts[name, default: 0] += 1 }
+        }
+        return counts.sorted {
+            $0.value == $1.value
+                ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
+                : $0.value > $1.value
+        }.map { (name: $0.key, count: $0.value) }
+    }
+
+    private var speakerDistribution: some View {
+        let stats = speakerStats
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("说话人分布")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.7))
+                    Text("点击说话人筛选")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.text(0.32))
+                }
+                Spacer()
+                if !stats.isEmpty {
+                    Text("\(stats.count) 人")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.35))
+                }
+            }
+
+            if stats.isEmpty {
+                Text("还没有说话人分段")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text(0.3))
+            } else {
+                VStack(spacing: 4) {
+                    ForEach(stats.prefix(6), id: \.name) { item in
+                        let active = filter == .speaker(item.name)
+                        let colorIndex = store.allSpeakers.firstIndex(of: item.name) ?? 0
+                        Button {
+                            toggleFilter(.speaker(item.name))
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(MarkerPalette.color(at: colorIndex % MarkerPalette.names.count))
+                                    .frame(width: 7, height: 7)
+                                Text(item.name)
+                                    .font(.system(size: 11, weight: active ? .semibold : .medium))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.8))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text("\(item.count) 条")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(active ? theme.accent : Theme.text(0.5))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(active ? theme.accent.opacity(0.1) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -321,6 +494,7 @@ struct StatsView: View {
 
     // MARK: - 存储
     private var storageCard: some View {
+        // 存储卡片展示整库占用，不随统计筛选变化
         let totalSize = store.recordings.reduce(Int64(0)) { $0 + $1.byteSize }
         let trashSize = store.trash.reduce(Int64(0)) { $0 + $1.byteSize }
         return HStack(spacing: 12) {

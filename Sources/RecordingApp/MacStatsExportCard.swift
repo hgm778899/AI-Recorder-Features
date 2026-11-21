@@ -4,6 +4,10 @@ import SwiftUI
 /// 统计页导出卡片：为分享/归档单独排版，不依赖屏幕截图。
 struct MacStatsExportCard: View {
     let recordings: [RecordingStore.Recording]
+    /// 未筛选的全量录音，用于导出时仍展示完整主题分布
+    var allRecordings: [RecordingStore.Recording]? = nil
+    /// 当前筛选条件（仅用于标题标注）
+    var filterLabel: String? = nil
     let rangeDays: Int
     let trendMode: String
     let isLight: Bool
@@ -27,7 +31,9 @@ struct MacStatsExportCard: View {
 
     private var tagStats: [(name: String, count: Int)] {
         var counts: [String: Int] = [:]
-        for rec in recordings { for tag in rec.tags { counts[tag, default: 0] += 1 } }
+        for rec in (allRecordings ?? recordings) {
+            for tag in rec.tags { counts[tag, default: 0] += 1 }
+        }
         return counts.sorted {
             $0.value == $1.value
                 ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
@@ -88,12 +94,19 @@ struct MacStatsExportCard: View {
                 Text("录音统计")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(textColor)
-                Text(String(format: String(localized: "最近 %lld 天"), rangeDays)
-                     + " · "
-                     + (trendMode == "count" ? String(localized: "按条数")
-                                             : String(localized: "按时长")))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(textColor.opacity(0.42))
+                HStack(spacing: 4) {
+                    Text(String(format: String(localized: "最近 %lld 天"), rangeDays)
+                         + " · "
+                         + (trendMode == "count" ? String(localized: "按条数")
+                                                 : String(localized: "按时长")))
+                    if let filterLabel {
+                        Text("·")
+                        Text(String(format: String(localized: "筛选：%@"), filterLabel))
+                            .foregroundStyle(accent.opacity(0.8))
+                    }
+                }
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(textColor.opacity(0.42))
             }
             Spacer(minLength: 12)
             Text(Date().formatted(.dateTime.year().month().day()))
