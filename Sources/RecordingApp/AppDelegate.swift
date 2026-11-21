@@ -33,6 +33,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 rec.pinned = false
                 items.append(rec)
             }
+            // 开发预览：--manual-order 演示手动排序（顺序与时间不同）
+            if CommandLine.arguments.contains("--manual-order") {
+                let order = [3, 0, 7, 1, 6, 2, 5, 4]
+                for (idx, pos) in order.enumerated() where pos < items.count {
+                    items[pos].manualOrder = idx
+                }
+                UserDefaults.standard.set("manual", forKey: "list.sortOrder")
+            }
             store.recordings = items
         }
 

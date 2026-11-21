@@ -7,14 +7,47 @@ import AppKit
 
 /// 列表排序方式
 private enum SortOrder: String, CaseIterable, Identifiable {
-    case date, duration, size
+    case date, duration, size, manual
     var id: String { rawValue }
     var title: String {
         switch self {
         case .date: return String(localized: "按时间")
         case .duration: return String(localized: "按时长")
         case .size: return String(localized: "按大小")
+        case .manual: return String(localized: "手动排序")
         }
+    }
+}
+
+/// 手动排序的拖放代理：只接受同一「置顶 / 普通」分组内的行
+private struct ManualReorderDropDelegate: DropDelegate {
+    let targetID: UUID
+    let targetPinned: Bool
+    let draggingID: UUID?
+    let draggingPinned: Bool?
+    let onTarget: (UUID?) -> Void
+    let onDrop: (UUID) -> Bool
+
+    func validateDrop(info: DropInfo) -> Bool {
+        guard let draggingID, draggingID != targetID,
+              let draggingPinned, draggingPinned == targetPinned else { return false }
+        return info.hasItemsConforming(to: [.fileURL, .text])
+    }
+
+    func dropEntered(info: DropInfo) {
+        guard validateDrop(info: info) else { return }
+        onTarget(targetID)
+    }
+
+    func dropExited(info: DropInfo) {
+        onTarget(nil)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard validateDrop(info: info), let draggingID else { return false }
+        let handled = onDrop(draggingID)
+        onTarget(nil)
+        return handled
     }
 }
 
@@ -45,7 +78,11 @@ struct RecordingsListView: View {
     // 拖拽
     @State private var isDropTarget = false
     @State private var toast: String?
-    @State private var sortOrder: SortOrder = .date
+    @State private var sortOrder: SortOrder =
+        SortOrder(rawValue: UserDefaults.standard.string(forKey: "list.sortOrder") ?? "") ?? .date
+    /// 正在拖动的行与当前悬停的目标行（手动排序）
+    @State private var draggingID: UUID?
+    @State private var dropTargetID: UUID?
     @State private var filterTag: String? = nil
     @State private var filterSpeaker: String? = nil
     @State private var subtitleFormatTarget: RecordingStore.Recording? = nil
@@ -195,6 +232,19 @@ struct RecordingsListView: View {
         }
         .onChange(of: pipeline.progress) { _, p in
             batchBusy = p.isEmpty ? nil : p
+        }
+        .onChange(of: sortOrder) { _, order in
+            UserDefaults.standard.set(order.rawValue, forKey: "list.sortOrder")
+            updateWindowDragPolicy()
+        }
+        .onAppear { updateWindowDragPolicy() }
+        .onDisappear {
+            #if os(macOS)
+            // 离开列表页时恢复窗口背景拖动
+            for w in NSApp.windows where w.title == "AI录音" {
+                w.isMovableByWindowBackground = true
+            }
+            #endif
         }
         .onChange(of: query) { _, _ in
             recomputeSemantic()
@@ -1359,6 +1409,9 @@ struct RecordingsListView: View {
         let groups = groupedRecordings
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
+                if manualReorderEnabled {
+                    manualOrderHint
+                }
                 ForEach(groups, id: \.0) { group in
                     Text(group.0)
                         .font(.system(size: 12, weight: .semibold))
@@ -1369,17 +1422,17 @@ struct RecordingsListView: View {
                     ForEach(group.1) { rec in
                         #if os(iOS)
                         if selectMode {
-                            recordingRow(rec)
+                            interactiveRecordingRow(rec)
                         } else {
                             SwipeRow(pinTitle: rec.pinned ? "取消置顶" : "置顶",
                                      pinColor: Color.orange.opacity(0.9),
                                      onPin: { store.togglePin(rec) },
                                      onDelete: { pendingDelete = rec }) {
-                                recordingRow(rec)
+                                interactiveRecordingRow(rec)
                             }
                         }
                         #else
-                        recordingRow(rec)
+                        interactiveRecordingRow(rec)
                         #endif
                     }
                 }
@@ -1393,6 +1446,145 @@ struct RecordingsListView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 20)
+            // 拖到列表空白处松手时清掉拖拽状态，避免行一直保持半透明
+            .onDrop(of: [.fileURL, .text], isTargeted: nil) { _ in
+                draggingID = nil
+                dropTargetID = nil
+                return false
+            }
+        }
+    }
+
+    /// 手动排序时临时关闭「拖动窗口背景移动窗口」，
+    /// 否则 AppKit 会把行拖拽识别成移动窗口。
+    private func updateWindowDragPolicy() {
+        #if os(macOS)
+        let allowWindowDrag = sortOrder != .manual
+        for w in NSApp.windows where w.title == "AI录音" {
+            w.isMovableByWindowBackground = allowWindowDrag
+        }
+        #endif
+    }
+
+    /// 手动排序是否可用：只在未筛选的完整列表里允许拖动，避免筛选状态下顺序错乱
+    private var manualReorderEnabled: Bool {
+        sortOrder == .manual
+            && !showingTrash
+            && !selectMode
+            && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && filterTag == nil
+            && filterSpeaker == nil
+    }
+
+    private var manualOrderHint: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "hand.draw")
+                .font(.system(size: 10, weight: .medium))
+            Text("拖动任意一行调整顺序，顺序会自动保存")
+                .font(.system(size: 10))
+            Spacer(minLength: 6)
+            Button {
+                store.clearManualOrder()
+                withAnimation(.easeOut(duration: 0.2)) { sortOrder = .date }
+                showToast(String(localized: "已恢复按时间排序"))
+            } label: {
+                Text("按时间重排")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(theme.accent)
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(Theme.text(0.4))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Theme.surface(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Theme.hairline, lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func interactiveRecordingRow(_ rec: RecordingStore.Recording) -> some View {
+        if manualReorderEnabled {
+            recordingRow(rec)
+                .opacity(draggingID == rec.id ? 0.35 : 1)
+                .overlay(alignment: .top) {
+                    if dropTargetID == rec.id, draggingID != rec.id {
+                        Capsule()
+                            .fill(theme.accent)
+                            .frame(height: 2)
+                            .padding(.horizontal, 2)
+                            .offset(y: -5)
+                    }
+                }
+                .onDrag {
+                    withAnimation(.easeOut(duration: 0.12)) { draggingID = rec.id }
+                    dropTargetID = nil
+                    // 优先给文件载荷：手动排序时也能直接拖到访达导出
+                    return NSItemProvider(contentsOf: rec.url)
+                        ?? NSItemProvider(object: rec.id.uuidString as NSString)
+                }
+                .onDrop(of: [.fileURL, .text], delegate: ManualReorderDropDelegate(
+                    targetID: rec.id,
+                    targetPinned: rec.pinned,
+                    draggingID: draggingID,
+                    draggingPinned: draggingID.flatMap { id in
+                        store.recordings.first(where: { $0.id == id })?.pinned
+                    },
+                    onTarget: { target in
+                        if dropTargetID != target { dropTargetID = target }
+                    },
+                    onDrop: { id in
+                        moveManualOrder(dragging: id, to: rec.id)
+                        return true
+                    }
+                ))
+        } else {
+            #if os(macOS)
+            // 拖到访达 / 其它 App 直接导出音频文件（手动排序时让位给重排拖拽）
+            recordingRow(rec)
+                .draggable(rec.url) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                        Text(rec.title)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.text(0.8))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Theme.hairline, lineWidth: 1)
+                    )
+                }
+            #else
+            recordingRow(rec)
+            #endif
+        }
+    }
+
+    /// 把拖动行移动到目标行位置，并立刻写入持久化顺序
+    private func moveManualOrder(dragging: UUID, to target: UUID) {
+        var items = sortedItems
+        guard let from = items.firstIndex(where: { $0.id == dragging }),
+              let to = items.firstIndex(where: { $0.id == target }),
+              from != to,
+              items[from].pinned == items[to].pinned else {
+            draggingID = nil
+            dropTargetID = nil
+            return
+        }
+        let item = items.remove(at: from)
+        items.insert(item, at: to)
+        store.setManualOrder(items)
+        withAnimation(.easeOut(duration: 0.18)) {
+            draggingID = nil
+            dropTargetID = nil
         }
     }
 
@@ -1403,6 +1595,7 @@ struct RecordingsListView: View {
             waveform: store.thumbnails[rec.id],
             selectMode: selectMode,
             isSelected: selection.contains(rec.id) || macPreviewID == rec.id,
+            showsReorderGrip: manualReorderEnabled,
             onOpen: { selected = rec },
             onOpenInNewWindow: {
                 #if os(macOS)
@@ -1488,12 +1681,38 @@ struct RecordingsListView: View {
         case .date: return items.sorted { $0.createdAt > $1.createdAt }
         case .duration: return items.sorted { $0.duration > $1.duration }
         case .size: return items.sorted { $0.byteSize > $1.byteSize }
+        case .manual:
+            return items.sorted { a, b in
+                // 置顶始终在普通录音之前
+                if a.pinned != b.pinned { return a.pinned }
+                switch (a.manualOrder, b.manualOrder) {
+                case let (x?, y?):
+                    if x != y { return x < y }
+                case (nil, .some):
+                    return true   // 新录音还没手动排过，先放最前
+                case (.some, nil):
+                    return false
+                default:
+                    break
+                }
+                return a.createdAt > b.createdAt
+            }
         }
     }
 
     private var groupedRecordings: [(String, [RecordingStore.Recording])] {
         let items = sortedItems
         guard !items.isEmpty else { return [] }
+
+        // 手动排序：取消日期分组，否则拖拽跨组会破坏顺序
+        if sortOrder == .manual {
+            var manualGroups: [(String, [RecordingStore.Recording])] = []
+            let pinned = items.filter { $0.pinned }
+            if !pinned.isEmpty { manualGroups.append(("置顶", pinned)) }
+            let rest = items.filter { !$0.pinned }
+            if !rest.isEmpty { manualGroups.append(("自定义顺序", rest)) }
+            return manualGroups
+        }
 
         var groups: [(String, [RecordingStore.Recording])] = []
         let pinned = items.filter { $0.pinned }
@@ -1986,6 +2205,8 @@ private struct RecordingRow: View {
     let waveform: [Float]?
     let selectMode: Bool
     let isSelected: Bool
+    /// 手动排序模式下显示拖拽手柄
+    var showsReorderGrip: Bool = false
     /// 双击打开（macOS 双栏模式下用于进播放页）
     var onOpen: (() -> Void)? = nil
     /// 在新窗口打开（macOS 多窗口对照）
@@ -2069,9 +2290,11 @@ private struct RecordingRow: View {
             Spacer(minLength: 6)
 
             if !selectMode {
-                Image(systemName: "play.circle")
-                    .font(.system(size: 19, weight: .light))
+                Image(systemName: showsReorderGrip ? "line.3.horizontal" : "play.circle")
+                    .font(.system(size: showsReorderGrip ? 13 : 19,
+                                  weight: showsReorderGrip ? .semibold : .light))
                     .foregroundStyle(Theme.text(hovering ? 0.6 : 0.3))
+                    .frame(width: 20)
             }
         }
         .padding(.horizontal, 14)
@@ -2096,27 +2319,6 @@ private struct RecordingRow: View {
         .highPriorityGesture(TapGesture().onEnded { _ in onTap() })
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
-        #if os(macOS)
-        // 拖到访达 / 其它 App 直接导出音频文件
-        .draggable(recording.url) {
-            HStack(spacing: 6) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(theme.accent)
-                Text(recording.title)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.text(0.8))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
-            )
-        }
-        #endif
         .contextMenu {
             Button("播放") { onTap() }
             #if os(macOS)

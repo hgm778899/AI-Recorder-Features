@@ -21,6 +21,8 @@ struct ItemMeta: Codable {
     var transcript: String?
     var markers: [RecordingMarker]?
     var pinned: Bool?
+    /// 手动排序位置（越小越靠前；nil = 还没手动排过）
+    var manualOrder: Int?
     var segments: [TranscriptSegment]?
     var mood: String?
     var tags: [String]?
@@ -35,6 +37,7 @@ struct ItemMeta: Codable {
          transcript: String? = nil,
          markers: [RecordingMarker]? = nil,
          pinned: Bool? = nil,
+         manualOrder: Int? = nil,
          segments: [TranscriptSegment]? = nil,
          mood: String? = nil,
          tags: [String]? = nil,
@@ -47,6 +50,7 @@ struct ItemMeta: Codable {
         self.transcript = transcript
         self.markers = markers
         self.pinned = pinned
+        self.manualOrder = manualOrder
         self.segments = segments
         self.mood = mood
         self.tags = tags
@@ -64,6 +68,7 @@ struct ItemMeta: Codable {
         transcript = try c.decodeIfPresent(String.self, forKey: .transcript)
         markers = try c.decodeIfPresent([RecordingMarker].self, forKey: .markers)
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned)
+        manualOrder = try c.decodeIfPresent(Int.self, forKey: .manualOrder)
         segments = try c.decodeIfPresent([TranscriptSegment].self, forKey: .segments)
         mood = try c.decodeIfPresent(String.self, forKey: .mood)
         tags = try c.decodeIfPresent([String].self, forKey: .tags)
@@ -94,6 +99,8 @@ final class RecordingStore: ObservableObject {
         var transcript: String?
         var markers: [RecordingMarker]
         var pinned: Bool = false
+        /// 手动排序位置（列表切到「手动排序」时使用）
+        var manualOrder: Int? = nil
         var segments: [TranscriptSegment] = []
         var mood: String? = nil
         var tags: [String] = []
@@ -453,6 +460,39 @@ final class RecordingStore: ObservableObject {
         meta[recording.baseName] = m
         saveMeta()
         cloudPush(recordings[i])
+    }
+
+    /// 保存手动排序：按给定顺序写入每条录音的 manualOrder。
+    /// 用文件名做键，因为 Recording.id 每次启动都会重新生成。
+    func setManualOrder(_ ordered: [Recording]) {
+        var changed = false
+        for (index, rec) in ordered.enumerated() {
+            if let i = recordings.firstIndex(where: { $0.id == rec.id }) {
+                if recordings[i].manualOrder != index {
+                    recordings[i].manualOrder = index
+                }
+            }
+            var m = meta[rec.baseName] ?? ItemMeta()
+            if m.manualOrder != index {
+                m.manualOrder = index
+                meta[rec.baseName] = m
+                changed = true
+            }
+        }
+        if changed { saveMeta() }
+    }
+
+    /// 清除手动顺序（恢复按时间浏览时用）
+    func clearManualOrder() {
+        for i in recordings.indices { recordings[i].manualOrder = nil }
+        var changed = false
+        for key in meta.keys {
+            if meta[key]?.manualOrder != nil {
+                meta[key]?.manualOrder = nil
+                changed = true
+            }
+        }
+        if changed { saveMeta() }
     }
 
     func addMarker(_ time: Double, for recording: Recording) {
@@ -1047,6 +1087,7 @@ final class RecordingStore: ObservableObject {
                 transcript: m?.transcript,
                 markers: m?.markers ?? [],
                 pinned: m?.pinned ?? false,
+                manualOrder: m?.manualOrder,
                 segments: m?.segments ?? [],
                 mood: m?.mood,
                 tags: m?.tags ?? [],

@@ -121,6 +121,14 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
                 rec.pinned = false
                 items.append(rec)
             }
+            // 手动排序快照：顺序与时间不同，便于检查拖拽态排版
+            if variant == "manual-list" {
+                let order = [3, 0, 7, 1, 9, 2, 11, 4, 8, 5, 10, 6]
+                for (idx, pos) in order.enumerated() where pos < items.count {
+                    items[pos].manualOrder = idx
+                }
+                UserDefaults.standard.set("manual", forKey: "list.sortOrder")
+            }
             store.recordings = items
             // 生成缩略图，便于检查预览栏波形排版
             for rec in items {
@@ -136,7 +144,7 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
 
         let base: AnyView
         switch variant {
-        case "list":
+        case "list", "manual-list":
             base = AnyView(RecordingsListView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
         case "player":
             if let first = store.recordings.first {
