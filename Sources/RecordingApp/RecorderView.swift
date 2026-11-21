@@ -12,6 +12,7 @@ struct RecorderView: View {
     @StateObject private var voiceCommander = VoiceCommander()
     @StateObject private var keywordWatcher = KeywordMarkerWatcher()
     @StateObject private var liveNotes = LiveNotesCollector()
+    @ObservedObject private var sceneStore = ScenePresetStore.shared
     @State private var showLiveCaptions = false
     @State private var showTeleprompter = false
     @State private var showLiveSummary = false
@@ -24,6 +25,8 @@ struct RecorderView: View {
     @State private var lastKeywordHit: String? = nil
     /// 最近一次语音结构化指令（用于录音时提示）
     @State private var lastVoiceCommand: String? = nil
+    /// 当前生效的场景预设 id（用于场景条高亮）
+    @State private var activeSceneID: String?
 
     var body: some View {
         ZStack {
@@ -352,6 +355,7 @@ struct RecorderView: View {
                 Divider().overlay(Theme.cardBorder)
 
                 VStack(spacing: 0) {
+                    macSceneStrip
                     GeometryReader { geo in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
@@ -446,6 +450,60 @@ struct RecorderView: View {
         .padding(.bottom, 14)
     }
 
+    /// Mac 场景条：一排可直接点的预设，比菜单快
+    private var macSceneStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Text("场景")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.text(0.32))
+                    .padding(.trailing, 2)
+
+                ForEach(sceneStore.presets) { preset in
+                    let on = activeSceneID == preset.id
+                    Button {
+                        applyScene(preset)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: preset.icon)
+                                .font(.system(size: 9, weight: .medium))
+                            Text(preset.name)
+                                .font(.system(size: 10, weight: activeSceneID == preset.id ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? theme.accent : Theme.text(0.6))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule().fill(on ? theme.accent.opacity(0.12) : Theme.surface(0.05))
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(on ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                   lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help(preset.name)
+                }
+
+                Button {
+                    showSceneManager = true
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(Theme.text(0.4))
+                        .frame(width: 22, height: 22)
+                        .background(Theme.surface(0.05), in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help("管理场景预设")
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 2)
+            .padding(.bottom, 10)
+        }
+    }
+
     private var macRecorderPanel: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 16) {
@@ -492,17 +550,18 @@ struct RecorderView: View {
                          duration: recorder.durationSeconds,
                          markers: recorder.markerItems)
                 .frame(minHeight: 190, maxHeight: .infinity)
-                .overlay {
-                    // 没有输入电平时给出说明，避免一条虚线看起来像故障
+                .overlay(alignment: .top) {
+                    // 没有输入电平时给出说明，放在波形上方避免压住波形
                     if recorder.meter.waveform.allSatisfy({ $0 == 0 }) {
                         Text(recorder.isRecording
                              ? LocalizedStringKey("正在等待输入信号…")
                              : LocalizedStringKey("点按开始录音，波形会实时出现"))
                             .font(.system(size: 10))
-                            .foregroundStyle(Theme.text(0.32))
+                            .foregroundStyle(Theme.text(0.3))
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Theme.pageBackground.opacity(0.9), in: Capsule())
+                            .padding(.vertical, 3)
+                            .background(Theme.pageBackground.opacity(0.92), in: Capsule())
+                            .padding(.top, 6)
                             .allowsHitTesting(false)
                     }
                 }
@@ -782,6 +841,7 @@ struct RecorderView: View {
 
     /// 应用场景预设：一次性切换录音时的各项开关
     private func applyScene(_ preset: ScenePreset) {
+        activeSceneID = preset.id
         recorder.enableAGC = preset.enableAGC
         recorder.segmentEvery = preset.segmentEvery > 0 ? preset.segmentEvery : nil
         recorder.segmentBySilence = preset.segmentBySilence
