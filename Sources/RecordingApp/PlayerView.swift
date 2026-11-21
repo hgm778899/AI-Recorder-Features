@@ -350,6 +350,12 @@ struct PlayerView: View {
                     exportCover()
                 }
             }
+            // 开发预览：--demo-covers 自动导出三种尺寸封面
+            if CommandLine.arguments.contains("--demo-covers") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                    exportAllCovers()
+                }
+            }
             // 开发预览：--demo-find 预填搜索词，验证全文搜索面板
             if CommandLine.arguments.contains("--demo-find") {
                 findQuery = "方言"
@@ -2084,27 +2090,16 @@ struct PlayerView: View {
     }
 
     private func exportCover() {
+        let coverFormat = VideoExporter.CoverFormat.from(video: videoFormat)
         guard let cg = VideoExporter.coverImage(title: recording.title,
                                                 subtitle: videoMeta,
-                                                format: videoFormat,
+                                                coverFormat: coverFormat,
                                                 style: videoStyle,
-                                                accent: theme.accent) else {
+                                                accent: theme.accent),
+              let png = encodePNG(cg) else {
             errorText = String(localized: "封面生成失败")
             return
         }
-
-        #if os(macOS)
-        let rep = NSBitmapImageRep(cgImage: cg)
-        guard let png = rep.representation(using: .png, properties: [:]) else {
-            errorText = String(localized: "封面生成失败")
-            return
-        }
-        #else
-        guard let png = UIImage(cgImage: cg).pngData() else {
-            errorText = String(localized: "封面生成失败")
-            return
-        }
-        #endif
 
         let dest = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(recording.baseName)-封面.png")
@@ -2114,6 +2109,51 @@ struct PlayerView: View {
         } catch {
             errorText = error.localizedDescription
         }
+    }
+
+    private func exportAllCovers() {
+        var urls: [URL] = []
+        for format in VideoExporter.CoverFormat.allCases {
+            guard let cg = VideoExporter.coverImage(title: recording.title,
+                                                    subtitle: videoMeta,
+                                                    coverFormat: format,
+                                                    style: videoStyle,
+                                                    accent: theme.accent),
+                  let png = encodePNG(cg) else {
+                errorText = String(localized: "封面生成失败")
+                return
+            }
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(recording.baseName)-封面-\(format.fileSuffix).png")
+            do {
+                try png.write(to: dest)
+                urls.append(dest)
+            } catch {
+                errorText = error.localizedDescription
+                return
+            }
+        }
+        shareFiles(urls)
+    }
+
+    private func encodePNG(_ cg: CGImage) -> Data? {
+        #if os(macOS)
+        return NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])
+        #else
+        return UIImage(cgImage: cg).pngData()
+        #endif
+    }
+
+    private func shareFiles(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        #if os(iOS)
+        let vc = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first?.windows.first?
+            .rootViewController?.present(vc, animated: true)
+        #elseif os(macOS)
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+        #endif
     }
 
     // MARK: - 转写语言选择
@@ -2387,6 +2427,9 @@ struct PlayerView: View {
                 Section("封面") {
                     Button { exportCover() } label: {
                         Label("导出封面 PNG", systemImage: "photo")
+                    }
+                    Button { exportAllCovers() } label: {
+                        Label("导出全部尺寸（3 张）", systemImage: "square.grid.2x2")
                     }
                 }
             } label: {

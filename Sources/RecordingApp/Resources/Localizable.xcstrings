@@ -19664,6 +19664,38 @@
           }
         }
       }
+    },
+    "方图 1:1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Square 1:1"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方图 1:1"
+          }
+        }
+      }
+    },
+    "导出全部尺寸（3 张）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export all sizes (3)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出全部尺寸（3 张）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

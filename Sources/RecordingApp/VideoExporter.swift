@@ -35,6 +35,41 @@ enum VideoExporter {
         }
     }
 
+    /// 封面尺寸：与视频格式分开，方图只用于封面
+    enum CoverFormat: String, CaseIterable, Identifiable {
+        case portrait, landscape, square
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .portrait: return String(localized: "竖版 9:16")
+            case .landscape: return String(localized: "横版 16:9")
+            case .square: return String(localized: "方图 1:1")
+            }
+        }
+
+        var fileSuffix: String {
+            switch self {
+            case .portrait: return "9x16"
+            case .landscape: return "16x9"
+            case .square: return "1x1"
+            }
+        }
+
+        var config: Config {
+            switch self {
+            case .portrait: return Config(width: 1080, height: 1920)
+            case .landscape: return Config(width: 1280, height: 720)
+            case .square: return Config(width: 1080, height: 1080)
+            }
+        }
+
+        static func from(video: Format) -> CoverFormat {
+            video == .portrait ? .portrait : .landscape
+        }
+    }
+
     struct Config {
         var width: Int
         var height: Int
@@ -53,7 +88,14 @@ enum VideoExporter {
             }
         }
 
+        init(width: Int, height: Int, fps: Int = 24) {
+            self.width = width
+            self.height = height
+            self.fps = fps
+        }
+
         var isPortrait: Bool { height > width }
+        var isSquare: Bool { width == height }
     }
 
     // MARK: - 样式
@@ -432,10 +474,10 @@ enum VideoExporter {
     /// 把片头标题卡渲染成一张 PNG 用的封面图（竖版/横版跟随视频格式）。
     static func coverImage(title: String,
                            subtitle: String,
-                           format: Format = .current,
+                           coverFormat: CoverFormat = .portrait,
                            style: Style = .current,
                            accent: Color = Color(red: 0.95, green: 0.27, blue: 0.52)) -> CGImage? {
-        let cfg = format.config
+        let cfg = coverFormat.config
         let introDuration = 1.6
         guard let pixel = makeIntroFrame(t: introDuration / 2,
                                          duration: introDuration,
@@ -503,17 +545,18 @@ enum VideoExporter {
             cg.saveGState()
             cg.setAlpha(alpha)
 
+            let isSquare = cfg.isSquare
             drawTextCentered("AI录音", centerX: w / 2,
                              y: h * (cfg.isPortrait ? 0.78 : 0.74),
-                             fontSize: cfg.isPortrait ? 24 : 17,
+                             fontSize: cfg.isPortrait ? 24 : (isSquare ? 22 : 17),
                              color: accent, weight: "HelveticaNeue-Bold", in: cg)
 
             cg.setFillColor(accent)
             cg.fill(CGRect(x: w / 2 - 30, y: h * (cfg.isPortrait ? 0.735 : 0.69),
                            width: 60, height: 4))
 
-            let titleFont: CGFloat = cfg.isPortrait ? 64 : 44
-            let side: CGFloat = cfg.isPortrait ? 110 : 90
+            let titleFont: CGFloat = cfg.isPortrait ? 64 : (isSquare ? 58 : 44)
+            let side: CGFloat = cfg.isPortrait ? 110 : (isSquare ? 100 : 90)
             let titleWidth = w - side * 2
             let titleTop = h * (cfg.isPortrait ? 0.63 : 0.61)
             let titleHeight = drawWrapped(title, x: side, top: titleTop, width: titleWidth,
@@ -523,13 +566,13 @@ enum VideoExporter {
 
             drawTextCentered(subtitle, centerX: w / 2,
                              y: titleTop - titleHeight - 42,
-                             fontSize: cfg.isPortrait ? 20 : 14,
+                             fontSize: cfg.isPortrait ? 20 : (isSquare ? 18 : 14),
                              color: style.secondary,
                              weight: "HelveticaNeue-Medium", in: cg)
 
             drawTextCentered("本地优先 · 仅存本机", centerX: w / 2,
-                             y: h * (cfg.isPortrait ? 0.13 : 0.12),
-                             fontSize: cfg.isPortrait ? 17 : 12,
+                             y: h * (cfg.isPortrait ? 0.13 : (isSquare ? 0.14 : 0.12)),
+                             fontSize: cfg.isPortrait ? 17 : (isSquare ? 16 : 12),
                              color: style.secondary,
                              weight: "HelveticaNeue-Medium", in: cg)
             cg.restoreGState()
