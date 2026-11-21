@@ -18736,6 +18736,134 @@
           }
         }
       }
+    },
+    "高光片段库": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlight Clip Library"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高光片段库"
+          }
+        }
+      }
+    },
+    "%lld 条录音 · %lld 个片段 · 共 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld recordings · %lld clips · %@ total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条录音 · %lld 个片段 · 共 %@"
+          }
+        }
+      }
+    },
+    "还没有收藏片段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved clips yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有收藏片段"
+          }
+        }
+      }
+    },
+    "在播放器里设好 A-B 后点「收藏片段」，就能在这里跨录音合成高光。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set A and B in the player and tap Save Clip. Then combine clips across recordings here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在播放器里设好 A-B 后点「收藏片段」，就能在这里跨录音合成高光。"
+          }
+        }
+      }
+    },
+    "已选 %lld 个 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %lld 个 · %@"
+          }
+        }
+      }
+    },
+    "把 %lld 个收藏片段（%lld 条录音）合成一条新录音，约 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combine %lld saved clips from %lld recordings into a new recording, about %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 %lld 个收藏片段（%lld 条录音）合成一条新录音，约 %@"
+          }
+        }
+      }
+    },
+    "高光合集 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlight Reel · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高光合集 · %@"
+          }
+        }
+      }
+    },
+    "没有可合成的片段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No clips to combine"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可合成的片段"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

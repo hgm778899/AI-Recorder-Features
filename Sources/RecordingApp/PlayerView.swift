@@ -2617,9 +2617,8 @@ struct PlayerView: View {
         compilingClips = true
         busyText = String(localized: "正在合成高光录音…")
         errorText = nil
-        let srcURL = recording.url
-        let srcSegments = segments
-        let baseName = recording.baseName
+        let sources = ordered.map { ClipSource(recording: recording, clip: $0) }
+        let fileBase = "\(recording.baseName)-高光"
 
         Task {
             defer {
@@ -2627,58 +2626,19 @@ struct PlayerView: View {
                 compilingClips = false
             }
             do {
-                var parts: [URL] = []
-                var newSegments: [TranscriptSegment] = []
-                var newMarkers: [RecordingMarker] = []
-                var offset: Double = 0
-                let total = ordered.reduce(0) { $0 + $1.duration }
-
-                for clip in ordered {
-                    let part = try await AudioEditor.trim(url: srcURL, from: clip.start, to: clip.end)
-                    parts.append(part)
-                    for seg in srcSegments where seg.time >= clip.start && seg.time < clip.end {
-                        newSegments.append(TranscriptSegment(
-                            time: offset + (seg.time - clip.start),
-                            text: seg.text,
-                            speaker: seg.speaker
-                        ))
-                    }
-                    newMarkers.append(RecordingMarker(time: offset, name: clip.name))
-                    offset += clip.duration
-                }
-
-                let merged = parts.count == 1
-                    ? parts[0]
-                    : try await AudioEditor.merge(urls: parts)
-
-                let named = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("\(baseName)-高光")
-                    .appendingPathExtension(merged.pathExtension.isEmpty ? "m4a" : merged.pathExtension)
-                try? FileManager.default.removeItem(at: named)
-                try FileManager.default.moveItem(at: merged, to: named)
-
-                let transcriptText = newSegments.isEmpty ? nil : newSegments.map { seg in
-                    if let sp = seg.speaker, !sp.isEmpty { return "[\(sp)] \(seg.text)" }
-                    return seg.text
-                }.joined(separator: "\n")
-
+                let output = try await ClipCompiler.compile(sources, fileBase: fileBase)
                 guard let saved = store.saveCompilation(
-                    url: named,
+                    url: output.url,
                     title: title,
-                    duration: total,
-                    transcript: transcriptText,
-                    segments: newSegments,
-                    markers: newMarkers
+                    duration: output.duration,
+                    transcript: output.transcript,
+                    segments: output.segments,
+                    markers: output.markers
                 ) else {
-                    try? FileManager.default.removeItem(at: named)
+                    try? FileManager.default.removeItem(at: output.url)
                     errorText = String(localized: "高光合成失败")
                     showToast(String(localized: "高光合成失败"))
                     return
-                }
-
-                // 清理裁剪出的临时片段（合并后的文件已入库）
-                for part in parts where part.path != named.path {
-                    try? FileManager.default.removeItem(at: part)
                 }
                 showToast(String(format: String(localized: "已生成高光录音「%@」"), saved.title))
             } catch {

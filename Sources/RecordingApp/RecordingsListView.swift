@@ -69,6 +69,8 @@ struct RecordingsListView: View {
     @State private var query = ""
     @State private var showingTrash = false
     @State private var importing = false
+    /// 跨录音高光片段库
+    @State private var showClipLibrary = false
 
     // 多选与批量
     @State private var selectMode = false
@@ -271,6 +273,21 @@ struct RecordingsListView: View {
             SpeakerClusterSheet()
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showClipLibrary) {
+            GlobalClipLibrarySheet { saved in
+                showToast(String(format: String(localized: "已生成高光录音「%@」"), saved.title))
+                #if os(macOS)
+                withAnimation(.easeOut(duration: 0.2)) { macPreviewID = saved.id }
+                #else
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { selected = saved }
+                #endif
+            }
+            .environmentObject(store)
+            #if os(iOS)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            #endif
+        }
         .onReceive(NotificationCenter.default.publisher(for: .macPreviewRecording)) { note in
             guard let id = note.object as? UUID else { return }
             if let rec = store.recordings.first(where: { $0.id == id }) {
@@ -300,6 +317,11 @@ struct RecordingsListView: View {
             if CommandLine.arguments.contains("--demo-cluster") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     showSpeakerCluster = true
+                }
+            }
+            if CommandLine.arguments.contains("--demo-clip-library") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    showClipLibrary = true
                 }
             }
         }
@@ -353,6 +375,9 @@ struct RecordingsListView: View {
                                 selection.removeAll()
                             }
                         }
+                    }
+                    if store.recordings.contains(where: { !$0.clips.isEmpty }) {
+                        iconButton("wand.and.stars", help: "高光片段库") { showClipLibrary = true }
                     }
                     iconButton("arrow.down.doc", help: "导入外部音频") { importing = true }
                 }
