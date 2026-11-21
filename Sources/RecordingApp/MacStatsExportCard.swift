@@ -1,6 +1,13 @@
 #if os(macOS)
 import SwiftUI
 
+/// 导出卡片使用的趋势点（统计页可传入按天/按周聚合后的结果）
+struct StatsExportTrendPoint: Identifiable {
+    let date: Date
+    let value: Int
+    var id: Date { date }
+}
+
 /// 统计页导出卡片：为分享/归档单独排版，不依赖屏幕截图。
 struct MacStatsExportCard: View {
     let recordings: [RecordingStore.Recording]
@@ -10,6 +17,10 @@ struct MacStatsExportCard: View {
     var filterLabel: String? = nil
     let rangeDays: Int
     let trendMode: String
+    /// 自定义范围的标题（nil = 最近 N 天）
+    var rangeLabel: String? = nil
+    /// 外部传入的趋势点；nil 时按 rangeDays 自行计算
+    var externalTrendPoints: [StatsExportTrendPoint]? = nil
     let isLight: Bool
     let accent: Color
 
@@ -42,6 +53,9 @@ struct MacStatsExportCard: View {
     }
 
     private var trendPoints: [(date: Date, value: Int)] {
+        if let externalTrendPoints {
+            return externalTrendPoints.map { ($0.date, $0.value) }
+        }
         let cal = Calendar.current
         return (0..<rangeDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { return nil }
@@ -95,7 +109,7 @@ struct MacStatsExportCard: View {
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(textColor)
                 HStack(spacing: 4) {
-                    Text(String(format: String(localized: "最近 %lld 天"), rangeDays)
+                    Text((rangeLabel ?? String(format: String(localized: "最近 %lld 天"), rangeDays))
                          + " · "
                          + (trendMode == "count" ? String(localized: "按条数")
                                                  : String(localized: "按时长")))
@@ -163,6 +177,7 @@ struct MacStatsExportCard: View {
 
             let points = trendPoints
             let peak = max(points.map(\.value).max() ?? 0, 1)
+            let labelStep = max(1, Int(ceil(Double(points.count) / 8.0)))
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(points.enumerated()), id: \.offset) { index, point in
                     VStack(spacing: 3) {
@@ -170,9 +185,13 @@ struct MacStatsExportCard: View {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .fill(accent.opacity(index == points.count - 1 ? 0.85 : 0.45))
                             .frame(height: max(2, CGFloat(point.value) / CGFloat(peak) * 90))
-                        Text(point.date.formatted(.dateTime.day()))
+                        Text(index % labelStep == 0
+                             ? point.date.formatted(.dateTime.month().day())
+                             : "")
                             .font(.system(size: 7, design: .monospaced))
                             .foregroundStyle(textColor.opacity(0.25))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }

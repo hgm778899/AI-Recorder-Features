@@ -10,8 +10,16 @@ struct MacStatsDashboard: View {
     @ObservedObject private var theme = Theme.shared
 
     @State private var trendMode: TrendMode = .count
-    @State private var rangeDays = 30
+    @State private var range: StatsRange = .days(30)
     @State private var filter: StatsFilter?
+    @State private var showCustomRange = false
+    @State private var draftStart = Date()
+    @State private var draftEnd = Date()
+
+    private enum StatsRange: Equatable {
+        case days(Int)
+        case custom(start: Date, end: Date)
+    }
 
     private enum TrendMode: String, CaseIterable, Identifiable {
         case count, duration
@@ -24,10 +32,58 @@ struct MacStatsDashboard: View {
         }
     }
 
+    private var calendar: Calendar { Calendar.current }
+
+    /// 范围最后一天（含当天）
+    private var rangeEnd: Date {
+        switch range {
+        case .days:
+            return calendar.startOfDay(for: Date())
+        case .custom(_, let end):
+            return calendar.startOfDay(for: end)
+        }
+    }
+
+    /// 范围第一天
+    private var rangeStart: Date {
+        switch range {
+        case .days(let n):
+            return calendar.date(byAdding: .day, value: -(max(1, n) - 1), to: rangeEnd) ?? rangeEnd
+        case .custom(let start, _):
+            return calendar.startOfDay(for: start)
+        }
+    }
+
+    private var rangeDays: Int {
+        let days = calendar.dateComponents([.day], from: rangeStart, to: rangeEnd).day ?? 0
+        return max(1, days + 1)
+    }
+
+    private var isCustomRange: Bool {
+        if case .custom = range { return true }
+        return false
+    }
+
+    private var rangeSubtitle: String {
+        switch range {
+        case .days(let n):
+            return String(format: String(localized: "最近 %lld 天"), n)
+        case .custom:
+            return String(format: String(localized: "%@ – %@"),
+                          rangeStart.formatted(.dateTime.year().month().day()),
+                          rangeEnd.formatted(.dateTime.year().month().day()))
+        }
+    }
+
+    /// 超过 92 天自动按周聚合，避免柱形过密
+    private var trendUnit: Calendar.Component {
+        rangeDays > 92 ? .weekOfYear : .day
+    }
+
     /// 时间范围内的全部录音
     private var baseWindow: [RecordingStore.Recording] {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -rangeDays, to: Date()) ?? .distantPast
-        return store.recordings.filter { $0.createdAt >= cutoff }
+        let endExclusive = calendar.date(byAdding: .day, value: 1, to: rangeEnd) ?? rangeEnd
+        return store.recordings.filter { $0.createdAt >= rangeStart && $0.createdAt < endExclusive }
     }
 
     /// 应用主题 / 说话人筛选后的录音
@@ -90,6 +146,17 @@ struct MacStatsDashboard: View {
                 .padding(20)
             }
         }
+        .onAppear {
+            if CommandLine.arguments.contains("--demo-custom-range") {
+                let end = calendar.startOfDay(for: Date())
+                let start = calendar.date(byAdding: .day, value: -6, to: end) ?? end
+                range = .custom(start: start, end: end)
+            } else if CommandLine.arguments.contains("--demo-custom-range-long") {
+                let end = calendar.startOfDay(for: Date())
+                let start = calendar.date(byAdding: .day, value: -200, to: end) ?? end
+                range = .custom(start: start, end: end)
+            }
+        }
     }
 
     // MARK: - 导出
@@ -101,6 +168,11 @@ struct MacStatsDashboard: View {
                                       filterLabel: filter?.label,
                                       rangeDays: rangeDays,
                                       trendMode: trendMode.rawValue,
+                                      rangeLabel: rangeSubtitle,
+                                      externalTrendPoints: trendPoints.map {
+                                          StatsExportTrendPoint(date: $0.date,
+                                                                value: trendMode == .count ? $0.count : $0.minutes)
+                                      },
                                       isLight: theme.isLight,
                                       accent: theme.accent)
         let renderer = ImageRenderer(content: card)
@@ -131,7 +203,7 @@ struct MacStatsDashboard: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.text())
                 HStack(spacing: 5) {
-                    Text(String(format: String(localized: "最近 %lld 天"), rangeDays))
+                    Text(rangeSubtitle)
                     Text("·")
                     Text("仅存本机")
                 }
@@ -180,9 +252,9 @@ struct MacStatsDashboard: View {
     private var rangePicker: some View {
         HStack(spacing: 2) {
             ForEach([7, 30, 90], id: \.self) { days in
-                let on = rangeDays == days
+                let on = range == .days(days)
                 Button {
-                    withAnimation(.easeOut(duration: 0.15)) { rangeDays = days }
+                    withAnimation(.easeOut(duration: 0.15)) { range = .days(days) }
                 } label: {
                     Text(String(format: String(localized: "%lld 天"), days))
                         .font(.system(size: 10, weight: .medium))
@@ -194,10 +266,85 @@ struct MacStatsDashboard: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Rectangle()
+                .fill(Theme.cardBorder)
+                .frame(width: 1, height: 12)
+
+            Button {
+                openCustomRange()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 9, weight: .medium))
+                    Text("自定义")
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(isCustomRange ? theme.accent : Theme.text(0.45))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(isCustomRange ? theme.accent.opacity(0.12) : .clear,
+                            in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showCustomRange, arrowEdge: .bottom) {
+                customRangeEditor
+            }
         }
         .padding(2)
         .background(Theme.surface(0.05), in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+    }
+
+    private var customRangeEditor: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("自定义时间范围")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.text())
+
+            DatePicker("开始日期", selection: $draftStart, displayedComponents: .date)
+                .font(.system(size: 11))
+            DatePicker("结束日期", selection: $draftEnd, displayedComponents: .date)
+                .font(.system(size: 11))
+
+            if draftStart > draftEnd {
+                Text("开始日期需早于结束日期")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("取消") { showCustomRange = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("应用") { applyCustomRange() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(draftStart > draftEnd)
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+    }
+
+    private func openCustomRange() {
+        if case .custom(let start, let end) = range {
+            draftStart = start
+            draftEnd = end
+        } else {
+            draftEnd = calendar.startOfDay(for: Date())
+            draftStart = calendar.date(byAdding: .day, value: -29, to: draftEnd) ?? draftEnd
+        }
+        showCustomRange = true
+    }
+
+    private func applyCustomRange() {
+        let start = calendar.startOfDay(for: draftStart)
+        let end = calendar.startOfDay(for: draftEnd)
+        guard start <= end else { return }
+        withAnimation(.easeOut(duration: 0.15)) {
+            range = .custom(start: start, end: end)
+        }
+        showCustomRange = false
     }
 
     // MARK: - 筛选条
@@ -295,7 +442,7 @@ struct MacStatsDashboard: View {
                     Text("录音趋势")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.text(0.8))
-                    Text("按天统计")
+                    Text(trendUnit == .day ? "按天统计" : "按周统计")
                         .font(.system(size: 9))
                         .foregroundStyle(Theme.text(0.32))
                 }
@@ -306,14 +453,14 @@ struct MacStatsDashboard: View {
             Chart(trendPoints, id: \.date) { point in
                 if trendMode == .count {
                     BarMark(
-                        x: .value("日期", point.date, unit: .day),
+                        x: .value("日期", point.date, unit: trendUnit),
                         y: .value("条数", point.count)
                     )
                     .foregroundStyle(theme.accent.opacity(point.date >= today ? 0.85 : 0.45))
                     .cornerRadius(2)
                 } else {
                     BarMark(
-                        x: .value("日期", point.date, unit: .day),
+                        x: .value("日期", point.date, unit: trendUnit),
                         y: .value("分钟", point.minutes)
                     )
                     .foregroundStyle(theme.accent.opacity(point.date >= today ? 0.85 : 0.45))
@@ -321,7 +468,7 @@ struct MacStatsDashboard: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: max(1, rangeDays / 6))) { _ in
+                AxisMarks(values: .stride(by: trendUnit, count: max(1, trendPoints.count / 6))) { _ in
                     AxisGridLine().foregroundStyle(Theme.cardBorder)
                     AxisValueLabel(format: .dateTime.month().day())
                         .font(.system(size: 8))
@@ -382,14 +529,35 @@ struct MacStatsDashboard: View {
 
     private var trendPoints: [TrendPoint] {
         let cal = Calendar.current
-        return (0..<rangeDays).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { return nil }
-            let items = window.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
-            let total = items.reduce(0.0) { $0 + $1.duration }
-            return TrendPoint(date: cal.startOfDay(for: day),
-                              count: items.count,
-                              minutes: Int((total / 60).rounded()))
+        let endExclusive = cal.date(byAdding: .day, value: 1, to: rangeEnd) ?? rangeEnd
+        var points: [TrendPoint] = []
+
+        if trendUnit == .day {
+            var day = rangeStart
+            while day < endExclusive {
+                let next = cal.date(byAdding: .day, value: 1, to: day) ?? endExclusive
+                let items = window.filter { $0.createdAt >= day && $0.createdAt < next }
+                let total = items.reduce(0.0) { $0 + $1.duration }
+                points.append(TrendPoint(date: day,
+                                         count: items.count,
+                                         minutes: Int((total / 60).rounded())))
+                day = next
+            }
+        } else {
+            var weekStart = cal.dateInterval(of: .weekOfYear, for: rangeStart)?.start ?? rangeStart
+            while weekStart < endExclusive {
+                let next = cal.date(byAdding: .weekOfYear, value: 1, to: weekStart) ?? endExclusive
+                let bucketStart = max(weekStart, rangeStart)
+                let bucketEnd = min(next, endExclusive)
+                let items = window.filter { $0.createdAt >= bucketStart && $0.createdAt < bucketEnd }
+                let total = items.reduce(0.0) { $0 + $1.duration }
+                points.append(TrendPoint(date: weekStart,
+                                         count: items.count,
+                                         minutes: Int((total / 60).rounded())))
+                weekStart = next
+            }
         }
+        return points
     }
 
     // MARK: - 活跃热力图
