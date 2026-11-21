@@ -30,12 +30,15 @@ enum ClipCompiler {
     }
 
     /// - Parameters:
-    ///   - sources: 待合成片段；跨录音时按录音时间从早到晚排列，同一录音内按片段起点排列。
+    ///   - sources: 待合成片段；默认按录音时间从早到晚排列，同一录音内按片段起点排列。
     ///   - fileBase: 临时文件名（不含扩展名），便于用户导出时识别。
-    static func compile(_ sources: [ClipSource], fileBase: String) async throws -> Output {
-        let ordered = sources
-            .filter { $0.clip.duration > 0.05 }
-            .sorted { a, b in
+    ///   - preserveGivenOrder: 为 true 时按传入顺序合成（用户自定义顺序），不再排序。
+    static func compile(_ sources: [ClipSource], fileBase: String,
+                        preserveGivenOrder: Bool = false) async throws -> Output {
+        let filtered = sources.filter { $0.clip.duration > 0.05 }
+        let ordered = preserveGivenOrder
+            ? filtered
+            : filtered.sorted { a, b in
                 if a.recording.id == b.recording.id {
                     if a.clip.start != b.clip.start { return a.clip.start < b.clip.start }
                     return a.clip.id.uuidString < b.clip.id.uuidString

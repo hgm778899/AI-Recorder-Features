@@ -94,7 +94,9 @@ final class RecordingStore: ObservableObject {
     @Published var streak: Int = 0
     private var streakDay: String?
 
-    struct Recording: Identifiable, Equatable {
+    struct Recording: Identifiable, Equatable, Hashable {
+        static func == (a: Recording, b: Recording) -> Bool { a.id == b.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(id) }
         let id: UUID
         var url: URL
         var title: String
@@ -118,8 +120,6 @@ final class RecordingStore: ObservableObject {
         var baseName: String { url.deletingPathExtension().lastPathComponent }
         var fileName: String { url.lastPathComponent }
         var sizeText: String { ByteCountFormatter.string(fromByteCount: byteSize, countStyle: .file) }
-
-        static func == (a: Recording, b: Recording) -> Bool { a.id == b.id }
     }
 
     private static let customRootKey = "storageFolder.path"
