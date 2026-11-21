@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import CoreGraphics
 import CoreText
+import CoreImage
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -424,6 +425,29 @@ enum VideoExporter {
                       color: style.secondary, weight: "HelveticaNeue-Medium", in: cg)
 
         return pixelBuffer
+    }
+
+    // MARK: - 封面
+
+    /// 把片头标题卡渲染成一张 PNG 用的封面图（竖版/横版跟随视频格式）。
+    static func coverImage(title: String,
+                           subtitle: String,
+                           format: Format = .current,
+                           style: Style = .current,
+                           accent: Color = Color(red: 0.95, green: 0.27, blue: 0.52)) -> CGImage? {
+        let cfg = format.config
+        let introDuration = 1.6
+        guard let pixel = makeIntroFrame(t: introDuration / 2,
+                                         duration: introDuration,
+                                         title: title,
+                                         subtitle: subtitle,
+                                         cfg: cfg,
+                                         style: style,
+                                         accent: colorCGColor(accent)) else {
+            return nil
+        }
+        let image = CIImage(cvPixelBuffer: pixel)
+        return CIContext(options: nil).createCGImage(image, from: image.extent)
     }
 
     // MARK: - 片头 / 片尾

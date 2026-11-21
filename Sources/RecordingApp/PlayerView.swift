@@ -344,6 +344,12 @@ struct PlayerView: View {
                     exportVideo()
                 }
             }
+            // 开发预览：--demo-cover 自动导出封面
+            if CommandLine.arguments.contains("--demo-cover") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                    exportCover()
+                }
+            }
             // 开发预览：--demo-find 预填搜索词，验证全文搜索面板
             if CommandLine.arguments.contains("--demo-find") {
                 findQuery = "方言"
@@ -2030,9 +2036,7 @@ struct PlayerView: View {
         let fmt = videoFormat
         let style = videoStyle
         let accent = theme.accent
-        let duration = totalDuration > 0 ? totalDuration : recording.duration
-        let dateText = recording.createdAt.formatted(.dateTime.year().month().day())
-        let meta = "\(formatDuration(duration)) · \(dateText)"
+        let meta = videoMeta
         let includeIntro = videoIntro
         let includeOutro = videoOutro
         exportingVideo = true
@@ -2068,6 +2072,47 @@ struct PlayerView: View {
             } catch {
                 errorText = error.localizedDescription
             }
+        }
+    }
+
+    // MARK: - 导出封面
+
+    private var videoMeta: String {
+        let duration = totalDuration > 0 ? totalDuration : recording.duration
+        let dateText = recording.createdAt.formatted(.dateTime.year().month().day())
+        return "\(formatDuration(duration)) · \(dateText)"
+    }
+
+    private func exportCover() {
+        guard let cg = VideoExporter.coverImage(title: recording.title,
+                                                subtitle: videoMeta,
+                                                format: videoFormat,
+                                                style: videoStyle,
+                                                accent: theme.accent) else {
+            errorText = String(localized: "封面生成失败")
+            return
+        }
+
+        #if os(macOS)
+        let rep = NSBitmapImageRep(cgImage: cg)
+        guard let png = rep.representation(using: .png, properties: [:]) else {
+            errorText = String(localized: "封面生成失败")
+            return
+        }
+        #else
+        guard let png = UIImage(cgImage: cg).pngData() else {
+            errorText = String(localized: "封面生成失败")
+            return
+        }
+        #endif
+
+        let dest = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(recording.baseName)-封面.png")
+        do {
+            try png.write(to: dest)
+            shareFile(dest)
+        } catch {
+            errorText = error.localizedDescription
         }
     }
 
@@ -2337,6 +2382,11 @@ struct PlayerView: View {
                         } else {
                             Text("片尾品牌页")
                         }
+                    }
+                }
+                Section("封面") {
+                    Button { exportCover() } label: {
+                        Label("导出封面 PNG", systemImage: "photo")
                     }
                 }
             } label: {
