@@ -119,6 +119,8 @@ struct PlayerView: View {
     @State private var playerSection = 0   // 0转写 1AI 2详情 3工具
     @State private var videoStyle: VideoExporter.Style = VideoExporter.Style.current
     @State private var videoFormat: VideoExporter.Format = VideoExporter.Format.current
+    @State private var videoIntro = UserDefaults.standard.object(forKey: "video.intro") as? Bool ?? true
+    @State private var videoOutro = UserDefaults.standard.object(forKey: "video.outro") as? Bool ?? true
     @State private var exportingVideo = false
     @ObservedObject private var customTemplates = CustomTemplates.shared
 
@@ -2028,6 +2030,11 @@ struct PlayerView: View {
         let fmt = videoFormat
         let style = videoStyle
         let accent = theme.accent
+        let duration = totalDuration > 0 ? totalDuration : recording.duration
+        let dateText = recording.createdAt.formatted(.dateTime.year().month().day())
+        let meta = "\(formatDuration(duration)) · \(dateText)"
+        let includeIntro = videoIntro
+        let includeOutro = videoOutro
         exportingVideo = true
         busyText = String(format: String(localized: "正在导出视频… %lld%%"), 0)
         errorText = nil
@@ -2043,6 +2050,9 @@ struct PlayerView: View {
                     bars: analyzer.bars,
                     segments: segments,
                     title: recording.title,
+                    subtitle: meta,
+                    includeIntro: includeIntro,
+                    includeOutro: includeOutro,
                     format: fmt,
                     style: style,
                     accent: accent,
@@ -2304,6 +2314,28 @@ struct PlayerView: View {
                             } else {
                                 Text(s.title)
                             }
+                        }
+                    }
+                }
+                Section("片头片尾") {
+                    Button {
+                        videoIntro.toggle()
+                        UserDefaults.standard.set(videoIntro, forKey: "video.intro")
+                    } label: {
+                        if videoIntro {
+                            Label("片头标题卡", systemImage: "checkmark")
+                        } else {
+                            Text("片头标题卡")
+                        }
+                    }
+                    Button {
+                        videoOutro.toggle()
+                        UserDefaults.standard.set(videoOutro, forKey: "video.outro")
+                    } label: {
+                        if videoOutro {
+                            Label("片尾品牌页", systemImage: "checkmark")
+                        } else {
+                            Text("片尾品牌页")
                         }
                     }
                 }
