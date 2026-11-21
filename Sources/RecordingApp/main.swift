@@ -147,6 +147,19 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
         case "demo-player":
             base = AnyView(PlayerView(recording: DemoData.recording())
                 .environmentObject(store).environmentObject(recorder).environmentObject(systemAudio))
+        case "stats-card":
+            store.recordings = (0..<12).map { i -> RecordingStore.Recording in
+                var rec = DemoData.recording()
+                rec.title = "示例录音 \(i + 1)"
+                rec.createdAt = Date().addingTimeInterval(-Double(i) * 86_400)
+                rec.tags = [["方言识别", "产品评审"], ["方言识别"], ["转写准确率"], ["客户沟通"]][i % 4]
+                return rec
+            }
+            base = AnyView(MacStatsExportCard(recordings: store.recordings,
+                                              rangeDays: 30,
+                                              trendMode: "count",
+                                              isLight: true,
+                                              accent: Theme.shared.accent))
         case "demo-multiwindow":
             store.recordings = (0..<3).map { _ in DemoData.recording() }
             base = AnyView(RootView().environmentObject(recorder).environmentObject(store).environmentObject(systemAudio))
@@ -174,8 +187,11 @@ final class SnapshotDelegate: NSObject, NSApplicationDelegate {
             .preferredColorScheme(Theme.shared.preferredScheme)
             .tint(Theme.shared.accent)
 
+        let snapshotSize = variant == "stats-card"
+            ? NSSize(width: 900, height: 760)
+            : NSSize(width: 1080, height: 760)
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
+            contentRect: NSRect(x: 0, y: 0, width: snapshotSize.width, height: snapshotSize.height),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false

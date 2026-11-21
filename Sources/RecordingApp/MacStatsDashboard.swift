@@ -1,6 +1,8 @@
 #if os(macOS)
 import SwiftUI
 import Charts
+import AppKit
+import UniformTypeIdentifiers
 
 /// Mac 统计仪表盘：顶部指标带 + 主趋势图 + 右侧分布，桌面比例而非手机长列表。
 struct MacStatsDashboard: View {
@@ -67,6 +69,34 @@ struct MacStatsDashboard: View {
         }
     }
 
+    // MARK: - 导出
+
+    /// 用独立排版的导出卡片渲染 PNG，避免直接截屏带上窗口边框
+    private func exportImage() {
+        let card = MacStatsExportCard(recordings: window,
+                                      rangeDays: rangeDays,
+                                      trendMode: trendMode.rawValue,
+                                      isLight: theme.isLight,
+                                      accent: theme.accent)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2.0
+
+        guard let image = renderer.nsImage,
+              let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else {
+            return
+        }
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType.png]
+        panel.nameFieldStringValue = "录音统计-\(Date().formatted(.dateTime.year().month().day())).png"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? png.write(to: url)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
     // MARK: - 头部
 
     private var header: some View {
@@ -96,6 +126,24 @@ struct MacStatsDashboard: View {
                 }
                 .foregroundStyle(Theme.text(0.45))
             }
+
+            Button {
+                exportImage()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("导出图片")
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(Theme.text(0.55))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Theme.surface(0.06), in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help("把统计导出为 PNG 图片")
 
             rangePicker
         }
