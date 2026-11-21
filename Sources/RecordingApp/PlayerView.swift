@@ -118,6 +118,8 @@ struct PlayerView: View {
     @State private var notes = ""
     @State private var playerSection = 0   // 0转写 1AI 2详情 3工具
     @State private var videoStyle: VideoExporter.Style = VideoExporter.Style.current
+    @State private var videoFormat: VideoExporter.Format = VideoExporter.Format.current
+    @State private var exportingVideo = false
     @ObservedObject private var customTemplates = CustomTemplates.shared
 
     // 转写
@@ -245,6 +247,7 @@ struct PlayerView: View {
                                 abRow
                                 clipLibrary
                                 documentRow
+                                videoExportRow
                             }
                             .glassGroup(id: "pgTools", namespace: glassNS)
                         }
@@ -332,6 +335,12 @@ struct PlayerView: View {
             if DemoData.isDemo, summary == nil, !transcript.isEmpty {
                 summary = SummaryEngine.summarize(text: transcript,
                                                   duration: totalDuration > 0 ? totalDuration : recording.duration)
+            }
+            // 开发预览：--demo-video 自动导出字幕视频
+            if CommandLine.arguments.contains("--demo-video") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                    exportVideo()
+                }
             }
             // 开发预览：--demo-find 预填搜索词，验证全文搜索面板
             if CommandLine.arguments.contains("--demo-find") {
@@ -611,6 +620,7 @@ struct PlayerView: View {
                                 abRow
                                 clipLibrary
                                 documentRow
+                                videoExportRow
                             }
                             .glassGroup(id: "pgToolsMac", namespace: glassNS)
                         }
@@ -731,7 +741,9 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("导出波形+字幕视频")
+            .disabled(exportingVideo)
+            .opacity(exportingVideo ? 0.5 : 1)
+            .help("导出字幕视频")
             .a11y("导出视频", hint: "生成波形加字幕的视频")
 
             Button {
@@ -2010,17 +2022,38 @@ struct PlayerView: View {
 
     // MARK: - 导出波形+字幕视频
     private func exportVideo() {
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("\(recording.baseName)-视频.mp4")
-        busyText = String(localized: "正在导出视频…")
+        guard !exportingVideo else { return }
+        let dest = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(recording.baseName)-字幕视频.mp4")
+        let fmt = videoFormat
+        let style = videoStyle
+        let accent = theme.accent
+        exportingVideo = true
+        busyText = String(format: String(localized: "正在导出视频… %lld%%"), 0)
         errorText = nil
+
         Task {
-            defer { busyText = nil }
+            defer {
+                exportingVideo = false
+                busyText = nil
+            }
             do {
-                try await VideoExporter.export(url: recording.url,
-                                               bars: analyzer.bars,
-                                               segments: segments,
-                                               title: recording.title,
-                                               to: dest)
+                try await VideoExporter.export(
+                    url: recording.url,
+                    bars: analyzer.bars,
+                    segments: segments,
+                    title: recording.title,
+                    format: fmt,
+                    style: style,
+                    accent: accent,
+                    progress: { p in
+                        DispatchQueue.main.async {
+                            busyText = String(format: String(localized: "正在导出视频… %lld%%"),
+                                              Int(min(1, max(0, p)) * 100))
+                        }
+                    },
+                    to: dest
+                )
                 shareFile(dest)
             } catch {
                 errorText = error.localizedDescription
@@ -2211,6 +2244,87 @@ struct PlayerView: View {
         }
         .padding(.horizontal, 24)
         .glass(radius: 18, unionID: "documentRow", namespace: glassNS)
+    }
+
+    private var videoExportRow: some View {
+        HStack(spacing: 8) {
+            Button { exportVideo() } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "film")
+                        .font(.system(size: 13, weight: .medium))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("导出字幕视频")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("波形 + 字幕 + 原声")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Theme.text(0.35))
+                    }
+                    Spacer(minLength: 4)
+                    Text(videoFormat.title)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.35))
+                }
+                .foregroundStyle(Theme.text(0.8))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .fill(Theme.surface(0.055)))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .strokeBorder(Theme.hairline, lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(exportingVideo)
+            .opacity(exportingVideo ? 0.5 : 1)
+
+            Menu {
+                Section("格式") {
+                    ForEach(VideoExporter.Format.allCases) { f in
+                        Button {
+                            videoFormat = f
+                            VideoExporter.Format.current = f
+                        } label: {
+                            if videoFormat == f {
+                                Label(f.title, systemImage: "checkmark")
+                            } else {
+                                Text(f.title)
+                            }
+                        }
+                    }
+                }
+                Section("样式") {
+                    ForEach(VideoExporter.Style.allCases) { s in
+                        Button {
+                            videoStyle = s
+                            VideoExporter.Style.current = s
+                        } label: {
+                            if videoStyle == s {
+                                Label(s.title, systemImage: "checkmark")
+                            } else {
+                                Text(s.title)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.icon())
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .fill(Theme.surface(0.055)))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                            .strokeBorder(Theme.hairline, lineWidth: 1)
+                    )
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .padding(.horizontal, 24)
+        .glass(radius: 18, unionID: "videoRow", namespace: glassNS)
     }
 
     private var abRow: some View {
