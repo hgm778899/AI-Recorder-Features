@@ -77,6 +77,8 @@ struct PlayerView: View {
     /// 正在试听的收藏片段（用于按钮态与结束自动暂停）
     @State private var previewingClipID: UUID?
     @State private var clipPreviewEnd: Double?
+    /// 高光合集生成中
+    @State private var compilingClips = false
     @StateObject private var reader = SpeechReader()
     @State private var findQuery = ""
     /// 搜索模式：精确 / 正则 / 模糊
@@ -451,7 +453,7 @@ struct PlayerView: View {
             get: { clipPrompt != nil },
             set: { if !$0 { clipPrompt = nil } }
         )) {
-            TextField("片段名称", text: $clipNameDraft)
+            TextField(clipNamePlaceholder, text: $clipNameDraft)
             Button("保存") { commitClipPrompt() }
             Button("取消", role: .cancel) { clipPrompt = nil }
         } message: {
@@ -2424,11 +2426,13 @@ struct PlayerView: View {
     private enum ClipPrompt: Equatable {
         case create(start: Double, end: Double)
         case rename(id: UUID)
+        case compile(count: Int)
 
         var title: String {
             switch self {
             case .create: return String(localized: "收藏片段")
             case .rename: return String(localized: "重命名片段")
+            case .compile: return String(localized: "合成高光录音")
             }
         }
     }
@@ -2441,7 +2445,16 @@ struct PlayerView: View {
                           formatDuration(start), formatDuration(end), formatDuration(end - start))
         case .rename:
             return String(localized: "给片段起一个方便查找的名字")
+        case .compile:
+            let total = clips.reduce(0) { $0 + $1.duration }
+            return String(format: String(localized: "把 %lld 个收藏片段按时间顺序合成一条新录音，约 %@"),
+                          clips.count, formatDuration(total))
         }
+    }
+
+    private var clipNamePlaceholder: String {
+        if case .compile = clipPrompt { return String(localized: "录音标题") }
+        return String(localized: "片段名称")
     }
 
     private var clipLibrary: some View {
@@ -2454,6 +2467,21 @@ struct PlayerView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.text(0.5))
                 Spacer(minLength: 4)
+                if !clips.isEmpty {
+                    Button { beginCompileClips() } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: compilingClips ? "hourglass" : "wand.and.stars")
+                            Text(compilingClips ? String(localized: "合成中…") : String(localized: "合成高光"))
+                        }
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(compilingClips ? Theme.text(0.3) : theme.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(theme.accent.opacity(0.1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(compilingClips)
+                    .help("把收藏片段按时间顺序合成一条新录音")
+                }
                 Text("\(clips.count)")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.text(0.3))
@@ -2561,8 +2589,103 @@ struct PlayerView: View {
             guard !name.isEmpty else { clipPrompt = nil; return }
             store.renameClip(id: id, to: name, for: recording)
             showToast(String(localized: "已重命名片段"))
+        case .compile:
+            let fallback = String(format: String(localized: "%@ · 高光"), recording.title)
+            let title = name.isEmpty ? fallback : name
+            clipPrompt = nil
+            compileClips(title: title)
+            return
         }
         clipPrompt = nil
+    }
+
+    private func beginCompileClips() {
+        guard !clips.isEmpty, !compilingClips else { return }
+        clipNameDraft = String(format: String(localized: "%@ · 高光"), recording.title)
+        clipPrompt = .compile(count: clips.count)
+    }
+
+    /// 按时间顺序裁剪每个收藏片段，再拼接成一条新录音，字幕时间轴同步平移。
+    private func compileClips(title: String) {
+        guard !compilingClips else { return }
+        let ordered = clips.filter { $0.duration > 0.05 }.sorted { $0.start < $1.start }
+        guard !ordered.isEmpty else {
+            showToast(String(localized: "该录音没有可合成的收藏片段"))
+            return
+        }
+
+        compilingClips = true
+        busyText = String(localized: "正在合成高光录音…")
+        errorText = nil
+        let srcURL = recording.url
+        let srcSegments = segments
+        let baseName = recording.baseName
+
+        Task {
+            defer {
+                busyText = nil
+                compilingClips = false
+            }
+            do {
+                var parts: [URL] = []
+                var newSegments: [TranscriptSegment] = []
+                var newMarkers: [RecordingMarker] = []
+                var offset: Double = 0
+                let total = ordered.reduce(0) { $0 + $1.duration }
+
+                for clip in ordered {
+                    let part = try await AudioEditor.trim(url: srcURL, from: clip.start, to: clip.end)
+                    parts.append(part)
+                    for seg in srcSegments where seg.time >= clip.start && seg.time < clip.end {
+                        newSegments.append(TranscriptSegment(
+                            time: offset + (seg.time - clip.start),
+                            text: seg.text,
+                            speaker: seg.speaker
+                        ))
+                    }
+                    newMarkers.append(RecordingMarker(time: offset, name: clip.name))
+                    offset += clip.duration
+                }
+
+                let merged = parts.count == 1
+                    ? parts[0]
+                    : try await AudioEditor.merge(urls: parts)
+
+                let named = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("\(baseName)-高光")
+                    .appendingPathExtension(merged.pathExtension.isEmpty ? "m4a" : merged.pathExtension)
+                try? FileManager.default.removeItem(at: named)
+                try FileManager.default.moveItem(at: merged, to: named)
+
+                let transcriptText = newSegments.isEmpty ? nil : newSegments.map { seg in
+                    if let sp = seg.speaker, !sp.isEmpty { return "[\(sp)] \(seg.text)" }
+                    return seg.text
+                }.joined(separator: "\n")
+
+                guard let saved = store.saveCompilation(
+                    url: named,
+                    title: title,
+                    duration: total,
+                    transcript: transcriptText,
+                    segments: newSegments,
+                    markers: newMarkers
+                ) else {
+                    try? FileManager.default.removeItem(at: named)
+                    errorText = String(localized: "高光合成失败")
+                    showToast(String(localized: "高光合成失败"))
+                    return
+                }
+
+                // 清理裁剪出的临时片段（合并后的文件已入库）
+                for part in parts where part.path != named.path {
+                    try? FileManager.default.removeItem(at: part)
+                }
+                showToast(String(format: String(localized: "已生成高光录音「%@」"), saved.title))
+            } catch {
+                errorText = error.localizedDescription
+                showToast(String(localized: "高光合成失败"))
+            }
+        }
     }
 
     private func defaultClipName() -> String {

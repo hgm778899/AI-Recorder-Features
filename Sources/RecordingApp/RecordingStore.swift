@@ -257,6 +257,42 @@ final class RecordingStore: ObservableObject {
         cloudPush(rec)
     }
 
+    /// 高光合集入库：保留合并后的字幕与片段标记，不参与连续录音天数统计
+    @discardableResult
+    func saveCompilation(url: URL, title: String, duration: TimeInterval,
+                         transcript: String?, segments: [TranscriptSegment],
+                         markers: [RecordingMarker]) -> Recording? {
+        let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
+        do { try FileManager.default.moveItem(at: url, to: dest) } catch { return nil }
+
+        let now = Date()
+        let base = dest.deletingPathExtension().lastPathComponent
+        var itemMeta = ItemMeta(title: title, createdAt: now, transcript: transcript)
+        itemMeta.duration = duration
+        itemMeta.markers = markers.isEmpty ? nil : markers
+        itemMeta.segments = segments.isEmpty ? nil : segments
+        meta[base] = itemMeta
+        saveMeta()
+
+        let rec = Recording(
+            id: UUID(), url: dest,
+            title: title,
+            createdAt: now,
+            duration: duration,
+            byteSize: Self.fileSize(of: dest),
+            transcript: transcript,
+            markers: markers,
+            pinned: false,
+            segments: segments
+        )
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            recordings.insert(rec, at: 0)
+        }
+        refreshMetadata(for: rec)
+        cloudPush(rec)
+        return rec
+    }
+
     /// 手表录音入库：保留手表上的标题、录制时间和时长
     @discardableResult
     func saveWatchRecording(url: URL, title: String, createdAt: Date, duration: TimeInterval,
