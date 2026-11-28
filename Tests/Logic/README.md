@@ -60,6 +60,7 @@ Tests/Logic/verify_ios.sh
 | 17 | 纪要 Markdown 导出：各分区输出、时长格式化、quotes 修复验证 | `DocumentExporter.swift` |
 | 18 | 主题聚类：维度不一致不崩溃、同标签簇去重不丢录音 | `TopicClusterer.swift` |
 | 19 | 声学特征：基频估计（正弦波/直流/静音）、过零率、RMS | `SpeakerFeatures.swift` |
+| 20 | 音频编辑：trim / merge / cutRanges 输出时长、重叠与包含区间合并、错误处理 | `AudioEditor.swift` |
 
 ## 结构
 

@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 
 // ── 逻辑回归测试（不依赖 App 运行，直接编译真实实现）─────────────────
 //
@@ -38,7 +39,7 @@ func csvFieldCount(_ line: String) -> Int {
 
 @main
 struct LogicTests {
-    @MainActor static func main() {
+    @MainActor static func main() async {
     // MARK: - 1. 转写搜索（精确/正则/模糊/跨段）
     print("=== 1. 转写搜索（精确/正则/模糊/跨段）===")
     let segs = [
@@ -481,10 +482,164 @@ struct LogicTests {
         check(abs(fQuiet[2] - f200[2]) < 1e-6, "缩放不影响过零率")
         check(fQuiet[3] < f200[3], "缩放后 RMS 更小")
 
+        // MARK: - 20. 音频编辑核心
+        print("=== 20. 音频编辑核心 ===")
+
+        /// 生成指定时长的测试音频（440Hz 正弦波，44.1kHz 单声道 Float32 WAV）
+        func makeTestAudio(seconds: Double, name: String) throws -> URL {
+            let sr = 44100.0
+            let frames = AVAudioFrameCount(seconds * sr)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: url)
+            guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+                                            sampleRate: sr, channels: 1, interleaved: false) else {
+                throw NSError(domain: "Test", code: 1)
+            }
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
+                  let ch = buf.floatChannelData?[0] else {
+                throw NSError(domain: "Test", code: 1)
+            }
+            for i in 0..<Int(frames) {
+                ch[i] = Float(sin(2 * Double.pi * 440 * Double(i) / sr) * 0.4)
+            }
+            buf.frameLength = frames
+            try file.write(from: buf)
+            return url
+        }
+
+        /// 读取音频时长（秒）
+        func audioDuration(_ url: URL) -> Double {
+            guard let f = try? AVAudioFile(forReading: url) else { return -1 }
+            let sr = f.processingFormat.sampleRate
+            return sr > 0 ? Double(f.length) / sr : -1
+        }
+
+        var audioA: URL, audioB: URL
+        do {
+            audioA = try makeTestAudio(seconds: 3.0, name: "logic-audio-a.wav")
+            audioB = try makeTestAudio(seconds: 2.0, name: "logic-audio-b.wav")
+        } catch {
+            check(false, "生成测试音频失败: \(error.localizedDescription)")
+            audioA = URL(fileURLWithPath: "/dev/null")
+            audioB = URL(fileURLWithPath: "/dev/null")
+        }
+        check(audioDuration(audioA) > 2.9, "测试音频生成成功（3 秒）")
+
+        // trim：保留 0.5~1.5 秒
+        do {
+            let trimmed = try await AudioEditor.trim(url: audioA, from: 0.5, to: 1.5)
+            let d = audioDuration(trimmed)
+            check(d > 0.9 && d < 1.1, "trim 时长约 1 秒，实际 \(d)")
+            check(trimmed.pathExtension == "m4a", "trim 输出 m4a，实际 \(trimmed.pathExtension)")
+        } catch {
+            check(false, "trim 执行失败: \(error.localizedDescription)")
+        }
+
+        // trim：非法区间应抛错（end <= start）
+        var trimRejected = false
+        do {
+            _ = try await AudioEditor.trim(url: audioA, from: 2.0, to: 1.0)
+        } catch {
+            trimRejected = true
+        }
+        check(trimRejected, "trim 拒绝非法区间（end < start）")
+
+        var trimTooShort = false
+        do {
+            _ = try await AudioEditor.trim(url: audioA, from: 1.0, to: 1.02)
+        } catch {
+            trimTooShort = true
+        }
+        check(trimTooShort, "trim 拒绝过短区间（< 0.05 秒）")
+
+        // merge：两条合成 → 时长约为两者之和
+        do {
+            let merged = try await AudioEditor.merge(urls: [audioA, audioB])
+            let d = audioDuration(merged)
+            check(d > 4.7 && d < 5.3, "merge 时长约 5 秒（3+2），实际 \(d)")
+        } catch {
+            check(false, "merge 执行失败: \(error.localizedDescription)")
+        }
+
+        // merge：少于两条应抛错
+        var mergeRejected = false
+        do {
+            _ = try await AudioEditor.merge(urls: [audioA])
+        } catch {
+            mergeRejected = true
+        }
+        check(mergeRejected, "merge 拒绝少于两条输入")
+
+        // cutRanges：剪掉 0.5~1.5 秒 → 剩余约 2 秒
+        do {
+            let cut = try await AudioEditor.cutRanges(url: audioA, ranges: [(0.5, 1.5)])
+            let d = audioDuration(cut.url)
+            check(d > 1.9 && d < 2.1, "cutRanges 后时长约 2 秒，实际 \(d)")
+            check(cut.removed > 0.9 && cut.removed < 1.1, "cutRanges 报告移除约 1 秒，实际 \(cut.removed)")
+        } catch {
+            check(false, "cutRanges 执行失败: \(error.localizedDescription)")
+        }
+
+        // cutRanges：重叠区间必须合并（若不合并会算出错误的保留区间与时长）
+        do {
+            let cut = try await AudioEditor.cutRanges(url: audioA, ranges: [(0.5, 1.5), (1.0, 2.0)])
+            let d = audioDuration(cut.url)
+            check(d > 1.4 && d < 1.6, "重叠区间合并后剩余约 1.5 秒（3-1.5），实际 \(d)")
+            check(cut.removed > 1.4 && cut.removed < 1.6, "重叠区间合并后报告移除约 1.5 秒，实际 \(cut.removed)")
+        } catch {
+            check(false, "cutRanges 重叠区间执行失败: \(error.localizedDescription)")
+        }
+
+        // cutRanges：完全包含的区间（第二个被第一个包住）必须正确合并，
+        // 否则合并时会取到较短的结束点，保留区间算错、时长偏长
+        do {
+            let cut = try await AudioEditor.cutRanges(url: audioA, ranges: [(0.5, 2.0), (1.0, 1.5)])
+            let d = audioDuration(cut.url)
+            check(d > 1.4 && d < 1.6, "包含区间合并后剩余约 1.5 秒，实际 \(d)")
+            check(cut.removed > 1.4 && cut.removed < 1.6, "包含区间报告移除约 1.5 秒，实际 \(cut.removed)")
+        } catch {
+            check(false, "cutRanges 包含区间执行失败: \(error.localizedDescription)")
+        }
+
+        // cutRanges：相邻但不重叠的区间应分别生效（0.5~1.0 与 1.5~2.0，共移除 1 秒）
+        do {
+            let cut = try await AudioEditor.cutRanges(url: audioA, ranges: [(0.5, 1.0), (1.5, 2.0)])
+            let d = audioDuration(cut.url)
+            check(d > 1.9 && d < 2.1, "相邻区间分别生效后剩余约 2 秒，实际 \(d)")
+        } catch {
+            check(false, "cutRanges 相邻区间执行失败: \(error.localizedDescription)")
+        }
+
+        // cutRanges：超出音频末尾的区间应被裁剪到有效范围（3 秒音频里移除 2.5~3.0 → 剩 2.5 秒）
+        do {
+            let cut = try await AudioEditor.cutRanges(url: audioA, ranges: [(2.5, 99.0)])
+            let d = audioDuration(cut.url)
+            check(d > 2.4 && d < 2.6, "越界区间裁剪后剩余约 2.5 秒，实际 \(d)")
+            check(cut.removed > 0.4 && cut.removed < 0.6, "越界区间报告移除约 0.5 秒，实际 \(cut.removed)")
+        } catch {
+            check(false, "cutRanges 越界区间执行失败: \(error.localizedDescription)")
+        }
+
+        // detectVoiceRange：整段有声 → 覆盖接近全长
+        let vr = AudioEditor.detectVoiceRange(url: audioA)
+        check(vr != nil, "detectVoiceRange 对有声音频返回区间")
+        if let vr {
+            check(vr.0 <= 0.5 && vr.1 >= 2.5, "detectVoiceRange 覆盖有声区间，实际 \(vr)")
+        }
+
+        // analyzeQuality：正常音频应给出评分
+        if let q = AudioEditor.analyzeQuality(url: audioA) {
+            check(q.score >= 0 && q.score <= 100, "analyzeQuality 评分在 0-100，实际 \(q.score)")
+            check(!q.hint.isEmpty, "analyzeQuality 有提示文案")
+        } else {
+            check(false, "analyzeQuality 对正常音频返回结果")
+        }
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（19 组 / 135+ 断言）")
+        print("✅ 逻辑回归全部通过（20 组 / 150+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

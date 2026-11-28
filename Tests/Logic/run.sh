@@ -37,6 +37,7 @@ SOURCES=(
   "$SRC/DocumentExporter.swift"
   "$SRC/SummaryEngine.swift"
   "$SRC/TopicClusterer.swift"
+  "$SRC/AudioEditor.swift"
 )
 
 echo "编译中…"

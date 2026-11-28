@@ -67,13 +67,6 @@ enum RecordingStore {
     }
 }
 
-// FillerRemover.remove 依赖的 AudioEditor 形状（测试仅覆盖 fillerRanges，提供最小签名）
-enum AudioEditor {
-    static func cutRanges(url: URL, ranges: [(Double, Double)]) async throws -> (url: URL, removed: Double) {
-        (url, 0)
-    }
-}
-
 // SemanticSearch stub：用固定映射产出确定性向量，便于测试聚类逻辑
 // 映射规则：文本含 "A" → [1,0,0]；含 "B" → [0,1,0]；含 "C" → [0,0,1]；
 //          含 "DIM3" → [1,1,1,1]（维度不同，用于验证越界防护）；其他 → nil
