@@ -251,7 +251,6 @@ enum SearchResultExporter {
 
         // 时间分布（内嵌 SVG 柱状图）
         let buckets = SearchAggregation.byTime(groups: groups, granularity: .hour)
-        let maxCount = max(1, buckets.map(\.count).max() ?? 1)
         let timeBars = buckets.filter { $0.count > 0 }.map {
             ($0.label, $0.count)
         }

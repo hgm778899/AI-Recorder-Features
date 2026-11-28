@@ -14,13 +14,6 @@ func formatDuration(_ t: Double) -> String {
     return String(format: "%02d:%02d", total / 60, total % 60)
 }
 
-enum DocumentExporter {
-    static func exportPDF(title: String, lines: [String], to url: URL) throws {
-        try (lines.joined(separator: "\n") + "\n" + title)
-            .write(to: url, atomically: true, encoding: .utf8)
-    }
-}
-
 final class Theme {
     static let shared = Theme()
     var accentName = "pink"
@@ -71,5 +64,46 @@ enum RecordingStore {
         var sizeText: String { ByteCountFormatter.string(fromByteCount: byteSize, countStyle: .file) }
         var baseName: String { url.deletingPathExtension().lastPathComponent }
         var fileName: String { url.lastPathComponent }
+    }
+}
+
+// FillerRemover.remove 依赖的 AudioEditor 形状（测试仅覆盖 fillerRanges，提供最小签名）
+enum AudioEditor {
+    static func cutRanges(url: URL, ranges: [(Double, Double)]) async throws -> (url: URL, removed: Double) {
+        (url, 0)
+    }
+}
+
+// SemanticSearch stub：用固定映射产出确定性向量，便于测试聚类逻辑
+// 映射规则：文本含 "A" → [1,0,0]；含 "B" → [0,1,0]；含 "C" → [0,0,1]；
+//          含 "DIM3" → [1,1,1,1]（维度不同，用于验证越界防护）；其他 → nil
+enum SemanticSearch {
+    static var vectors: [String: [Double]] = [:]
+
+    static func setVector(_ text: String, _ v: [Double]) {
+        vectors[text] = v
+    }
+    static func reset() { vectors.removeAll() }
+
+    static func embedding(for text: String) -> [Double]? {
+        if let v = vectors[text] { return v }
+        if text.contains("DIM3") { return [1, 1, 1, 1] }
+        if text.contains("A") { return [1, 0, 0] }
+        if text.contains("B") { return [0, 1, 0] }
+        if text.contains("C") { return [0, 0, 1] }
+        if text.contains("SAME") { return [1, 1, 0] }
+        return nil
+    }
+
+    static func cosine(_ a: [Double], _ b: [Double]) -> Double {
+        guard a.count == b.count, a.count > 0 else { return 0 }
+        var dot = 0.0, na = 0.0, nb = 0.0
+        for i in 0..<a.count {
+            dot += a[i] * b[i]
+            na += a[i] * a[i]
+            nb += b[i] * b[i]
+        }
+        guard na > 0, nb > 0 else { return 0 }
+        return dot / (na.squareRoot() * nb.squareRoot())
     }
 }

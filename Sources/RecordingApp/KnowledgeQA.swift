@@ -284,7 +284,7 @@ enum KnowledgeQA {
                                         time: baseTime)]
         }
         let keywords = extractKeywords(query)
-        var hits: [Evidence.SentenceHit] = sentences.map { s in
+        let hits: [Evidence.SentenceHit] = sentences.map { s in
             Evidence.SentenceHit(offset: s.offset,
                                  text: s.text,
                                  score: sentenceScore(s.text, query: query, keywords: keywords),

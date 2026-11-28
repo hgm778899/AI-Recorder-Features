@@ -266,7 +266,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // 模板分享链接：导入模板
             NSApp.activate(ignoringOtherApps: true)
             window?.makeKeyAndOrderFront(nil)
-            MainActor.assumeIsolated {
+            _ = MainActor.assumeIsolated {
                 TemplateShareImporter.shared.handle(url: url)
             }
         default:

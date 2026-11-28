@@ -12,7 +12,7 @@ let package = Package(
         .executableTarget(
             name: "RecordingApp",
             path: "Sources/RecordingApp",
-            exclude: ["Info.plist", "Assets.xcassets", "Resources", "RecordingApp.entitlements"]
+            exclude: ["Info.plist", "Assets.xcassets", "Resources", "RecordingApp.entitlements", "RecordingApp-iCloud.entitlements"]
         )
     ]
 )

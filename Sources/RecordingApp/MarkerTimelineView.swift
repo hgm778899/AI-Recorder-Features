@@ -77,7 +77,6 @@ struct MarkerTimelineView: View {
             // 时间轴
             GeometryReader { geo in
                 let w = geo.size.width
-                let axisY = geo.size.height / 2
 
                 ZStack(alignment: .leading) {
                     // 轴线

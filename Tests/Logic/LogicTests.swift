@@ -79,6 +79,20 @@ struct LogicTests {
     check(hours[0].count == 1 && hours[2].count == 1, "分桶计数正确")
     let src = SearchAggregation.bySource(groups: groups)
     check(src[0].count == 2, "来源排序：多的在前")
+    // 异常时长回归：infinity / NaN / 负值 / 超限大值 不崩溃且被过滤（Int(+inf) 崩溃修复验证）
+    let badTimeGroups = [
+        GlobalSearch.Group(recordingID: gid1, recordingTitle: "异常", results: [
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "inf", time: .infinity, snippet: "x", context: "c"),
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "nan", time: .nan, snippet: "x", context: "c"),
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "neg", time: -5, snippet: "x", context: "c"),
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "huge", time: 1e12, snippet: "x", context: "c"),
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "ok1", time: 3600, snippet: "x", context: "c"),
+            .init(recordingID: gid1, recordingTitle: "异常", segmentID: "ok2", time: 7200, snippet: "x", context: "c"),
+        ])
+    ]
+    let badHours = SearchAggregation.byTime(groups: badTimeGroups, granularity: .hour)
+    check(badHours.count == 3, "异常时长不崩溃、只保留合法小时桶（0/1/2），实际 \(badHours.count)")
+    check(badHours[1].count == 1 && badHours[2].count == 1, "合法桶计数正确，异常值被过滤")
 
     // MARK: - 3. 搜索结果导出格式
     print("=== 3. 导出格式 ===")
@@ -303,10 +317,131 @@ struct LogicTests {
         check(introSug.last?.name == "李四", "第二个是李四")
         check(SelfIntroDetector.detect(in: []).isEmpty, "空段落无建议")
 
+        // MARK: - 16. 口头禅识别
+        print("=== 16. 口头禅识别 ===")
+        let fsegs = [
+            TranscriptSegment(time: 0, text: "嗯"),
+            TranscriptSegment(time: 2, text: "今天我们讨论三个方向"),
+            TranscriptSegment(time: 5, text: "um"),
+            TranscriptSegment(time: 8, text: "那个"),
+            TranscriptSegment(time: 10, text: "第一是方言识别")
+        ]
+        let fr = FillerRemover.fillerRanges(segments: fsegs)
+        check(fr.count == 3, "识别 3 个口头禅分段，实际 \(fr.count)")
+        check(fr[0].0 == 0 && fr[0].1 == 2, "第1段范围 0→2")
+        check(fr[1].0 == 5 && fr[1].1 == 8, "第2段范围 5→8")
+        check(fr[2].0 == 8 && fr[2].1 == 10, "第3段范围 8→10")
+        // 末尾无下一段：end = time + 0.6
+        let tailSegs = [
+            TranscriptSegment(time: 0, text: "正常内容"),
+            TranscriptSegment(time: 5, text: "啊")
+        ]
+        let tail = FillerRemover.fillerRanges(segments: tailSegs)
+        check(tail.count == 1, "末尾口头禅识别 1 个")
+        check(tail[0].0 == 5 && tail[0].1 == 5.6, "末尾 end = time + 0.6，实际 \(tail[0].1)")
+        // 大小写不敏感
+        check(FillerRemover.fillerRanges(segments: [TranscriptSegment(time: 0, text: "UH")]).count == 1, "大写 UH 识别")
+        check(FillerRemover.fillerRanges(segments: [TranscriptSegment(time: 0, text: "Hmm")]).count == 1, "混合大小写 Hmm 识别")
+        // 前后空白 trim
+        check(FillerRemover.fillerRanges(segments: [TranscriptSegment(time: 0, text: "  嗯  ")]).count == 1, "空白 trim 后识别")
+        // 非口头禅不识别
+        check(FillerRemover.fillerRanges(segments: [TranscriptSegment(time: 0, text: "今天开会")]).isEmpty, "正常文本不识别")
+        check(FillerRemover.fillerRanges(segments: []).isEmpty, "空数组返回空")
+        // 下一段时间很近时取较大值 max(time+0.1, nextTime)
+        let nearSegs = [
+            TranscriptSegment(time: 0, text: "嗯"),
+            TranscriptSegment(time: 0.05, text: "正常")
+        ]
+        let near = FillerRemover.fillerRanges(segments: nearSegs)
+        check(near.count == 1, "近距口头禅识别 1 个")
+        check(near[0].1 == 0.1, "end 取 max(time+0.1, nextTime)=0.1，实际 \(near[0].1)")
+        // 中文口头禅
+        check(FillerRemover.fillerRanges(segments: [TranscriptSegment(time: 0, text: "那个")]).count == 1, "中文口头禅识别")
+
+        // MARK: - 17. 纪要 Markdown 导出
+        print("=== 17. 纪要 Markdown 导出 ===")
+        let tpl17 = SummaryTemplate(name: "测试模板", icon: "flag",
+                                     sections: [SummarySection(kind: .summary, title: "概要"),
+                                        SummarySection(kind: .keyPoints, title: "要点"),
+                                        SummarySection(kind: .decisions, title: "结论"),
+                                        SummarySection(kind: .actions, title: "待办"),
+                                        SummarySection(kind: .quotes, title: "原话")],
+                                     prompt: "测试")
+        let sum17 = MeetingSummary(headline: "会议概要",
+                                  keyPoints: ["要点一", "要点二"],
+                                  decisions: ["决定一"],
+                                  quotes: ["原话一", "原话二"],
+                                  keywords: ["kw"],
+                                  actionItems: [MeetingSummary.ActionItem(time: 0, text: "待办一")])
+        let md17 = DocumentExporter.markdown(title: "测试会议",
+                                            createdAt: Date(timeIntervalSince1970: 0),
+                                            duration: 125,
+                                            transcript: "转写内容",
+                                            summary: sum17,
+                                            template: tpl17)
+        check(md17.hasPrefix("# 测试会议"), "MD 标题")
+        check(md17.contains("时长 02:05"), "MD 时长格式化（125s→02:05）")
+        check(md17.contains("## 概要"), "MD 含概要分区")
+        check(md17.contains("会议概要"), "MD 概要内容")
+        check(md17.contains("## 要点"), "MD 含要点分区")
+        check(md17.contains("- 要点一"), "MD 要点列表")
+        check(md17.contains("## 结论"), "MD 含结论分区")
+        check(md17.contains("- 决定一"), "MD 结论列表")
+        check(md17.contains("## 待办"), "MD 含待办分区")
+        check(md17.contains("- [ ] 待办一"), "MD 待办复选框")
+        check(md17.contains("## 原话"), "MD 含原话分区")
+        check(md17.contains("> 原话一"), "MD 原话引用格式")
+        check(md17.contains("> 原话二"), "MD 原话第二条")
+        check(!md17.contains("> 决定一"), "MD 原话分区不用 decisions（修复验证）")
+        check(md17.contains("## 转写全文"), "MD 含转写全文")
+        check(md17.contains("转写内容"), "MD 转写内容")
+        let mdEmpty = DocumentExporter.markdown(title: "空",
+                                                createdAt: Date(),
+                                                duration: 0,
+                                                transcript: "",
+                                                summary: nil,
+                                                template: tpl17)
+        check(!mdEmpty.contains("## 概要"), "空摘要不输出分区")
+        check(mdEmpty.hasPrefix("# 空"), "空摘要仍有标题")
+
+        // MARK: - 18. 主题聚类
+        print("=== 18. 主题聚类 ===")
+        SemanticSearch.reset()
+        // 维度不一致回归：簇质心 3 维，新向量 4 维 → 修复前会越界崩溃
+        let dimId = UUID()
+        let dimResult = TopicClusterer.cluster([(id: dimId, text: "AAA 主题内容")])
+        check(dimResult.count == 1, "维度不一致不崩溃，产出 1 个主题，实际 \(dimResult.count)")
+        check(dimResult.values.first?.contains(dimId) == true, "维度不一致时录音仍归入主题")
+        // 标签去重回归：两个簇关键词相同（suggestTitle 一致）但向量不同 → 必须分成 2 个主题，不能互相覆盖
+        SemanticSearch.reset()
+        SemanticSearch.setVector("同组词第一段 会议记录", [1, 0, 0])
+        SemanticSearch.setVector("同组词第一段 会议记录 副本", [0, 1, 0])
+        let sameText1 = UUID(), sameText2 = UUID()
+        let dupResult = TopicClusterer.cluster([(id: sameText1, text: "同组词第一段 会议记录"),
+                                                (id: sameText2, text: "同组词第一段 会议记录 副本")])
+        check(dupResult.count == 2, "同标签簇不去重合并，实际 \(dupResult.count)")
+        let allIds = dupResult.values.flatMap { $0 }
+        check(allIds.contains(sameText1) && allIds.contains(sameText2),
+              "去重后两条录音都保留（未被覆盖丢失），实际 \(allIds.count) 条")
+        check(Set(dupResult.keys).count == dupResult.count, "主题标签互不重复")
+        // 正常聚类：相近向量归入同簇
+        SemanticSearch.reset()
+        SemanticSearch.setVector("AAA", [1, 0, 0])
+        SemanticSearch.setVector("BBB", [0, 1, 0])
+        SemanticSearch.setVector("CCC", [0, 0, 1])
+        let clusterResult = TopicClusterer.cluster([(id: UUID(), text: "AAA"),
+                                                    (id: UUID(), text: "BBB"),
+                                                    (id: UUID(), text: "CCC")],
+                                                   threshold: 0.5)
+        check(clusterResult.count == 3, "正交向量分成 3 个主题，实际 \(clusterResult.count)")
+        // 空输入不崩溃
+        check(TopicClusterer.cluster([]).isEmpty, "空输入返回空")
+        SemanticSearch.reset()
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（15 组 / 95+ 断言）")
+        print("✅ 逻辑回归全部通过（18 组 / 120+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

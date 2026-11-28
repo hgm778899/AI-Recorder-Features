@@ -33,6 +33,10 @@ SOURCES=(
   "$SRC/IncrementalText.swift"
   "$SRC/ScenePreset.swift"
   "$SRC/SelfIntroDetector.swift"
+  "$SRC/FillerRemover.swift"
+  "$SRC/DocumentExporter.swift"
+  "$SRC/SummaryEngine.swift"
+  "$SRC/TopicClusterer.swift"
 )
 
 echo "编译中…"

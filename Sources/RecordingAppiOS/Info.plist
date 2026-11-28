@@ -63,8 +63,12 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>扫描二维码以导入纪要模板。只在扫描时使用摄像头，不做任何录制。</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>「录音」可把口述待办写入系统日历，用于安排日程提醒。</string>
+	<key>NSContactsUsageDescription</key>
+	<string>把声纹聚类识别出的人写入系统通讯录，方便你直接联系。仅在你主动点击「写入通讯录」时使用。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>「录音」可用你的位置给录音打地点标签，方便在地图上回顾。位置仅存本机。</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -65,7 +65,7 @@ final class LocalASR: ObservableObject {
         }
         for (i, path) in files.enumerated() {
             guard let url = URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path)")
-                    ?? URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed))")
+                    ?? URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "")")
             else {
                 throw NSError(domain: "LocalASR", code: 4, userInfo: [NSLocalizedDescriptionKey: String(localized: "模型文件地址无效")])
             }

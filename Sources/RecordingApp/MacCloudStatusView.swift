@@ -127,9 +127,11 @@ struct MacCloudStatusView: View {
                     pending += 1
                 }
             }
+            let finalUploaded = uploaded
+            let finalPending = pending
             await MainActor.run {
-                syncedCount = uploaded
-                pendingCount = pending
+                syncedCount = finalUploaded
+                pendingCount = finalPending
                 isScanning = false
                 lastScan = Date()
             }

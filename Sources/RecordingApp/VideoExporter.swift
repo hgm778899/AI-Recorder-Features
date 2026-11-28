@@ -675,17 +675,23 @@ enum VideoExporter {
         var alignmentValue = alignment
         var spacing = lineSpacing
         var breakMode = CTLineBreakMode.byWordWrapping
-        let settings: [CTParagraphStyleSetting] = [
-            CTParagraphStyleSetting(spec: .alignment,
-                                    valueSize: MemoryLayout<CTTextAlignment>.size,
-                                    value: &alignmentValue),
-            CTParagraphStyleSetting(spec: .lineSpacingAdjustment,
-                                    valueSize: MemoryLayout<CGFloat>.size,
-                                    value: &spacing),
-            CTParagraphStyleSetting(spec: .lineBreakMode,
-                                    valueSize: MemoryLayout<CTLineBreakMode>.size,
-                                    value: &breakMode)
-        ]
+        let settings: [CTParagraphStyleSetting] = withUnsafeMutablePointer(to: &alignmentValue) { aPtr in
+            withUnsafeMutablePointer(to: &spacing) { sPtr in
+                withUnsafeMutablePointer(to: &breakMode) { bPtr in
+                    [
+                        CTParagraphStyleSetting(spec: .alignment,
+                                                valueSize: MemoryLayout<CTTextAlignment>.size,
+                                                value: aPtr),
+                        CTParagraphStyleSetting(spec: .lineSpacingAdjustment,
+                                                valueSize: MemoryLayout<CGFloat>.size,
+                                                value: sPtr),
+                        CTParagraphStyleSetting(spec: .lineBreakMode,
+                                                valueSize: MemoryLayout<CTLineBreakMode>.size,
+                                                value: bPtr),
+                    ]
+                }
+            }
+        }
         let paragraph = CTParagraphStyleCreate(settings, settings.count)
         return NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
