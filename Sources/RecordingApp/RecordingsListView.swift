@@ -118,6 +118,128 @@ struct RecordingsListView: View {
     @StateObject private var pipeline = BatchPipeline()
 
     var body: some View {
+        listSync
+            .onAppear {
+                // 开发预览：--demo-batch 直接进入多选并选中前三条
+                if CommandLine.arguments.contains("--demo-batch") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        selectMode = true
+                        selection = Set(sortedItems.prefix(3).map(\.id))
+                    }
+                }
+                if CommandLine.arguments.contains("--demo-theme") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        showHTMLTheme = true
+                    }
+                }
+                if CommandLine.arguments.contains("--demo-rename")
+                    || CommandLine.arguments.contains("--demo-names")
+                    || CommandLine.arguments.contains("--demo-merge") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        showGlobalRename = true
+                    }
+                }
+                if CommandLine.arguments.contains("--demo-cluster") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        showSpeakerCluster = true
+                    }
+                }
+                if CommandLine.arguments.contains("--demo-clip-library") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        showClipLibrary = true
+                    }
+                }
+            }
+            .sheet(isPresented: $showHTMLTheme) {
+                HTMLThemeSheet(theme: $htmlTheme)
+            }
+            .sheet(isPresented: $showGlobalRename) {
+                GlobalSpeakerRenameSheet()
+                    .environmentObject(store)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .globalSpeakerRenamed)) { note in
+                if let info = note.object as? (String, String, Int) {
+                    showToast(String(localized: "已把 \(info.2) 条录音里的「\(info.0)」改为「\(info.1)」"))
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .speakerClusterApplied)) { note in
+                let n = note.object as? Int ?? 0
+                showToast(String(localized: "已统一 \(n) 条录音的说话人命名"))
+            }
+    }
+
+    /// 列表交互层：状态联动、批量进度、说话人/高光面板弹层。
+    /// 拆成独立子视图以降低单条修饰符链的类型检查复杂度。
+    @ViewBuilder
+    private var listSync: some View {
+        listShell
+            .onChange(of: pipeline.progress) { _, p in
+                batchBusy = p.isEmpty ? nil : p
+            }
+            .onChange(of: sortOrder) { _, order in
+                UserDefaults.standard.set(order.rawValue, forKey: "list.sortOrder")
+                updateWindowDragPolicy()
+            }
+            .onAppear { updateWindowDragPolicy() }
+            .onDisappear {
+                #if os(macOS)
+                // 离开列表页时恢复窗口背景拖动
+                for w in NSApp.windows where w.title == "AI录音" {
+                    w.isMovableByWindowBackground = true
+                }
+                #endif
+            }
+            .onChange(of: query) { _, _ in
+                recomputeSemantic()
+                recomputeGlobal()
+            }
+            .onChange(of: semanticMode) { _, _ in recomputeSemantic() }
+            .onChange(of: globalSearchMode) { _, _ in recomputeGlobal() }
+            .onChange(of: globalMode) { _, _ in recomputeGlobal() }
+            .onChange(of: globalCaseSensitive) { _, _ in recomputeGlobal() }
+            .onChange(of: globalSortMode) { _, _ in recomputeGlobal() }
+            .onReceive(NotificationCenter.default.publisher(for: .demoGlobalSearch)) { note in
+                guard let q = note.object as? String else { return }
+                globalSearchMode = true
+                query = q
+                if CommandLine.arguments.contains("--demo-semantic") {
+                    globalSortMode = .semantic
+                }
+                recomputeGlobal()
+            }
+            .onChange(of: store.cloud.statusText) { _, newVal in
+                if !newVal.isEmpty { showToast(newVal) }
+            }
+            .sheet(isPresented: $showSpeakerCluster) {
+                SpeakerClusterSheet()
+                    .environmentObject(store)
+            }
+            .sheet(isPresented: $showClipLibrary) {
+                GlobalClipLibrarySheet { saved in
+                    showToast(String(format: String(localized: "已生成高光录音「%@」"), saved.title))
+                    #if os(macOS)
+                    withAnimation(.easeOut(duration: 0.2)) { macPreviewID = saved.id }
+                    #else
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { selected = saved }
+                    #endif
+                }
+                .environmentObject(store)
+                #if os(iOS)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                #endif
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .macPreviewRecording)) { note in
+                guard let id = note.object as? UUID else { return }
+                if let rec = store.recordings.first(where: { $0.id == id }) {
+                    withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
+                }
+            }
+    }
+
+    /// 列表外壳：基础布局 + 导入/删除/重命名/标签等弹层修饰。
+    @ViewBuilder
+    private var listShell: some View {
         ZStack {
             AppCanvasBackground()
 
@@ -231,115 +353,6 @@ struct RecordingsListView: View {
             SubtitleFormatSheet(recording: rec) { fmt in
                 exportSubtitle(rec, format: fmt)
             }
-        }
-        .onChange(of: pipeline.progress) { _, p in
-            batchBusy = p.isEmpty ? nil : p
-        }
-        .onChange(of: sortOrder) { _, order in
-            UserDefaults.standard.set(order.rawValue, forKey: "list.sortOrder")
-            updateWindowDragPolicy()
-        }
-        .onAppear { updateWindowDragPolicy() }
-        .onDisappear {
-            #if os(macOS)
-            // 离开列表页时恢复窗口背景拖动
-            for w in NSApp.windows where w.title == "AI录音" {
-                w.isMovableByWindowBackground = true
-            }
-            #endif
-        }
-        .onChange(of: query) { _, _ in
-            recomputeSemantic()
-            recomputeGlobal()
-        }
-        .onChange(of: semanticMode) { _, _ in recomputeSemantic() }
-        .onChange(of: globalSearchMode) { _, _ in recomputeGlobal() }
-        .onChange(of: globalMode) { _, _ in recomputeGlobal() }
-        .onChange(of: globalCaseSensitive) { _, _ in recomputeGlobal() }
-        .onChange(of: globalSortMode) { _, _ in recomputeGlobal() }
-        .onReceive(NotificationCenter.default.publisher(for: .demoGlobalSearch)) { note in
-            guard let q = note.object as? String else { return }
-            globalSearchMode = true
-            query = q
-            if CommandLine.arguments.contains("--demo-semantic") {
-                globalSortMode = .semantic
-            }
-            recomputeGlobal()
-        }
-        .onChange(of: store.cloud.statusText) { _, newVal in
-            if !newVal.isEmpty { showToast(newVal) }
-        }
-        .sheet(isPresented: $showSpeakerCluster) {
-            SpeakerClusterSheet()
-                .environmentObject(store)
-        }
-        .sheet(isPresented: $showClipLibrary) {
-            GlobalClipLibrarySheet { saved in
-                showToast(String(format: String(localized: "已生成高光录音「%@」"), saved.title))
-                #if os(macOS)
-                withAnimation(.easeOut(duration: 0.2)) { macPreviewID = saved.id }
-                #else
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { selected = saved }
-                #endif
-            }
-            .environmentObject(store)
-            #if os(iOS)
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            #endif
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .macPreviewRecording)) { note in
-            guard let id = note.object as? UUID else { return }
-            if let rec = store.recordings.first(where: { $0.id == id }) {
-                withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
-            }
-        }
-        .onAppear {
-            // 开发预览：--demo-batch 直接进入多选并选中前三条
-            if CommandLine.arguments.contains("--demo-batch") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    selectMode = true
-                    selection = Set(sortedItems.prefix(3).map(\.id))
-                }
-            }
-            if CommandLine.arguments.contains("--demo-theme") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    showHTMLTheme = true
-                }
-            }
-            if CommandLine.arguments.contains("--demo-rename")
-                || CommandLine.arguments.contains("--demo-names")
-                || CommandLine.arguments.contains("--demo-merge") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    showGlobalRename = true
-                }
-            }
-            if CommandLine.arguments.contains("--demo-cluster") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    showSpeakerCluster = true
-                }
-            }
-            if CommandLine.arguments.contains("--demo-clip-library") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    showClipLibrary = true
-                }
-            }
-        }
-        .sheet(isPresented: $showHTMLTheme) {
-            HTMLThemeSheet(theme: $htmlTheme)
-        }
-        .sheet(isPresented: $showGlobalRename) {
-            GlobalSpeakerRenameSheet()
-                .environmentObject(store)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .globalSpeakerRenamed)) { note in
-            if let info = note.object as? (String, String, Int) {
-                showToast(String(localized: "已把 \(info.2) 条录音里的「\(info.0)」改为「\(info.1)」"))
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .speakerClusterApplied)) { note in
-            let n = note.object as? Int ?? 0
-            showToast(String(localized: "已统一 \(n) 条录音的说话人命名"))
         }
     }
 
@@ -1414,17 +1427,20 @@ struct RecordingsListView: View {
         let recordings = store.recordings
         globalBusy = true
         Task.detached(priority: .userInitiated) {
-            var groups = GlobalSearch.search(query: q,
+            let groups = GlobalSearch.search(query: q,
                                              recordings: recordings,
                                              mode: mode,
                                              caseSensitive: cs)
+            let finalGroups: [GlobalSearch.Group]
             if sortMode == .semantic {
-                groups = GlobalSearch.sortBySemantic(groups,
+                finalGroups = GlobalSearch.sortBySemantic(groups,
                                                      query: q,
                                                      isSemanticAvailable: SemanticSearch.isAvailable)
+            } else {
+                finalGroups = groups
             }
             await MainActor.run {
-                self.globalGroups = groups
+                self.globalGroups = finalGroups
                 self.globalBusy = false
             }
         }
