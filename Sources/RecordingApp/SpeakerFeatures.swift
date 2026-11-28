@@ -57,16 +57,26 @@ enum SpeakerFeatures {
         let minLag = Int(dsr / 400), maxLag = min(Int(dsr / 70), win - 1)
         guard maxLag > minLag else { return 0 }
         let off = (down.count - win) / 2
-        let window = Array(down[off..<off+win])
+
+        // 去均值：自相关法必须去直流偏置，否则恒定信号（直流/静音）在所有 lag 上
+        // 自相关相同且最大，会被误判成 minLag 对应的伪基频（恒为 400Hz 上界）。
+        var mean: Float = 0
+        vDSP_meanv(down, 1, &mean, vDSP_Length(down.count))
+        var window = Array(down[off..<off+win])
+        var meanWin: Float = 0
+        vDSP_meanv(window, 1, &meanWin, vDSP_Length(win))
+        for i in 0..<window.count { window[i] -= meanWin }
+
         var energy: Float = 0
         vDSP_dotpr(window, 1, window, 1, &energy, vDSP_Length(win))
+        // 去均值后能量过小说明是恒定信号（直流/静音），没有基频
         guard energy > 1e-6 else { return 0 }
         var bestLag = 0; var bestVal: Float = -1
         for lag in minLag...maxLag {
             var corr: Float = 0
             let len = win - lag
-            let a = Array(down[off..<off+len])
-            let b = Array(down[off+lag..<off+lag+len])
+            let a = Array(down[off..<off+len]).map { $0 - meanWin }
+            let b = Array(down[off+lag..<off+lag+len]).map { $0 - meanWin }
             vDSP_dotpr(a, 1, b, 1, &corr, vDSP_Length(len))
             let norm = corr / energy
             if norm > bestVal { bestVal = norm; bestLag = lag }

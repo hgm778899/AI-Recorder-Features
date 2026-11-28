@@ -59,6 +59,7 @@ Tests/Logic/verify_ios.sh
 | 16 | 口头禅识别：filler 分段范围与边界（末尾/近距/大小写/trim） | `FillerRemover.swift` |
 | 17 | 纪要 Markdown 导出：各分区输出、时长格式化、quotes 修复验证 | `DocumentExporter.swift` |
 | 18 | 主题聚类：维度不一致不崩溃、同标签簇去重不丢录音 | `TopicClusterer.swift` |
+| 19 | 声学特征：基频估计（正弦波/直流/静音）、过零率、RMS | `SpeakerFeatures.swift` |
 
 ## 结构
 

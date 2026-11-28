@@ -438,10 +438,53 @@ struct LogicTests {
         check(TopicClusterer.cluster([]).isEmpty, "空输入返回空")
         SemanticSearch.reset()
 
+        // MARK: - 19. 声学特征提取
+        print("=== 19. 声学特征提取 ===")
+        let sr19: Double = 16000
+        // 200Hz 正弦波 → 基频应接近 200Hz（features[0] = f0/400）
+        let sine200 = (0..<8000).map { i in
+            Float(sin(2 * Double.pi * 200 * Double(i) / sr19) * 0.5)
+        }
+        let f200 = SpeakerFeatures.features(samples: sine200, sr: sr19)
+        check(f200.count == 4, "特征向量 4 维（F0/质心/ZCR/RMS），实际 \(f200.count)")
+        check(f200[0] > 0.4 && f200[0] < 0.6, "200Hz 正弦波基频接近 200/400=0.5，实际 \(f200[0])")
+        // 过零率：200Hz @16kHz 每秒 400 次过零 → 约 0.025
+        check(f200[2] > 0.01 && f200[2] < 0.05, "过零率在合理区间，实际 \(f200[2])")
+        // RMS：幅度 0.5 的正弦波 RMS ≈ 0.354
+        check(f200[3] > 0.30 && f200[3] < 0.40, "RMS 接近 0.354，实际 \(f200[3])")
+        // 静音输入：F0/ZCR 为 0，RMS 为 0
+        let silence = [Float](repeating: 0, count: 4096)
+        let fSil = SpeakerFeatures.features(samples: silence, sr: sr19)
+        check(fSil[0] == 0, "静音基频为 0，实际 \(fSil[0])")
+        check(fSil[2] == 0, "静音过零率为 0，实际 \(fSil[2])")
+        check(fSil[3] == 0, "静音 RMS 为 0，实际 \(fSil[3])")
+        // 直流信号：无过零、基频为 0、RMS 等于常量值
+        let dc = [Float](repeating: 0.3, count: 4096)
+        let fDC = SpeakerFeatures.features(samples: dc, sr: sr19)
+        check(fDC[2] == 0, "直流信号过零率为 0，实际 \(fDC[2])")
+        check(fDC[0] == 0, "直流信号基频为 0，实际 \(fDC[0])")
+        check(abs(fDC[3] - 0.3) < 0.01, "直流信号 RMS ≈ 0.3，实际 \(fDC[3])")
+        // 更高频的基频应更大
+        let sine400 = (0..<8000).map { i in
+            Float(sin(2 * Double.pi * 400 * Double(i) / sr19) * 0.5)
+        }
+        let f400 = SpeakerFeatures.features(samples: sine400, sr: sr19)
+        check(f400[0] > f200[0], "400Hz 基频高于 200Hz（\(f400[0]) vs \(f200[0])）")
+        // 特征值不应为 NaN / 无穷
+        check(f200.allSatisfy { $0.isFinite }, "特征值均为有限数")
+        check(fSil.allSatisfy { $0.isFinite }, "静音特征值均为有限数")
+        // 幅度缩放不影响过零率与基频（只影响 RMS）
+        let sineQuiet = (0..<8000).map { i in
+            Float(sin(2 * Double.pi * 200 * Double(i) / sr19) * 0.1)
+        }
+        let fQuiet = SpeakerFeatures.features(samples: sineQuiet, sr: sr19)
+        check(abs(fQuiet[2] - f200[2]) < 1e-6, "缩放不影响过零率")
+        check(fQuiet[3] < f200[3], "缩放后 RMS 更小")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（18 组 / 120+ 断言）")
+        print("✅ 逻辑回归全部通过（19 组 / 135+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
