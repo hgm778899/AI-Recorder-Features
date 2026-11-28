@@ -27,7 +27,12 @@ enum CryptoBox {
     }
 
     static func decrypt(_ data: Data) throws -> Data {
+        // SealedBox(combined:) 的 throwing 标注在 iOS / macOS SDK 间不一致，按平台区分处理
+        #if os(macOS)
         let box = try AES.GCM.SealedBox(combined: data)
+        #else
+        let box = AES.GCM.SealedBox(combined: data)
+        #endif
         return try AES.GCM.open(box, using: key())
     }
 }

@@ -271,7 +271,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         #if os(iOS)
         let audioSession = AVAudioSession.sharedInstance()
         try? audioSession.setCategory(.playAndRecord, mode: .measurement,
-                                      options: [.allowBluetooth, .defaultToSpeaker])
+                                      options: [.allowBluetoothHFP, .defaultToSpeaker])
         try? audioSession.setPreferredSampleRate(48000)
         try? audioSession.setPreferredIOBufferDuration(0.02)
         try? audioSession.setActive(true)
@@ -362,11 +362,13 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
         // iOS: 后台录音保活（锁屏/切走也不中断）
         #if os(iOS)
-        var bgTask: UIBackgroundTaskIdentifier = .invalid
-        bgTask = UIApplication.shared.beginBackgroundTask(withName: "AudioRecording") {
-            UIApplication.shared.endBackgroundTask(bgTask)
+        await MainActor.run {
+            var bgTask: UIBackgroundTaskIdentifier = .invalid
+            bgTask = UIApplication.shared.beginBackgroundTask(withName: "AudioRecording") {
+                UIApplication.shared.endBackgroundTask(bgTask)
+            }
+            self.backgroundTask = bgTask
         }
-        self.backgroundTask = bgTask
         #endif
 
         // 磁盘空间预警
@@ -485,9 +487,11 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             self.activityToken = nil
         }
         #if os(iOS)
-        if backgroundTask != .invalid {
-            UIApplication.shared.endBackgroundTask(backgroundTask)
-            backgroundTask = .invalid
+        await MainActor.run {
+            if self.backgroundTask != .invalid {
+                UIApplication.shared.endBackgroundTask(self.backgroundTask)
+                self.backgroundTask = .invalid
+            }
         }
         #endif
 

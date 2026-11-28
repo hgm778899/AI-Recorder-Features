@@ -71,9 +71,6 @@ enum ContactsWriter {
 
         let store = CNContactStore()
         var result = Result()
-        let keys: [CNKeyDescriptor] = [CNContactGivenNameKey as CNKeyDescriptor,
-                                        CNContactOrganizationNameKey as CNKeyDescriptor,
-                                        CNContactNoteKey as CNKeyDescriptor]
 
         // 取出已有联系人姓名（用于去重）
         var existing = Set<String>()

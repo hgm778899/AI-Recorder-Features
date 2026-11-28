@@ -12,10 +12,30 @@ Tests/Logic/run.sh
 ```
 === 1. 转写搜索（精确/正则/模糊/跨段）===
 ...
-✅ 逻辑回归全部通过（13 组 / 70+ 断言）
+✅ 逻辑回归全部通过（18 组 / 120+ 断言）
 ```
 
 失败时会列出每条断言并以退出码 1 结束（可直接接 CI）。
+
+## iOS 源码类型检查
+
+```bash
+Tests/Logic/verify_ios.sh
+```
+
+`Sources/RecordingAppiOS/` 下的代码在 iOS target 中编译，而该 target 内嵌 Watch App：
+本机若未安装 **watchOS 模拟器运行时**，`xcodebuild` 会因 actool 编译资源目录失败，
+整个 iOS target 无法构建 —— 这会掩盖 `RecordingAppiOS` 自身的编译错误。
+
+该脚本改用 `swiftc -typecheck` 直接校验 iOS 源码，能发现：
+
+- iOS 专属源码的编译错误
+- 只在 `#if os(iOS)` 分支里出现、macOS 构建看不到的警告（如 MainActor 隔离问题）
+
+## CI
+
+`.github/workflows/build-test.yml` 在每次 push / PR 上执行：生成工程 → macOS 构建（零警告）→
+逻辑回归 → iOS 类型检查。有任何警告都会判为失败，避免警告随时间累积。
 
 ## 覆盖范围
 

@@ -1,0 +1,67 @@
+name: Build & Test
+
+# 持续集成：构建检查 + 逻辑回归 + iOS 源码类型检查。
+#
+# 覆盖本轮迭代暴露的三类问题：
+#   1) 编译阻断（曾出现 body 过长导致编译器类型检查超时、构建失败）
+#   2) 编译警告（含 Swift 6 语言模式下会变成错误的并发隔离问题）
+#   3) iOS 专属源码盲区（RecordingAppiOS 目录在 Watch 模拟器运行时缺失时无法构建，
+#      用 swiftc -typecheck 单独校验，避免 750+ 行代码长期未经编译验证）
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 构建与测试
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 选择 Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app || \
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: 生成 Xcode 工程
+        run: xcodegen
+
+      - name: 构建 macOS App（零警告）
+        run: |
+          set -o pipefail
+          xcodebuild -project RecordingApp.xcodeproj -scheme RecordingApp \
+            -configuration Debug -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee /tmp/macos-build.log | \
+            grep -E "warning:|error:|BUILD" || true
+          # 有任何警告或错误都判定失败（警告同样是回归）
+          if grep -qE "warning:|error:" /tmp/macos-build.log; then
+            echo "::error::构建存在警告或错误"
+            grep -E "warning:|error:" /tmp/macos-build.log | head -30
+            exit 1
+          fi
+          grep -q "BUILD SUCCEEDED" /tmp/macos-build.log
+
+      - name: 逻辑回归测试
+        run: Tests/Logic/run.sh
+
+      - name: iOS 源码类型检查
+        run: Tests/Logic/verify_ios.sh
+
+      - name: 逻辑测试覆盖率说明
+        run: |
+          {
+            echo "### 逻辑回归覆盖"
+            echo ""
+            sed -n '/^| 组 /,/^$/p' Tests/Logic/README.md
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,31 @@ import SwiftUI
 import Foundation
 import AVFoundation
 
+/// 线程安全的「一次性完成」标志：供自检脚本在 Task 与主循环之间同步。
+///
+/// 原实现用局部 `var done` 跨 Task 闭包与主循环读写，既有数据竞争
+/// （Swift 6 严格并发下直接报错），也存在内存可见性问题。
+final class CompletionFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var finished = false
+
+    /// 标记完成，返回是否为首次标记
+    @discardableResult
+    func finish() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if finished { return false }
+        finished = true
+        return true
+    }
+
+    var isFinished: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return finished
+    }
+}
+
 // MARK: - 开发用：离屏渲染界面预览
 // 用法: RecordingApp --render-preview [输出路径] [root|recorder|list]
 @MainActor
@@ -263,7 +288,7 @@ func runRecordingSelfTest() -> Bool {
     try? FileManager.default.removeItem(at: url)
 
     let recorder = AudioRecorder()
-    var done = false
+    let done = CompletionFlag()
 
     Task {
         do {
@@ -283,11 +308,11 @@ func runRecordingSelfTest() -> Bool {
         } catch {
             print("ERROR=\(error.localizedDescription)")
         }
-        done = true
+        done.finish()
         exit(0)
     }
 
-    while !done {
+    while !done.isFinished {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
     }
     return true
@@ -307,7 +332,7 @@ func runEditSelfTest() -> Bool {
     }
     print("SOURCE=\(src.lastPathComponent)")
 
-    var done = false
+    let done = CompletionFlag()
     Task {
         // 1) 静音检测
         let range = AudioEditor.detectVoiceRange(url: src)
@@ -345,11 +370,11 @@ func runEditSelfTest() -> Bool {
             print("NORM_ERROR=\(error.localizedDescription)")
         }
 
-        done = true
+        done.finish()
         exit(0)
     }
 
-    while !done {
+    while !done.isFinished {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
     }
     return true
