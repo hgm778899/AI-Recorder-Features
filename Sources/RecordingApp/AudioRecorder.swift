@@ -85,6 +85,8 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private var recordingFlag = false
     private var pausedFlag = false
     private var latestLevel: Float = 0
+    /// 静音判定专用的平滑电平包络（抗底噪抖动）
+    private var silenceEnvelope = LevelEnvelope()
     private var clippedAt: TimeInterval = 0
     private var agcGain: Float = 1.0
     private var waveformBuffer: [Float] = []
@@ -304,6 +306,8 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                     self.stateLock.lock()
                     self.waveformBuffer.removeAll(keepingCapacity: true)
                     self.latestLevel = 0
+                    self.silenceEnvelope.reset()
+                    self.lastCaptureAt = 0
                     self.recordingURL = cafURL
                     self.audioFile = nil              // 首个采样块到达时按真实格式创建
                     self.audioFileFramePosition = 0
@@ -626,10 +630,13 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             nextSegmentIn = 0
         }
 
-        // 自动分段（按静音）
+        // 自动分段（按静音）——用平滑包络电平判定，避免底噪抖动打断连续静音计时
         if segmentBySilence {
             let silenceThreshold: Float = 0.30  // 显示电平低于此值视为静音（约 -41 dBFS）
-            if level < silenceThreshold {
+            stateLock.lock()
+            let smoothLevel = silenceEnvelope.value
+            stateLock.unlock()
+            if smoothLevel < silenceThreshold {
                 if silenceStartTime == nil {
                     silenceStartTime = elapsed
                 } else if let ss = silenceStartTime, elapsed - ss >= silenceDuration {
@@ -683,9 +690,15 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         // 1) 电平 + 削波检测（只写两个标量）
         let rms = Self.rms(of: sampleBuffer)
         let peak = Self.peak(of: sampleBuffer)
+        let now = Date().timeIntervalSince1970
         stateLock.lock()
-        latestLevel = Self.displayLevel(fromRMS: rms)
-        if peak >= 0.99 { clippedAt = Date().timeIntervalSince1970 }
+        let level = Self.displayLevel(fromRMS: rms)
+        latestLevel = level
+        // 静音判定用平滑包络，避免底噪抖动反复清零连续静音计时
+        let dt = lastCaptureAt > 0 ? Float(max(0, now - lastCaptureAt)) : 0.02
+        _ = silenceEnvelope.update(level, dt: dt)
+        lastCaptureAt = now
+        if peak >= 0.99 { clippedAt = now }
         stateLock.unlock()
 
         // 2) 写文件
@@ -1006,6 +1019,8 @@ extension AudioRecorder {
                     self.stateLock.lock()
                     self.waveformBuffer.removeAll(keepingCapacity: true)
                     self.latestLevel = 0
+                    self.silenceEnvelope.reset()
+                    self.lastCaptureAt = 0
                     self.recordingURL = url
                     self.audioFile = file
                     self.audioFileFramePosition = 0
@@ -1062,9 +1077,15 @@ extension AudioRecorder {
 
         let rms = Self.rms(of: incoming)
         let peak = Self.peak(of: incoming)
+        let now = Date().timeIntervalSince1970
         stateLock.lock()
-        latestLevel = Self.displayLevel(fromRMS: rms)
-        if peak >= 0.99 { clippedAt = Date().timeIntervalSince1970 }
+        let level = Self.displayLevel(fromRMS: rms)
+        latestLevel = level
+        // 静音判定用平滑包络，避免底噪抖动反复清零连续静音计时
+        let dt = lastCaptureAt > 0 ? Float(max(0, now - lastCaptureAt)) : 0.02
+        _ = silenceEnvelope.update(level, dt: dt)
+        lastCaptureAt = now
+        if peak >= 0.99 { clippedAt = now }
         stateLock.unlock()
 
         let buffer: AVAudioPCMBuffer

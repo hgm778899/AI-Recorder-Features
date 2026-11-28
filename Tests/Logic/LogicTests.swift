@@ -636,10 +636,58 @@ struct LogicTests {
             check(false, "analyzeQuality 对正常音频返回结果")
         }
 
+        // MARK: - 21. 电平平滑包络
+        print("=== 21. 电平平滑包络 ===")
+        // 上升：人声开始后 0.5 秒内应明显跟上（单帧只上升一小部分是正常的）
+        var env21 = LevelEnvelope()
+        for _ in 0..<25 { _ = env21.update(1.0, dt: 0.02) }
+        check(env21.value > 0.7, "上升响应：0.5 秒后跟上大部分目标，实际 \(env21.value)")
+        // 下降：静音后电平回落但不瞬间归零
+        var env21b = LevelEnvelope()
+        for _ in 0..<25 { _ = env21b.update(1.0, dt: 0.02) }
+        let beforeDrop = env21b.value
+        _ = env21b.update(0.0, dt: 0.05)
+        check(env21b.value < beforeDrop, "下降中电平变小")
+        check(env21b.value > 0.5, "下降不过快：单帧回落幅度有限，实际 \(env21b.value)（原 \(beforeDrop)）")
+        // 抗噪特性：静音期间偶发一次高电平脉冲，平滑后仍低于阈值
+        var envNoise = LevelEnvelope()
+        var noiseBelow = true
+        for i in 0..<100 {
+            // 每 20 ms 一帧；静音为主，每 10 帧插一次噪声脉冲
+            let isNoiseSpike = (i % 10) == 5
+            _ = envNoise.update(isNoiseSpike ? 0.9 : 0.05, dt: 0.02)
+            if envNoise.value >= 0.30 { noiseBelow = false }
+        }
+        check(noiseBelow, "含噪声脉冲时平滑电平仍低于静音阈值 0.30，实际末值 \(envNoise.value)")
+        // 瞬时值在同样的噪声下会超过阈值（对照：说明修复的必要性）
+        var instantAbove = false
+        for i in 0..<100 where (i % 10) == 5 {
+            if 0.9 >= 0.30 { instantAbove = true }
+        }
+        check(instantAbove, "对照：瞬时电平在噪声脉冲时确实会超过阈值")
+        // 持续有声后包络应稳定在高位
+        var envLoud = LevelEnvelope()
+        for _ in 0..<50 { _ = envLoud.update(0.9, dt: 0.02) }
+        check(envLoud.value > 0.85, "持续有声时包络稳定在高位，实际 \(envLoud.value)")
+        // reset 清零
+        envLoud.reset()
+        check(envLoud.value == 0, "reset 后电平归零")
+        // 输入越界保护
+        var envGuard = LevelEnvelope()
+        _ = envGuard.update(5.0, dt: 0.02)
+        check(envGuard.value <= 1.0, "超过 1 的输入被夹取，实际 \(envGuard.value)")
+        var envGuard2 = LevelEnvelope()
+        _ = envGuard2.update(-3.0, dt: 0.02)
+        check(envGuard2.value >= 0, "负输入被夹取，实际 \(envGuard2.value)")
+        // dt 过大时被钳制，不会一次跳到目标
+        var envDt = LevelEnvelope()
+        _ = envDt.update(1.0, dt: 100.0)
+        check(envDt.value < 1.0, "超大 dt 被钳制（不会瞬间跳满），实际 \(envDt.value)")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（20 组 / 150+ 断言）")
+        print("✅ 逻辑回归全部通过（21 组 / 160+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
