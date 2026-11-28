@@ -86,11 +86,13 @@ enum ContactExporter {
 
     // MARK: - 转义
 
-    /// vCard 字段转义（逗号、分号、反斜杠、换行）
+    /// vCard 字段转义（逗号、分号、反斜杠、换行、回车）
     static func escapeVC(_ value: String) -> String {
         value.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: ",", with: "\\,")
             .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: "\r\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\n")
             .replacingOccurrences(of: "\n", with: "\\n")
     }
 

@@ -6,6 +6,8 @@ enum SemanticSearch {
 
     private static let lock = NSLock()
     private static var cache: [String: [Double]] = [:]
+    private static var cacheOrder: [String] = []
+    private static let cacheLimit = 500
 
     static var isAvailable: Bool {
         NLEmbedding.wordEmbedding(for: .simplifiedChinese) != nil ||
@@ -37,6 +39,13 @@ enum SemanticSearch {
 
         if let vector {
             lock.lock()
+            if cache[cleaned] == nil {
+                cacheOrder.append(cleaned)
+                if cacheOrder.count > cacheLimit {
+                    let evicted = cacheOrder.removeFirst()
+                    cache[evicted] = nil
+                }
+            }
             cache[cleaned] = vector
             lock.unlock()
         }

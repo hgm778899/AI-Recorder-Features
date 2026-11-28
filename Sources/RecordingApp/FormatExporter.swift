@@ -30,7 +30,7 @@ enum FormatExporter {
         ]
         guard let out = try? AVAudioFile(forWriting: dst, settings: settings) else { throw ExportError.writeFailed }
         let cap: AVAudioFrameCount = 65536
-        guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: cap) else { throw ExportError.readFailed }
+        guard let buf = AVAudioPCMBuffer(pcmFormat: out.processingFormat, frameCapacity: cap) else { throw ExportError.readFailed }
         while input.framePosition < input.length {
             do { try input.read(into: buf) } catch { break }
             guard buf.frameLength > 0 else { break }

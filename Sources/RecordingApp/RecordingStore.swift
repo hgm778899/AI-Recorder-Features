@@ -1117,13 +1117,17 @@ final class RecordingStore: ObservableObject {
 
     // MARK: - 载入
     private func loadAll() {
-        // 清理转码残留
+        // 清理转码残留：同名 .m4a 有效时删除源文件；.m4a 损坏（转码中断残留）时删除 m4a 保留源
         if let items = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
-            let m4aBases = Set(items.filter { $0.pathExtension.lowercased() == "m4a" }
-                                    .map { $0.deletingPathExtension().lastPathComponent })
             for url in items where ["caf", "wav", "aiff", "aif"].contains(url.pathExtension.lowercased()) {
-                if m4aBases.contains(url.deletingPathExtension().lastPathComponent) {
-                    try? FileManager.default.removeItem(at: url)
+                let base = url.deletingPathExtension().lastPathComponent
+                let m4aURL = folder.appendingPathComponent(base + ".m4a")
+                if FileManager.default.fileExists(atPath: m4aURL.path) {
+                    if (try? AVAudioFile(forReading: m4aURL)) != nil {
+                        try? FileManager.default.removeItem(at: url)
+                    } else {
+                        try? FileManager.default.removeItem(at: m4aURL)
+                    }
                 }
             }
         }
@@ -1140,6 +1144,11 @@ final class RecordingStore: ObservableObject {
         }
     }
 
+    /// 重新扫描存储目录刷新列表（WebDAV 拉取等外部写入后调用）。
+    func reload() {
+        loadAll()
+    }
+
     private func load(from dir: URL) -> [Recording] {
         guard let items = try? FileManager.default.contentsOfDirectory(
             at: dir,
@@ -1149,7 +1158,7 @@ final class RecordingStore: ObservableObject {
 
         return items.compactMap { url -> Recording? in
             let ext = url.pathExtension.lowercased()
-            guard ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac"].contains(ext) else { return nil }
+            guard ["m4a", "mp3", "caf", "wav", "aiff", "aif", "aac", "flac", "m4b", "amr"].contains(ext) else { return nil }
             let fileDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
             let base = url.deletingPathExtension().lastPathComponent
             let m = meta[base]

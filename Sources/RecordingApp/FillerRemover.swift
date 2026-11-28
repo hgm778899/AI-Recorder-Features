@@ -9,11 +9,11 @@ enum FillerRemover {
 
     static func fillerRanges(segments: [TranscriptSegment]) -> [(Double, Double)] {
         var ranges: [(Double, Double)] = []
-        for (i, s) in segments.enumerated() {
+        let sorted = segments.sorted { $0.time < $1.time }
+        for (i, s) in sorted.enumerated() {
             let t = s.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let isFiller = fillers.contains(t) || (t.count <= 4 && fillers.contains { t == $0 })
-            guard isFiller else { continue }
-            let end = i + 1 < segments.count ? segments[i + 1].time : s.time + 0.6
+            guard fillers.contains(t) else { continue }
+            let end = i + 1 < sorted.count ? sorted[i + 1].time : s.time + 0.6
             ranges.append((s.time, max(s.time + 0.1, end)))
         }
         return ranges

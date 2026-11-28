@@ -39,6 +39,8 @@ struct SummarySection: Codable, Equatable, Identifiable, Hashable {
     var kind: Kind
     /// 分区标题
     var title: String
+    /// 稳定唯一标识（解码旧数据缺失时为空，回退到 kind-title），保证 ForEach 中 id 唯一
+    var uid: String = ""
 
     enum Kind: String, Codable, Equatable, Hashable, CaseIterable {
         case summary, keyPoints, decisions, actions, quotes
@@ -65,11 +67,31 @@ struct SummarySection: Codable, Equatable, Identifiable, Hashable {
         }
     }
 
-    var id: String { "\(kind.rawValue)-\(title)" }
+    var id: String { !uid.isEmpty ? uid : "\(kind.rawValue)-\(title)" }
 
     init(kind: Kind, title: String) {
         self.kind = kind
         self.title = title
+        self.uid = UUID().uuidString
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, title, uid
+    }
+
+    /// 自定义解码：旧数据无 uid 键时保持为空，回退到 kind-title 作 id，避免导入/云同步旧模板解码失败
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        title = try c.decode(String.self, forKey: .title)
+        uid = try c.decodeIfPresent(String.self, forKey: .uid) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(title, forKey: .title)
+        try c.encode(uid, forKey: .uid)
     }
 }
 

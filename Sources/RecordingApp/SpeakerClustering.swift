@@ -183,7 +183,7 @@ enum SpeakerClustering {
         }
         // 按总时长降序编号
         let order = clusters.indices.sorted { clusters[$0].totalDuration > clusters[$1].totalDuration }
-        var letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         var letterIdx = 0
         var result: [Cluster] = []
         for idx in order {
@@ -333,6 +333,7 @@ enum SpeakerClustering {
 
         var newAssignments: [(UUID, String, String)] = []
         var newClusterNames: [String] = []
+        var newClusterIndices: [Int] = []
 
         // 逐个新说话人归簇
         for s in pending {
@@ -352,8 +353,9 @@ enum SpeakerClustering {
                                                         rawSpeaker: s.rawSpeaker,
                                                         duration: s.totalDuration))
                 st.clusters[bi].totalDuration += s.totalDuration
-                // 质心更新（增量平均）
-                let n = Double(st.clusters[bi].members.count)
+                // 质心更新（增量平均）。命名锚点簇的成员不含锚点本身，
+                // 需把锚点计入样本数，否则首次并入时锚点特征会被整系数丢弃。
+                let n = Double(st.clusters[bi].members.count + (st.clusters[bi].isNamed ? 1 : 0))
                 let old = st.clusters[bi].centroid
                 st.clusters[bi].centroid = zip(old, feat).map { (o, f) in (o * (n - 1) + f) / n }
                 newAssignments.append((s.recordingID, s.rawSpeaker, st.clusters[bi].name))
@@ -370,7 +372,7 @@ enum SpeakerClustering {
                                                                  ],
                                                                  totalDuration: s.totalDuration,
                                                                  isNamed: false))
-                newClusterNames.append(name)
+                newClusterIndices.append(st.clusters.count - 1)
                 newAssignments.append((s.recordingID, s.rawSpeaker, name))
             }
         }
@@ -387,6 +389,18 @@ enum SpeakerClustering {
 
         // 重排编号（人物 A/B 按总时长），已命名簇的名字不变
         renumber(&st)
+
+        // renumber 会重命名未命名簇，用最终名字同步 newAssignments 与 newClusterNames，
+        // 避免返回给 UI 的簇名与最终状态不一致。
+        for i in 0..<newAssignments.count {
+            let (recID, speaker, _) = newAssignments[i]
+            if let c = st.clusters.first(where: { cluster in
+                cluster.members.contains { m in m.recordingID == recID && m.rawSpeaker == speaker }
+            }) {
+                newAssignments[i].2 = c.name
+            }
+        }
+        newClusterNames = newClusterIndices.map { st.clusters[$0].name }
 
         return IncrementalResult(state: st,
                                  newAssignments: newAssignments,

@@ -91,8 +91,9 @@ final class KeywordMarkerWatcher: ObservableObject {
         // 逐个关键词匹配（取最长的优先，避免「重要」被「要」抢先匹配）
         for keyword in keywords.sorted(by: { $0.count > $1.count }) {
             guard let range = scanText.range(of: keyword) else { continue }
-            // 同一处文本只记一次：用「关键词 + 命中的文本指纹」去重
-            let dedupeKey = "\(keyword)@\(scanText.count)-\(range.lowerBound.utf16Offset(in: scanText))"
+            // 同一处文本只记一次：用「关键词 + 命中文本」去重，避免长度+偏移误判
+            let hitText = String(scanText[range])
+            let dedupeKey = "\(keyword)@\(hitText)"
             if seenPositions.contains(dedupeKey) { continue }
             // 冷却：同一关键词在该时间窗内不重复打点
             if let last = recentHitTimes[keyword], now - last < cooldown { continue }

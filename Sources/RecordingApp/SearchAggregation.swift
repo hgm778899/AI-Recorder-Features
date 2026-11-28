@@ -51,8 +51,10 @@ enum SearchAggregation {
 
         for group in groups {
             for r in group.results {
-                // 秒 → 小时
+                // 秒 → 小时；过滤非有限/负值与异常大值，避免 Int(+inf) 崩溃或超大数组
+                guard r.time.isFinite, r.time >= 0 else { continue }
                 let hour = Int(r.time / 3600)
+                guard hour >= 0, hour < 1_000_000 else { continue }
                 switch granularity {
                 case .hour:
                     counts[hour, default: 0] += 1

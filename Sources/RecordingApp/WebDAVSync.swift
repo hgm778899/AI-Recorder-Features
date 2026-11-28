@@ -131,6 +131,7 @@ final class WebDAVSync: ObservableObject {
             let dst = store.storageFolder.appendingPathComponent(outName)
             if (try? body.write(to: dst)) != nil { done += 1 }
         }
+        if done > 0 { store.reload() }
         statusText = String(localized: "已拉取 \(done) 条") + (CryptoBox.isReady ? "（已解密）" : "")
     }
 }

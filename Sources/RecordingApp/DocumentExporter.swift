@@ -11,7 +11,7 @@ enum DocumentExporter {
                          duration: Double,
                          transcript: String,
                          summary: MeetingSummary?,
-                         template: SummaryTemplate = SummaryTemplateStore.builtIn[0]) -> String {
+                         template: SummaryTemplate) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "yyyy-MM-dd HH:mm"
@@ -36,8 +36,8 @@ enum DocumentExporter {
                         out += "## \(section.title)\n\n" + s.actionItems.map { "- [ ] \($0.text)" }.joined(separator: "\n") + "\n\n"
                     }
                 case .quotes:
-                    if !s.decisions.isEmpty {
-                        out += "## \(section.title)\n\n" + s.decisions.map { "> \($0)" }.joined(separator: "\n\n") + "\n\n"
+                    if !s.quotes.isEmpty {
+                        out += "## \(section.title)\n\n" + s.quotes.map { "> \($0)" }.joined(separator: "\n\n") + "\n\n"
                     }
                 }
             }

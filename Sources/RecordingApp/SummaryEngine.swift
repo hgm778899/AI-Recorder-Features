@@ -6,6 +6,7 @@ struct MeetingSummary {
     var headline: String = ""
     var keyPoints: [String] = []
     var decisions: [String] = []
+    var quotes: [String] = []
     var keywords: [String] = []
 
     struct ActionItem: Identifiable, Equatable {
@@ -16,7 +17,7 @@ struct MeetingSummary {
     var actionItems: [ActionItem] = []
 
     var isEmpty: Bool {
-        keyPoints.isEmpty && actionItems.isEmpty && keywords.isEmpty && decisions.isEmpty
+        keyPoints.isEmpty && actionItems.isEmpty && keywords.isEmpty && decisions.isEmpty && quotes.isEmpty
     }
 }
 

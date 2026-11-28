@@ -72,14 +72,24 @@ final class SpeechTranscriber: ObservableObject {
 
         let box = ResumeBox()
         let transcription: SFTranscription = try await withCheckedThrowingContinuation { cont in
+            // 超时兜底：识别器因取消/异常不回调时避免 continuation 永久挂起。
+            // 用可取消任务，正常完成时取消它，避免识别结束后仍悬挂 60 秒。
+            let timeoutTask = Task { [weak box] in
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                if box?.tryResume() == true {
+                    cont.resume(throwing: SpeechError.failed(String(localized: "识别超时")))
+                }
+            }
             recognizer.recognitionTask(with: request) { result, error in
                 if let error {
+                    timeoutTask.cancel()
                     if box.tryResume() {
                         cont.resume(throwing: SpeechError.failed(error.localizedDescription))
                     }
                     return
                 }
                 guard let result, result.isFinal else { return }
+                timeoutTask.cancel()
                 if box.tryResume() {
                     cont.resume(returning: result.bestTranscription)
                 }

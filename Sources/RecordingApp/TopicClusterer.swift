@@ -23,8 +23,12 @@ enum TopicClusterer {
                 clusters[idx].ids.append(item.id)
                 clusters[idx].text += " " + item.text
                 let n = Double(clusters[idx].ids.count)
-                for k in 0..<v.count {
-                    clusters[idx].centroid[k] = (clusters[idx].centroid[k] * (n - 1) + v[k]) / n
+                let old = clusters[idx].centroid
+                if old.count == v.count {
+                    clusters[idx].centroid = zip(old, v).map { (o, f) in (o * (n - 1) + f) / n }
+                } else {
+                    // 维度不一致：退化为当前向量，避免越界崩溃
+                    clusters[idx].centroid = v
                 }
             } else if clusters.count < maxClusters {
                 clusters.append((centroid: v, ids: [item.id], text: item.text))
@@ -34,8 +38,16 @@ enum TopicClusterer {
         }
 
         var result: [String: [UUID]] = [:]
+        var usedLabels: [String] = []
         for (i, c) in clusters.enumerated() {
-            let label = SummaryEngine.suggestTitle(text: c.text) ?? "主题 \(i + 1)"
+            let base = SummaryEngine.suggestTitle(text: c.text) ?? "主题 \(i + 1)"
+            var label = base
+            var k = 1
+            while usedLabels.contains(label) {
+                label = "\(base) \(k)"
+                k += 1
+            }
+            usedLabels.append(label)
             result[label] = c.ids
         }
         return result
