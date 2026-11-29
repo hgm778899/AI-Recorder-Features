@@ -20,6 +20,13 @@ final class Theme {
     static func paletteRGB(for name: String) -> (r: Double, g: Double, b: Double) {
         (1.0, 0.34, 0.60)
     }
+    // ShareCardView 用到的形状/颜色成员（颜色在测试里不需要真实渲染值）
+    static func text(_ opacity: Double = 1) -> Color { .black }
+    static var card: Color { .white }
+    static var cardBorder: Color { .gray }
+    static var hairline: Color { .gray }
+    static let cardRadius: CGFloat = 10
+    static func surface(_ opacity: Double) -> Color { .black.opacity(opacity) }
 }
 
 // GlobalSearch 只取 Group/Result 形状（与真实实现一致）
@@ -140,3 +147,6 @@ struct RecordingMarker: Codable, Equatable, Hashable {
 
     var id: String { "\(time)-\(name)-\(group)" }
 }
+
+// waveColor stub（WaveformBars 用；测试不渲染颜色值）
+func waveColor(t: Double) -> Color { .blue }

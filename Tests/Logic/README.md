@@ -75,6 +75,7 @@ Tests/Logic/verify_ios.sh
 | 32 | 摘要引擎：待办/结论/关键句/关键词抽取、headline 退化、时间换算边界 | `SummaryEngine.swift` |
 | 33 | Notion/飞书导出：block 类型覆盖、待办状态、95 上限、说话人分组、fallback 截断 | `IntegrationsExporter.swift` |
 | 34 | 视频导出辅助：淡入淡出曲线、字幕段定位容差方向、边界与空段落 | `VideoExporter.swift` |
+| 35 | 语音趣味统计：语速/占比/金句、单段时长钳制、空输入与极短时长 | `FunFeatures.swift` |
 
 ## 结构
 

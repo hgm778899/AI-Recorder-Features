@@ -1279,10 +1279,35 @@ struct LogicTests {
         check(VideoExporter.currentSegment(at: 9.96, segments: segs34)?.text == "第二段",
               "9.96 提前切到第二段（t+0.1 容差让字幕提前显示），实际 \(VideoExporter.currentSegment(at: 9.96, segments: segs34)?.text ?? "")")
 
+        // MARK: - 35. 语音趣味统计（语速/占比/金句）
+        print("=== 35. 语音趣味统计 ===")
+        let segs35 = [
+            TranscriptSegment(time: 0, text: "开场白一句话"),
+            TranscriptSegment(time: 30, text: String(repeating: "这是最长的一句金句内容。", count: 3)),
+            TranscriptSegment(time: 60, text: "收尾")
+        ]
+        let st35 = SpeechStats.compute(segments: segs35, totalDuration: 90)
+        check(st35 != nil, "正常输入产出统计")
+        let s35 = st35!
+        check(s35.charCount == segs35.reduce(0) { $0 + $1.text.count }, "字数 = 各段字数和，实际 \(s35.charCount)")
+        check(s35.speechRatio > 0 && s35.speechRatio <= 1, "说话占比在 0-1，实际 \(s35.speechRatio)")
+        check(s35.wordsPerMinute > 0, "语速为正，实际 \(s35.wordsPerMinute)")
+        check(s35.goldLine.contains("金句"), "金句 = 最长一句，实际 \(s35.goldLine.prefix(10))")
+        // 单段时长钳制：max(2, dur) 上限 12——中段 30 秒被钳到 12
+        // speaking = min(12, max(2, 30-0)) + min(12, max(2, 60-30)) + 90-60=30→12 = 12+12+12 = 36
+        check(abs(s35.speakingTime - 36) < 0.01, "每段时长钳制在 2-12 秒（3 段 = 36 秒），实际 \(s35.speakingTime)")
+        // 空输入 / 极短时长
+        check(SpeechStats.compute(segments: [], totalDuration: 60) == nil, "空分段 → nil")
+        check(SpeechStats.compute(segments: segs35, totalDuration: 0.3) == nil, "时长 < 0.5 秒 → nil")
+        // 全短句：钳下限 2 秒生效
+        let short35 = [TranscriptSegment(time: 0, text: "短"), TranscriptSegment(time: 0.1, text: "更短")]
+        let ss35 = SpeechStats.compute(segments: short35, totalDuration: 30)
+        check(ss35 != nil && ss35!.speakingTime >= 4, "短段钳到 2 秒下限（合计 ≥4），实际 \(ss35?.speakingTime ?? -1)")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（34 组 / 415+ 断言）")
+        print("✅ 逻辑回归全部通过（35 组 / 430+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
