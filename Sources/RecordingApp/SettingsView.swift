@@ -26,6 +26,9 @@ struct SettingsView: View {
     @State private var newGroupName = ""
     @State private var editingGroup: MarkerGroup?
     @State private var groupNameDraft = ""
+    /// 回收站保留期（天；0 = 永久）
+    @State private var trashRetention: Int = RecordingStore.trashRetentionDays
+    private let trashRetentionOptions = [0, 7, 30, 90]
     @State private var groupToDelete: MarkerGroup?
     @ObservedObject private var localASR = LocalASR.shared
     @State private var tplName = ""
@@ -121,6 +124,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showSceneManager) {
             ScenePresetManagerView()
+        }
+        .onChange(of: trashRetention) { _, newValue in
+            RecordingStore.trashRetentionDays = newValue
         }
         .onChange(of: editingTemplate) { _, newValue in
             if newValue != nil { showTemplateEditor = true }
@@ -389,6 +395,23 @@ struct SettingsView: View {
                     .accessibilityLabel("录完自动智能处理")
             }
             Text("智能处理 = 转写 + 纪要 + 自动命名 + 标签 + 情绪，一键完成。")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text(0.35))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 4)
+                .fixedSize(horizontal: false, vertical: true)
+
+            settingsRow("回收站保留期", icon: "trash.circle") {
+                Picker("", selection: $trashRetention) {
+                    ForEach(trashRetentionOptions, id: \.self) { d in
+                        Text(d == 0 ? "永久保留" : "\(d) 天").tag(d)
+                    }
+                }
+                .labelsHidden()
+                .tint(theme.accent)
+                .frame(width: 110)
+            }
+            Text("删除的录音先进入回收站，超过保留期后在下次启动时自动清理。")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text(0.35))
                 .padding(.horizontal, 14)

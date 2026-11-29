@@ -446,7 +446,13 @@ final class RecordingStore: ObservableObject {
     // MARK: - 删除 / 回收站
 
     /// 回收站保留天数（超过后启动时自动清理；0 = 永久保留）
-    static let trashRetentionDays = 30
+    static var trashRetentionDays: Int {
+        get {
+            let v = UserDefaults.standard.integer(forKey: "trash.retentionDays")
+            return UserDefaults.standard.object(forKey: "trash.retentionDays") == nil ? 30 : max(0, v)
+        }
+        set { UserDefaults.standard.set(max(0, newValue), forKey: "trash.retentionDays") }
+    }
 
     func delete(_ recording: Recording) {
         let dest = uniqueDestination(for: recording.url.lastPathComponent, in: trashFolder)
