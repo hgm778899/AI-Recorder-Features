@@ -42,6 +42,7 @@ SOURCES=(
   "$SRC/RecordingClock.swift"
   "$SRC/HighpassFilter.swift"
   "$SRC/AutoStopPolicy.swift"
+  "$SRC/AudioResample.swift"
 )
 
 echo "编译中…"

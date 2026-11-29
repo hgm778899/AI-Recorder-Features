@@ -81,6 +81,8 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
     private var rollPending: [Int16] = []
     private var rollConsumed = 0
     private var rollTask: Task<Void, Never>?
+    /// start/stop 流程互斥标记（start 重入守卫）
+    private var sessionActive = false
 
     // MARK: - 权限
     func requestPermission() async -> Bool {
@@ -94,6 +96,10 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
 
     // MARK: - 开始（无权限时优雅降级，不崩溃）
     func start() async {
+        // 重入保护：上一场会话还活着时直接忽略，否则会覆盖旧 request/task，
+        // 旧识别回调仍会往 accumulatedText 里写，污染下一次会话的文本
+        if lock.withLock({ isActiveFlag }) { return }
+
         // 讯飞方言引擎：走云端，无需本地语音识别权限
         let xfConfigured = await MainActor.run { XFYunASR.shared.isConfigured }
         if TranscriptionPrefs.engine == "xfyun" && xfConfigured {
@@ -164,6 +170,7 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
             self.isStopping = false
             self.taskFinished = false
             self.isActiveFlag = true
+            self.sessionActive = true
             self.accumulatedText = ""
             self.collectedSegments = []
         }
@@ -253,9 +260,9 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
             request?.endAudio()
         }
 
-        // 等待最终结果（最多 2 秒）
+        // 等待最终结果（最多 2 秒；taskFinished 由识别回调在锁内写入，这里也要锁内读）
         let deadline = Date().addingTimeInterval(2.0)
-        while !taskFinished && Date() < deadline {
+        while !lock.withLock({ taskFinished }) && Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
 
@@ -307,6 +314,7 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
             xfSession = session
             xfStartDate = Date()
             isActiveFlag = true
+            sessionActive = true
             accumulatedText = ""
             collectedSegments = []
         }
@@ -329,6 +337,7 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
             rollPending = []
             rollConsumed = 0
             isActiveFlag = true
+            sessionActive = true
             accumulatedText = ""
             collectedSegments = []
         }
@@ -435,6 +444,7 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
         recognizer = nil
         isStopping = false
         isActiveFlag = false
+        sessionActive = false
         xfMode = false
         xfStopping = false
         xfFinished = false
@@ -458,47 +468,8 @@ final class LiveTranscriber: ObservableObject, @unchecked Sendable, Teleprompter
     }
 
     // MARK: - 格式转换：任意采样率/声道 → 16kHz mono float32
+    /// 具体实现见 `AudioResample`（独立纯逻辑，便于测试）
     static func convertToSpeechFormat(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        guard let targetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
-                                               sampleRate: 16000, channels: 1,
-                                               interleaved: false) else {
-            return nil
-        }
-
-        // 已经是目标格式
-        if buffer.format.sampleRate == 16000 && buffer.format.channelCount == 1 {
-            return buffer
-        }
-
-        let ratio = 16000.0 / buffer.format.sampleRate
-        let targetFrames = AVAudioFrameCount(Double(buffer.frameLength) * ratio)
-        guard targetFrames > 0 else { return nil }
-
-        guard let target = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: targetFrames) else {
-            return nil
-        }
-        target.frameLength = targetFrames
-
-        guard let src = buffer.floatChannelData, let dst = target.floatChannelData else { return nil }
-
-        let srcFrames = Int(buffer.frameLength)
-        let dstFrames = Int(targetFrames)
-        let srcChannels = Int(buffer.format.channelCount)
-
-        for i in 0..<dstFrames {
-            let srcIdx = Double(i) / ratio
-            let i0 = min(Int(srcIdx), srcFrames - 1)
-            let i1 = min(i0 + 1, srcFrames - 1)
-            let frac = Float(srcIdx - Double(i0))
-
-            var sample: Float = 0
-            for ch in 0..<srcChannels {
-                sample += src[ch][i0] * (1 - frac) + src[ch][i1] * frac
-            }
-            sample /= Float(srcChannels)
-            dst[0][i] = sample
-        }
-
-        return target
+        AudioResample.toSpeechFormat(buffer)
     }
 }

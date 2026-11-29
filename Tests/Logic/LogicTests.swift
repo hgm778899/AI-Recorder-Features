@@ -801,10 +801,69 @@ struct LogicTests {
         check(p8.evaluate(elapsed: 5, smoothLevel: 0.1) == .none, "reset 后静音计时重新开始")
         check(p8.nextSegmentRemaining(elapsed: 10) == 0, "未启用定时分段时剩余为 0")
 
+        // MARK: - 25. 重采样抗混叠
+        print("=== 25. 重采样抗混叠 ===")
+        func makeBuf(_ rate: Double, _ channels: AVAudioChannelCount, _ frames: Int, _ fill: (Int) -> Float) -> AVAudioPCMBuffer {
+            let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: channels, interleaved: false)!
+            let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(frames))!
+            buf.frameLength = AVAudioFrameCount(frames)
+            for ch in 0..<Int(channels) {
+                for i in 0..<frames { buf.floatChannelData![ch][i] = fill(i) }
+            }
+            return buf
+        }
+        func sineBuf(_ rate: Double, _ freq: Double, _ frames: Int, _ amp: Float) -> AVAudioPCMBuffer {
+            makeBuf(rate, 1, frames) { i in
+                let t = Double(i) / rate
+                let s = sin(2.0 * Double.pi * freq * t)
+                return Float(s) * amp
+            }
+        }
+        // 48k 立体声 → 16k mono：长度 1/3，直流保留
+        let src25 = makeBuf(48000, 2, 4800) { _ in 0.5 }
+        let out25 = AudioResample.toSpeechFormat(src25)!
+        check(Int(out25.frameLength) == 1600, "4800 帧 48k → 1600 帧 16k，实际 \(out25.frameLength)")
+        check(out25.format.sampleRate == 16000 && out25.format.channelCount == 1, "输出为 16k 单声道")
+        check(abs(out25.floatChannelData![0][800] - 0.5) < 0.01, "直流分量保留（均值 ≈0.5），实际 \(out25.floatChannelData![0][800])")
+        // 高频抗混叠：48k 上的 10 kHz 正弦（奈奎斯特内但接近折叠区）经平滑后幅度应显著衰减
+        let sine = sineBuf(48000, 10000, 4800, 0.5)
+        let sineOut = AudioResample.toSpeechFormat(sine)!
+        var sinePeak: Float = 0
+        for i in 0..<Int(sineOut.frameLength) { sinePeak = max(sinePeak, abs(sineOut.floatChannelData![0][i])) }
+        check(sinePeak < 0.25, "10 kHz 正弦经抗混叠后峰值衰减（<0.25），实际 \(sinePeak)")
+        // 对照：2 kHz 语音频带正弦应基本保留
+        let voice = sineBuf(48000, 2000, 4800, 0.5)
+        let voiceOut = AudioResample.toSpeechFormat(voice)!
+        var voicePeak: Float = 0
+        for i in 0..<Int(voiceOut.frameLength) { voicePeak = max(voicePeak, abs(voiceOut.floatChannelData![0][i])) }
+        check(voicePeak > 0.4, "2 kHz 语音频带正弦基本保留（>0.4），实际 \(voicePeak)")
+        // 立体声不同内容 → mono 取平均
+        let stereo = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
+        let stBuf = AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 480)!
+        stBuf.frameLength = 480
+        for i in 0..<480 {
+            stBuf.floatChannelData![0][i] = 1.0
+            stBuf.floatChannelData![1][i] = 0.0
+        }
+        let monoOut = AudioResample.toSpeechFormat(stBuf)!
+        check(abs(monoOut.floatChannelData![0][100] - 0.5) < 0.01, "立体声取平均（L=1, R=0 → 0.5），实际 \(monoOut.floatChannelData![0][100])")
+        // 16k mono 输入原样返回（无拷贝路径）
+        let direct = makeBuf(16000, 1, 100) { _ in 0.3 }
+        let directOut = AudioResample.toSpeechFormat(direct)
+        check(directOut === direct || (directOut?.frameLength == direct.frameLength), "16k mono 原样返回")
+        // 空缓冲
+        let empty = makeBuf(48000, 1, 0) { _ in 0 }
+        check(AudioResample.toSpeechFormat(empty) == nil, "空缓冲返回 nil")
+        // 升采样路径（24k → 16k 是降采样；测 8k → 16k 升采样）
+        let up = makeBuf(8000, 1, 800) { i in i < 400 ? 0.8 : -0.8 }
+        let upOut = AudioResample.toSpeechFormat(up)!
+        check(Int(upOut.frameLength) == 1600, "8k → 16k 升采样长度翻倍，实际 \(upOut.frameLength)")
+        check(abs(upOut.floatChannelData![0][100] - 0.8) < 0.01, "升采样保幅，实际 \(upOut.floatChannelData![0][100])")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（24 组 / 210+ 断言）")
+        print("✅ 逻辑回归全部通过（25 组 / 225+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -208,6 +208,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     deinit {
+        stopUiTimer()
         #if os(iOS)
         if let interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
@@ -517,6 +518,9 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             self.isPaused = false
             self.isClipping = false
             self.stopUiTimer()
+            self.willStopAt = nil
+            self.willStopRemaining = nil
+            self.nextSegmentIn = 0
         }
 
         if let activityToken {
