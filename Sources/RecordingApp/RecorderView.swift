@@ -278,7 +278,7 @@ struct RecorderView: View {
                                 ?? devices.first
                                 ?? AVCaptureDevice.default(for: .audio) else { return }
                         let newUrl = makeRecordingURL()
-                        try? await recorder.start(device: device, to: newUrl)
+                        try? await recorder.start(device: device, to: newUrl, continuing: true)
                     }
                 }
             }

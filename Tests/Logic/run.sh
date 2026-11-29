@@ -39,6 +39,9 @@ SOURCES=(
   "$SRC/TopicClusterer.swift"
   "$SRC/AudioEditor.swift"
   "$SRC/LevelEnvelope.swift"
+  "$SRC/RecordingClock.swift"
+  "$SRC/HighpassFilter.swift"
+  "$SRC/AutoStopPolicy.swift"
 )
 
 echo "编译中…"

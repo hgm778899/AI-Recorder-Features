@@ -84,6 +84,8 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
     private var recordingFlag = false
     private var pausedFlag = false
+    /// stop() 正在收尾：期间禁止 start()，否则旧清理会清掉新会话
+    private var stoppingFlag = false
     private var latestLevel: Float = 0
     /// 静音判定专用的平滑电平包络（抗底噪抖动）
     private var silenceEnvelope = LevelEnvelope()
@@ -92,7 +94,8 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private var waveformBuffer: [Float] = []
     private let maxBars = 72
 
-    private var startTime: TimeInterval = 0
+    /// 录音时钟：暂停期间不计时（时长 / 标记点 / 自动停止都依赖它）
+    private var clock = RecordingClock()
     private var lastWholeSecond: Int = -1
     private var uiTimer: DispatchSourceTimer?
 
@@ -118,9 +121,10 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     #if os(iOS)
     private var interruptionObserver: NSObjectProtocol?
     #endif
-    /// 高通滤波器状态（去除电流声/直流偏移）
-    private var hpPrevIn: Float = 0
-    private var hpPrevOut: Float = 0
+    /// 高通滤波器（去除电流声/直流偏移，各声道状态独立）
+    private var highpass = HighpassFilter()
+    /// 上一次电平包络更新的时刻（与诊断用的 lastCaptureAt 分开，避免 dt 恒为 0）
+    private var lastEnvelopeAt: TimeInterval = 0
 
     /// 实时字幕引擎（录音时由上层注入，captureOutput 自动喂音频）
     weak var liveTranscriber: LiveTranscriber?
@@ -134,9 +138,10 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     @Published var nextSegmentIn: TimeInterval = 0
     @Published var willStopAt: Date?
 
-    private var currentSegmentStart: TimeInterval = 0
-    private var silenceStartTime: TimeInterval?
-    private var autoStopping = false
+    /// 自动停止 / 自动分段的判定状态机
+    private var autoPolicy = AutoStopPolicy()
+    /// 暂停时暂存「自动停止」的剩余时间，恢复后重新换算成绝对时间
+    private var willStopRemaining: TimeInterval?
 
     /// 自动分段触发回调（RecorderView 中处理停止→保存→重启）
     var onAutoSegment: (() -> Void)?
@@ -264,8 +269,18 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     // MARK: - 开始录音
-    func start(device: AVCaptureDevice, to url: URL) async throws {
+    func start(device: AVCaptureDevice, to url: URL, continuing: Bool = false) async throws {
         guard !isRecording else { return }
+
+        // 上一段可能还在收尾（停止采集 / 关闭文件 / 停用 AudioSession）。
+        // 若此时直接开始，旧 stop 的清理会把新会话的资源置空，录音会静默失败。
+        var waited: UInt64 = 0
+        while stateLock.withLock({ stoppingFlag }) {
+            guard waited < 2_000_000_000 else { throw RecorderError.busy }
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            waited += 20_000_000
+        }
+
         guard await requestPermission() else { throw RecorderError.permissionDenied }
 
         // iOS: 配置 AVAudioSession（录音模式，不要 .mixWithOthers ——
@@ -308,6 +323,9 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                     self.latestLevel = 0
                     self.silenceEnvelope.reset()
                     self.lastCaptureAt = 0
+                    self.lastEnvelopeAt = 0
+                    self.agcGain = 1.0
+                    self.highpass.reset()
                     self.recordingURL = cafURL
                     self.audioFile = nil              // 首个采样块到达时按真实格式创建
                     self.audioFileFramePosition = 0
@@ -335,17 +353,17 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             self.markerItems = []
             self.isClipping = false
             self.lastWholeSecond = -1
-            self.startTime = Date().timeIntervalSince1970
+            self.clock.start(at: Date().timeIntervalSince1970)
             self.activeDeviceName = device.localizedName
             self.selectedDeviceUID = device.uniqueID
             self.errorMessage = nil
             self.meter.level = 0
             self.meter.peak = 0
             self.meter.waveform = Array(repeating: 0, count: self.maxBars)
-            self.currentSegmentStart = 0
-            self.silenceStartTime = nil
-            self.autoStopping = false
-            self.segmentsSaved = 0
+            self.autoPolicy.reset()
+            self.willStopRemaining = nil
+            // 自动分段会 stop → start 重启，累计段数不能被重置
+            if !continuing { self.segmentsSaved = 0 }
             self.nextSegmentIn = 0
             if let autoStop = self.autoStopAfter {
                 self.willStopAt = Date().addingTimeInterval(autoStop)
@@ -427,7 +445,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     /// 录音中打一个标记（可指定分组）
     func addMarkerNow(group: String) {
         guard isRecording else { return }
-        let t = Date().timeIntervalSince1970 - startTime
+        let t = clock.elapsed(at: Date().timeIntervalSince1970)
         guard t >= 0 else { return }
         markers.append(t)
         markers.sort()
@@ -438,6 +456,12 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     // MARK: - 暂停 / 恢复
     func pause() {
         guard isRecording, !isPaused else { return }
+        clock.pause(at: Date().timeIntervalSince1970)
+        // 倒计时先冻结并隐藏，恢复时按剩余时间重新换算
+        if let stopAt = willStopAt {
+            willStopRemaining = max(0, stopAt.timeIntervalSinceNow)
+            willStopAt = nil
+        }
         stateLock.lock(); pausedFlag = true; stateLock.unlock()
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -455,6 +479,11 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         #if os(iOS)
         pausedByInterruption = false
         #endif
+        clock.resume(at: Date().timeIntervalSince1970)
+        if let remaining = willStopRemaining {
+            willStopAt = Date().addingTimeInterval(remaining)
+            willStopRemaining = nil
+        }
         stateLock.lock(); pausedFlag = false; stateLock.unlock()
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -470,13 +499,18 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
 
     // MARK: - 停止并保存
     func stop() async -> URL? {
-        // 无条件落盘：不管状态标记是否正常，只要存在进行中的录音就保存
+        // 无条件落盘：不管状态标记是否正常，只要存在进行中的录音就保存。
+        // 同时清空 URL，避免重复调用 stop() 把已经保存过的文件再交出去一次。
         let url = stateLock.withLock {
             recordingFlag = false
             pausedFlag = false
-            return recordingURL
+            let pending = recordingURL
+            recordingURL = nil
+            if pending != nil { stoppingFlag = true }
+            return pending
         }
         guard url != nil else { return nil }
+        defer { stateLock.withLock { stoppingFlag = false } }
 
         await MainActor.run {
             self.isRecording = false
@@ -484,7 +518,6 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             self.isClipping = false
             self.stopUiTimer()
         }
-        RecoveryCenter.finish()
 
         if let activityToken {
             ProcessInfo.processInfo.endActivity(activityToken)
@@ -531,6 +564,9 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             }
         }
 
+        // 文件已关闭落盘，再清除崩溃恢复标记（顺序反了会在关闭窗口期丢失恢复能力）
+        RecoveryCenter.finish()
+
         // iOS: 采集停止后再停用 AudioSession（提前停用会让尾部写入失败）
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -560,7 +596,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
     private func tick() {
         guard isRecording, !isPaused else { return }
 
-        let elapsed = Date().timeIntervalSince1970 - startTime
+        let elapsed = clock.elapsed(at: Date().timeIntervalSince1970)
         let whole = Int(elapsed)
 
         // 削波提示（所有模式下都更新，成本极低）
@@ -570,83 +606,55 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         let clipping = (Date().timeIntervalSince1970 - clipTime) < 0.5
         if isClipping != clipping { isClipping = clipping }
 
-        // 窗口不可见时只更新时长，完全跳过电平与波形发布
-        if uiThrottled {
-            if whole != lastWholeSecond {
-                lastWholeSecond = whole
-                durationSeconds = elapsed
-            }
-            return
-        }
-
-        stateLock.lock()
-        let level = latestLevel
-        waveformBuffer.append(level)
-        if waveformBuffer.count > maxBars {
-            waveformBuffer.removeFirst(waveformBuffer.count - maxBars)
-        }
-        let snapshot = waveformBuffer
-        stateLock.unlock()
-
-        // 高频数据 → 只影响波形/电平两个小视图
-        meter.level = level
-        if level > meter.peak {
-            meter.peak = level
-        } else {
-            meter.peak = max(0, meter.peak - 0.02)
-        }
-        if snapshot.count < maxBars {
-            meter.waveform = Array(repeating: 0, count: maxBars - snapshot.count) + snapshot
-        } else {
-            meter.waveform = snapshot
-        }
-
-        // 时长只在整秒变化时更新，避免整页重绘
+        // 时长只在整秒变化时更新，避免整页重绘（窗口不可见时也要走，保证自动停止/分段正常）
         if whole != lastWholeSecond {
             lastWholeSecond = whole
             durationSeconds = elapsed
         }
 
-        // MARK: - 自动停止 / 自动分段检查
-        guard !autoStopping else { return }
-
-        // 自动停止
-        if let autoStop = autoStopAfter, elapsed >= autoStop {
-            autoStopping = true
-            onAutoStop?()
-            return
-        }
-
-        // 自动分段（按固定时长）
-        if let segment = segmentEvery {
-            let segElapsed = elapsed - currentSegmentStart
-            nextSegmentIn = max(0, segment - segElapsed)
-            if segElapsed >= segment {
-                autoStopping = true
-                onAutoSegment?()
-                return
-            }
-        } else {
-            nextSegmentIn = 0
-        }
-
-        // 自动分段（按静音）——用平滑包络电平判定，避免底噪抖动打断连续静音计时
-        if segmentBySilence {
-            let silenceThreshold: Float = 0.30  // 显示电平低于此值视为静音（约 -41 dBFS）
+        // 窗口不可见时跳过电平与波形发布，但上面的时长与下面的自动判定必须照常执行
+        if !uiThrottled {
             stateLock.lock()
-            let smoothLevel = silenceEnvelope.value
-            stateLock.unlock()
-            if smoothLevel < silenceThreshold {
-                if silenceStartTime == nil {
-                    silenceStartTime = elapsed
-                } else if let ss = silenceStartTime, elapsed - ss >= silenceDuration {
-                    autoStopping = true
-                    onAutoSegment?()
-                    return
-                }
-            } else {
-                silenceStartTime = nil
+            let level = latestLevel
+            waveformBuffer.append(level)
+            if waveformBuffer.count > maxBars {
+                waveformBuffer.removeFirst(waveformBuffer.count - maxBars)
             }
+            let snapshot = waveformBuffer
+            stateLock.unlock()
+
+            // 高频数据 → 只影响波形/电平两个小视图
+            meter.level = level
+            if level > meter.peak {
+                meter.peak = level
+            } else {
+                meter.peak = max(0, meter.peak - 0.02)
+            }
+            if snapshot.count < maxBars {
+                meter.waveform = Array(repeating: 0, count: maxBars - snapshot.count) + snapshot
+            } else {
+                meter.waveform = snapshot
+            }
+        }
+
+        // MARK: - 自动停止 / 自动分段检查（与界面可见性无关）
+        autoPolicy.autoStopAfter = autoStopAfter
+        autoPolicy.segmentEvery = segmentEvery
+        autoPolicy.segmentBySilence = segmentBySilence
+        autoPolicy.silenceDuration = silenceDuration
+        nextSegmentIn = autoPolicy.nextSegmentRemaining(elapsed: elapsed)
+
+        stateLock.lock()
+        let smoothLevel = silenceEnvelope.value
+        stateLock.unlock()
+
+        switch autoPolicy.evaluate(elapsed: elapsed, smoothLevel: smoothLevel) {
+        case .stop:
+            onAutoStop?()
+        case .segment:
+            onAutoSegment?()
+        case .none:
+            break
         }
     }
 
@@ -656,6 +664,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         case cannotAddOutput
         case cannotAddWriterInput
         case noDevice
+        case busy
 
         var errorDescription: String? {
             switch self {
@@ -664,6 +673,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
             case .cannotAddOutput: return String(localized: "无法添加音频输出。")
             case .cannotAddWriterInput: return String(localized: "无法写入音频文件。")
             case .noDevice: return String(localized: "没有可用的录音设备。")
+            case .busy: return String(localized: "上一段录音仍在保存，请稍候再试。")
             }
         }
     }
@@ -695,8 +705,9 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         let level = Self.displayLevel(fromRMS: rms)
         latestLevel = level
         // 静音判定用平滑包络，避免底噪抖动反复清零连续静音计时
-        let dt = lastCaptureAt > 0 ? Float(max(0, now - lastCaptureAt)) : 0.02
+        let dt = lastEnvelopeAt > 0 ? Float(max(0, now - lastEnvelopeAt)) : 0.02
         _ = silenceEnvelope.update(level, dt: dt)
+        lastEnvelopeAt = now
         lastCaptureAt = now
         if peak >= 0.99 { clippedAt = now }
         stateLock.unlock()
@@ -870,19 +881,13 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
         guard let chans = buffer.floatChannelData else { return }
         let n = Int(buffer.frameLength)
         guard n > 0 else { return }
-        // RC=1/(2πf_c) → α≈0.992 (48kHz, 60Hz)；宽频按典型设备自适应
+        let channels = Int(buffer.format.channelCount)
         let fs = Float(buffer.format.sampleRate > 0 ? buffer.format.sampleRate : 48000)
-        let fc: Float = 60
-        let rc: Float = 1.0 / (2.0 * .pi * fc)
-        let dt: Float = 1.0 / fs
-        let alpha: Float = rc / (rc + dt)
-        for ch in 0..<Int(buffer.format.channelCount) {
+        highpass.configure(channels: channels, sampleRate: fs)
+        for ch in 0..<channels {
             let p = chans[ch]
             for i in 0..<n {
-                let x = p[i]
-                let y = alpha * (hpPrevOut + x - hpPrevIn)
-                hpPrevIn = x; hpPrevOut = y
-                p[i] = max(-1, min(1, y))
+                p[i] = highpass.step(p[i], channel: ch)
             }
         }
     }
@@ -1021,13 +1026,15 @@ extension AudioRecorder {
                     self.latestLevel = 0
                     self.silenceEnvelope.reset()
                     self.lastCaptureAt = 0
+                    self.lastEnvelopeAt = 0
+                    self.agcGain = 1.0
+                    self.highpass.reset()
                     self.recordingURL = url
                     self.audioFile = file
                     self.audioFileFramePosition = 0
                     self.recordingFlag = true
                     self.pausedFlag = false
                     self.captureCallbackCount = 0
-                    self.lastCaptureAt = 0
                     self.captureFormatDescription =
                         "\(Int(format.sampleRate))Hz \(format.channelCount)ch \(file.processingFormat.isInterleaved ? "interleaved" : "planar")"
                     self.audioEngine = engine
@@ -1046,10 +1053,14 @@ extension AudioRecorder {
                     try engine.start()
                     cont.resume()
                 } catch {
+                    // 启动失败：清掉残留状态，避免 isCaptureRunning / diagnostics 读到半初始化的引擎，
+                    // 同时删除可能已创建的空 CAF（否则会以 0 字节文件的形式出现在录音库里）
                     self.stateLock.lock()
                     let engine = self.audioEngine
+                    let failedURL = self.recordingURL
                     self.audioEngine = nil
                     self.audioFile = nil
+                    self.recordingURL = nil
                     self.recordingFlag = false
                     self.stateLock.unlock()
                     if self.engineTapInstalled, let engine {
@@ -1057,6 +1068,9 @@ extension AudioRecorder {
                         engine.stop()
                     }
                     self.engineTapInstalled = false
+                    if let failedURL {
+                        try? FileManager.default.removeItem(at: failedURL)
+                    }
                     cont.resume(throwing: error)
                 }
             }
@@ -1082,8 +1096,9 @@ extension AudioRecorder {
         let level = Self.displayLevel(fromRMS: rms)
         latestLevel = level
         // 静音判定用平滑包络，避免底噪抖动反复清零连续静音计时
-        let dt = lastCaptureAt > 0 ? Float(max(0, now - lastCaptureAt)) : 0.02
+        let dt = lastEnvelopeAt > 0 ? Float(max(0, now - lastEnvelopeAt)) : 0.02
         _ = silenceEnvelope.update(level, dt: dt)
+        lastEnvelopeAt = now
         lastCaptureAt = now
         if peak >= 0.99 { clippedAt = now }
         stateLock.unlock()

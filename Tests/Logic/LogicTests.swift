@@ -684,10 +684,127 @@ struct LogicTests {
         _ = envDt.update(1.0, dt: 100.0)
         check(envDt.value < 1.0, "超大 dt 被钳制（不会瞬间跳满），实际 \(envDt.value)")
 
+        // MARK: - 22. 录音时钟（暂停不计时）
+        print("=== 22. 录音时钟 ===")
+        var clock = RecordingClock()
+        clock.start(at: 100)
+        check(abs(clock.elapsed(at: 110) - 10) < 0.0001, "正常计时 10 秒，实际 \(clock.elapsed(at: 110))")
+        clock.pause(at: 110)
+        check(clock.isPaused, "pause 后处于暂停状态")
+        check(abs(clock.elapsed(at: 200) - 10) < 0.0001, "暂停期间时长冻结在 10 秒，实际 \(clock.elapsed(at: 200))")
+        let paused = clock.resume(at: 200)
+        check(abs(paused - 90) < 0.0001, "resume 返回本次暂停 90 秒，实际 \(paused)")
+        check(!clock.isPaused, "resume 后不再暂停")
+        check(abs(clock.elapsed(at: 205) - 15) < 0.0001, "恢复后继续计时到 15 秒，实际 \(clock.elapsed(at: 205))")
+        // 多次暂停累计
+        clock.pause(at: 205)
+        _ = clock.resume(at: 215)
+        check(abs(clock.elapsed(at: 220) - 20) < 0.0001, "两次暂停累计后为 20 秒，实际 \(clock.elapsed(at: 220))")
+        check(abs(clock.pausedTotal - 100) < 0.0001, "累计暂停 100 秒，实际 \(clock.pausedTotal)")
+        // 重复 pause 不重复计时
+        clock.pause(at: 220)
+        clock.pause(at: 230)
+        _ = clock.resume(at: 240)
+        check(abs(clock.pausedTotal - 120) < 0.0001, "重复 pause 不重复累计，实际 \(clock.pausedTotal)")
+        // 未暂停时 resume 无副作用
+        let noop = clock.resume(at: 250)
+        check(noop == 0, "未暂停时 resume 返回 0，实际 \(noop)")
+        // 重新开始清空状态
+        clock.start(at: 1000)
+        check(clock.pausedTotal == 0 && clock.elapsed(at: 1005) == 5, "重新 start 清空暂停累计")
+        // 时间回拨时钳到 0，不出现负时长
+        check(clock.elapsed(at: 900) == 0, "时间回拨时钳到 0")
+
+        // MARK: - 23. 高通滤波（声道独立 + 复位）
+        print("=== 23. 高通滤波 ===")
+        var hp = HighpassFilter(cutoff: 60)
+        hp.configure(channels: 1, sampleRate: 48000)
+        check(abs(hp.alpha - 0.99222) < 0.001, "48kHz/60Hz 的 alpha ≈ 0.992，实际 \(hp.alpha)")
+        // 直流输入应逐步衰减到接近 0
+        var dcOut: Float = 0
+        for _ in 0..<48000 { dcOut = hp.step(0.5, channel: 0) }
+        check(abs(dcOut) < 0.01, "直流输入 1 秒后基本归零，实际 \(dcOut)")
+        // 声道独立：ch0 灌直流时 ch1 的静音输出必须保持 0
+        var hp2 = HighpassFilter(cutoff: 60)
+        hp2.configure(channels: 2, sampleRate: 48000)
+        var ch1Leak: Float = 0
+        for _ in 0..<100 {
+            _ = hp2.step(0.5, channel: 0)
+            ch1Leak = hp2.step(0, channel: 1)
+        }
+        check(abs(ch1Leak) < 1e-6, "声道状态互不串扰，ch1 实际 \(ch1Leak)")
+        // reset 清空状态
+        var hp3 = HighpassFilter(cutoff: 60)
+        hp3.configure(channels: 1, sampleRate: 48000)
+        for _ in 0..<100 { _ = hp3.step(0.5, channel: 0) }
+        hp3.reset()
+        check(hp3.step(0, channel: 0) == 0, "reset 后状态归零")
+        let pulse = hp3.step(1.0, channel: 0)
+        check(pulse > 0.9, "reset 后首个脉冲正常通过，实际 \(pulse)")
+        // 限幅
+        var hp4 = HighpassFilter(cutoff: 60)
+        hp4.configure(channels: 1, sampleRate: 48000)
+        check(hp4.step(100, channel: 0) <= 1, "超大输入被限幅到 1")
+        var hp5 = HighpassFilter(cutoff: 60)
+        hp5.configure(channels: 1, sampleRate: 48000)
+        check(hp5.step(-100, channel: 0) >= -1, "超小输入被限幅到 -1")
+        // 采样率变化时自动复位，不会沿用旧系数
+        var hp6 = HighpassFilter(cutoff: 60)
+        hp6.configure(channels: 1, sampleRate: 48000)
+        for _ in 0..<100 { _ = hp6.step(0.5, channel: 0) }
+        hp6.configure(channels: 1, sampleRate: 16000)
+        check(hp6.step(0, channel: 0) == 0, "采样率变化后状态复位")
+        // 未配置时原样返回，不崩溃
+        var hp7 = HighpassFilter(cutoff: 60)
+        check(hp7.step(0.42, channel: 0) == 0.42, "未配置时原样返回")
+
+        // MARK: - 24. 自动停止 / 分段判定
+        print("=== 24. 自动停止 / 分段判定 ===")
+        // 自动停止：到点才触发
+        var p1 = AutoStopPolicy(autoStopAfter: 60)
+        check(p1.evaluate(elapsed: 59.9, smoothLevel: 0.9) == .none, "未到 60 秒不停止")
+        check(p1.evaluate(elapsed: 60, smoothLevel: 0.9) == .stop, "整 60 秒触发停止")
+        check(p1.evaluate(elapsed: 61, smoothLevel: 0.9) == .none, "触发后不重复停止")
+        // 定时分段：边界 + 剩余时间
+        var p2 = AutoStopPolicy(segmentEvery: 300)
+        check(p2.nextSegmentRemaining(elapsed: 0) == 300, "初始剩余 300 秒")
+        check(p2.evaluate(elapsed: 299.9, smoothLevel: 0.9) == .none, "未到 300 秒不分段")
+        check(abs(p2.nextSegmentRemaining(elapsed: 120) - 180) < 0.0001, "120 秒时剩余 180 秒")
+        check(p2.evaluate(elapsed: 300, smoothLevel: 0.9) == .segment, "整 300 秒触发分段")
+        check(p2.evaluate(elapsed: 301, smoothLevel: 0.9) == .none, "触发后不重复分段")
+        // 自动停止优先于分段
+        var p3 = AutoStopPolicy(autoStopAfter: 60, segmentEvery: 60)
+        check(p3.evaluate(elapsed: 60, smoothLevel: 0.9) == .stop, "同一时刻停止优先于分段")
+        // 静音分段：连续静音达到时长才触发
+        var p4 = AutoStopPolicy(segmentBySilence: true, silenceDuration: 2.0)
+        check(p4.evaluate(elapsed: 0, smoothLevel: 0.1) == .none, "静音刚开始不计时完成")
+        check(p4.evaluate(elapsed: 1.9, smoothLevel: 0.1) == .none, "静音 1.9 秒未达 2 秒")
+        check(p4.evaluate(elapsed: 2.0, smoothLevel: 0.1) == .segment, "静音满 2 秒触发分段")
+        // 中途出现声音 → 重新计时
+        var p5 = AutoStopPolicy(segmentBySilence: true, silenceDuration: 2.0)
+        _ = p5.evaluate(elapsed: 0, smoothLevel: 0.1)
+        check(p5.evaluate(elapsed: 1.0, smoothLevel: 0.8) == .none, "声音出现不触发")
+        check(p5.evaluate(elapsed: 1.1, smoothLevel: 0.1) == .none, "重新开始静音计时")
+        check(p5.evaluate(elapsed: 2.9, smoothLevel: 0.1) == .none, "距重新计时仅 1.8 秒")
+        check(p5.evaluate(elapsed: 3.1, smoothLevel: 0.1) == .segment, "重新计时满 2 秒触发")
+        // 阈值边界：等于阈值视为有声（< 才算静音）
+        var p6 = AutoStopPolicy(segmentBySilence: true, silenceDuration: 1.0)
+        _ = p6.evaluate(elapsed: 0, smoothLevel: 0.30)
+        check(p6.evaluate(elapsed: 5, smoothLevel: 0.30) == .none, "恰好等于阈值不算静音")
+        // 未启用静音分段
+        var p7 = AutoStopPolicy(segmentBySilence: false, silenceDuration: 1.0)
+        check(p7.evaluate(elapsed: 100, smoothLevel: 0) == .none, "未启用静音分段不触发")
+        // reset 清空
+        var p8 = AutoStopPolicy(segmentBySilence: true, silenceDuration: 1.0)
+        _ = p8.evaluate(elapsed: 0, smoothLevel: 0.1)
+        p8.reset()
+        check(p8.evaluate(elapsed: 5, smoothLevel: 0.1) == .none, "reset 后静音计时重新开始")
+        check(p8.nextSegmentRemaining(elapsed: 10) == 0, "未启用定时分段时剩余为 0")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（21 组 / 160+ 断言）")
+        print("✅ 逻辑回归全部通过（24 组 / 210+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

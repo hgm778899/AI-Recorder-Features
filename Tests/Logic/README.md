@@ -62,6 +62,9 @@ Tests/Logic/verify_ios.sh
 | 19 | 声学特征：基频估计（正弦波/直流/静音）、过零率、RMS | `SpeakerFeatures.swift` |
 | 20 | 音频编辑：trim / merge / cutRanges 输出时长、重叠与包含区间合并、错误处理 | `AudioEditor.swift` |
 | 21 | 电平平滑包络：噪声脉冲抗干扰、响应速度、输入夹取 | `LevelEnvelope.swift` |
+| 22 | 录音时钟：暂停冻结时长、多次暂停累计、重复 pause、时间回拨 | `RecordingClock.swift` |
+| 23 | 高通滤波：声道独立、复位、限幅、采样率变化自适应 | `HighpassFilter.swift` |
+| 24 | 自动停止/分段判定：时间边界、优先级、静音重新计时、触发后不重复 | `AutoStopPolicy.swift` |
 
 ## 结构
 
