@@ -1544,10 +1544,62 @@ struct LogicTests {
         check(kws40.count == 3, "取 3 个关键词")
         check(kws40.contains("甲乙"), "滑窗「甲乙」入选（频次 2）")
 
+        // MARK: - 41. 统计周报 HTML 导出
+        print("=== 41. 统计周报导出 ===")
+        let base41 = Date(timeIntervalSince1970: 1_800_000_000)
+        func rptRec(_ title: String, _ offsetDays: Double, _ duration: Double,
+                    tags: [String] = [], transcript: String? = nil) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.createdAt = base41.addingTimeInterval(offsetDays * 86400)
+            r.duration = duration
+            r.tags = tags
+            r.transcript = transcript
+            return r
+        }
+        let recs41 = [
+            rptRec("周会A", -1, 1800, tags: ["工作"],
+                   transcript: "我们需要在周五前完成测试。大家决定下周发布。"),
+            rptRec("周会B", -3, 600, tags: ["工作", "客户"], transcript: "预算确认通过。"),
+            rptRec("旧录音", -30, 120)
+        ]
+        let start41 = base41.addingTimeInterval(-7 * 86400)
+        let end41 = base41.addingTimeInterval(86400)
+        let html41 = StatsReportExporter.html(recordings: recs41,
+                                              start: start41, end: end41,
+                                              title: "测试周报", now: base41)
+        // 结构完整性
+        check(html41.hasPrefix("<!DOCTYPE html>"), "HTML 文档头")
+        check(html41.contains("<meta charset=\"utf-8\">"), "UTF-8 声明")
+        check(html41.contains("测试周报"), "标题嵌入")
+        check(html41.contains("</html>"), "文档闭合")
+        // 统计指标
+        check(html41.contains("录音条数"), "指标卡：条数")
+        check(html41.contains("30:00"), "总时长 30:00（周会A 1800s）")
+        check(html41.contains("已转写"), "指标卡：已转写")
+        // 窗口过滤：-30 天旧录音不计入
+        check(!html41.contains("旧录音"), "窗口外的录音不出现在清单")
+        check(html41.contains("周会A") && html41.contains("周会B"), "窗口内录音在清单")
+        // 待办摘要（摘要引擎联动）
+        check(html41.contains("待办摘要"), "有待办区块")
+        check(html41.contains("周五前完成测试"), "待办文本在报")
+        // 图表（SVG 内嵌）
+        check(html41.contains("<svg"), "内嵌 SVG 图表")
+        // HTML 转义：标题含特殊字符不破坏结构
+        let evil41 = rptRec("<script>alert(1)</script>", -1, 60)
+        let evilHTML = StatsReportExporter.html(recordings: [evil41],
+                                                start: start41, end: end41, now: base41)
+        check(!evilHTML.contains("<script>alert"), "录音标题被 HTML 转义（防注入）")
+        check(evilHTML.contains("&lt;script&gt;"), "转义后可见")
+        // 空窗口
+        let empty41 = StatsReportExporter.html(recordings: [],
+                                               start: start41, end: end41, now: base41)
+        check(empty41.contains("本时段暂无录音"), "空窗口趋势图占位")
+        check(empty41.contains("录音条数"), "空窗口仍有指标卡（0）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（40 组 / 545+ 断言）")
+        print("✅ 逻辑回归全部通过（41 组 / 570+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

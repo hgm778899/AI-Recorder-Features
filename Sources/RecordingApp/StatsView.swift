@@ -9,6 +9,8 @@ struct StatsView: View {
     @State private var trendMode: TrendMode = .count
     /// 主题 / 说话人联动筛选
     @State private var filter: StatsFilter?
+    /// 待分享的报表文件
+    @State private var shareURL: URL?
 
     private enum TrendMode: String, CaseIterable, Identifiable {
         case count, duration
@@ -37,6 +39,29 @@ struct StatsView: View {
         return baseWindow.filter { StatsAggregation.matches($0, filter: filter) }
     }
 
+    /// 导出 HTML 周报（最近 30 天）
+    private func exportReport() {
+        let cal = Calendar.current
+        let end = cal.startOfDay(for: Date())
+        let endExclusive = cal.date(byAdding: .day, value: 1, to: end) ?? end
+        let start = cal.date(byAdding: .day, value: -29, to: end) ?? end
+        let html = StatsReportExporter.html(recordings: store.recordings,
+                                            start: start, end: endExclusive,
+                                            title: "录音 30 天报")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("录音-30天报-\(Int(Date().timeIntervalSince1970)).html")
+        do {
+            try html.write(to: url, atomically: true, encoding: .utf8)
+            #if os(macOS)
+            ExportHelper.reveal(url)
+            #else
+            shareURL = url
+            #endif
+        } catch {
+            // 静默失败：临时目录写入几乎不会失败
+        }
+    }
+
     private func toggleFilter(_ f: StatsFilter) {
         withAnimation(.easeOut(duration: 0.15)) {
             filter = filter == f ? nil : f
@@ -56,6 +81,11 @@ struct StatsView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
+        }
+        .sheet(item: Binding(
+            get: { shareURL.map(ShareableURL.init) },
+            set: { shareURL = $0?.url })) { shared in
+            ShareSheetView(items: [shared.url])
         }
         .onAppear {
             // 开发预览：--demo-stats-tag / --demo-stats-speaker 预置筛选
@@ -83,6 +113,15 @@ struct StatsView: View {
                 .foregroundStyle(Theme.text(0.45))
             }
             Spacer()
+            Button {
+                exportReport()
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text(0.55))
+            }
+            .buttonStyle(.plain)
+            .help("导出 HTML 周报")
             if store.streak > 0 {
                 // 连续天数：安静的文字 + 一个线形图标，不做发光徽章
                 HStack(spacing: 4) {
@@ -514,3 +553,27 @@ struct StatsView: View {
         .glass(radius: 12)
     }
 }
+
+/// URL 的 Identifiable 包装（sheet item 用）
+struct ShareableURL: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+}
+
+/// 分享面板包装：iOS 用 UIActivityViewController，macOS 用占位（mac 走 reveal）
+#if os(iOS)
+import UIKit
+
+struct ShareSheetView: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+#else
+struct ShareSheetView: View {
+    let items: [Any]
+    var body: some View { EmptyView() }
+}
+#endif

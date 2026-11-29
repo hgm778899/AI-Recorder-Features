@@ -81,6 +81,7 @@ Tests/Logic/verify_ios.sh
 | 38 | 统计聚合：时间窗口、趋势分桶边界、标签分布、7×24 热力图、周报与 NaN 防护 | `StatsAggregation.swift` |
 | 39 | 时长格式化：小时自动升级、截断语义、负数/无穷/NaN 防护 | `TimeFormatting.swift` |
 | 40 | 章节本地命名：关键词滑窗标题、空章节占位、频次排序、中英文 | `ChapterNamer.swift` |
+| 41 | 统计周报导出：HTML 结构、窗口过滤、待办联动、SVG 图表、XSS 防护、空窗口 | `StatsReportExporter.swift` |
 
 ## 结构
 

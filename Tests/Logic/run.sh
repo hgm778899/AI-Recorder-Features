@@ -59,6 +59,7 @@ SOURCES=(
   "$SRC/StatsFilter.swift"
   "$SRC/TimeFormatting.swift"
   "$SRC/ChapterNamer.swift"
+  "$SRC/StatsReportExporter.swift"
 )
 
 echo "编译中…"
