@@ -23,21 +23,18 @@ struct StatsView: View {
 
     /// 最近 30 天的全部录音
     private var baseWindow: [RecordingStore.Recording] {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast
-        return store.recordings.filter { $0.createdAt >= cutoff }
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: cal.date(byAdding: .day, value: -29, to: Date()) ?? Date())
+        let end = cal.startOfDay(for: Date())
+        let endExclusive = cal.date(byAdding: .day, value: 1, to: end) ?? end
+        return StatsAggregation.window(recordings: store.recordings,
+                                       start: start, end: endExclusive, filter: nil)
     }
 
     /// 应用主题 / 说话人筛选后的录音
     private var window: [RecordingStore.Recording] {
         guard let filter else { return baseWindow }
-        switch filter {
-        case .tag(let tag):
-            return baseWindow.filter { $0.tags.contains(tag) }
-        case .speaker(let name):
-            return baseWindow.filter { rec in
-                rec.segments.contains { $0.speaker == name }
-            }
-        }
+        return baseWindow.filter { StatsAggregation.matches($0, filter: filter) }
     }
 
     private func toggleFilter(_ f: StatsFilter) {
@@ -321,34 +318,23 @@ struct StatsView: View {
     }
 
     private func last30Days() -> [DayStat] {
-        let cal = Calendar.current
-        let fmt = DateFormatter()
-        fmt.dateFormat = "M/d"
-        var result: [DayStat] = []
-        for offset in (0..<30).reversed() {
-            guard let day = cal.date(byAdding: .day, value: -offset, to: Date()) else { continue }
-            let sameDay = window.filter { cal.isDate($0.createdAt, inSameDayAs: day) }
-            let count = sameDay.count
-            let seconds = sameDay.reduce(0.0) { $0 + $1.duration }
-            result.append(DayStat(label: fmt.string(from: day),
-                                  count: count,
-                                  minutes: Int((seconds / 60).rounded()),
-                                  isToday: cal.isDateInToday(day)))
+        // 委托共享聚合模块（与 Mac 端同源）
+        let days = StatsAggregation.lastDays(recordings: window, days: 30, now: Date())
+        return days.map {
+            DayStat(label: $0.label, count: $0.count, minutes: $0.minutes, isToday: $0.isToday)
         }
-        return result
     }
 
     // MARK: - 标签分布
 
     private var tagDistribution: some View {
-        let counts = store.allTags.compactMap { tag -> (String, Int)? in
-            let n = baseWindow.filter { $0.tags.contains(tag) }.count
-            return n > 0 ? (tag, n) : nil
-        }.sorted {
-            $0.1 == $1.1
-                ? $0.0.localizedStandardCompare($1.0) == .orderedAscending
-                : $0.1 > $1.1
-        }
+        // 委托共享聚合模块（频次降序）；此处额外按名称稳定排序
+        let counts = StatsAggregation.tagDistribution(recordings: baseWindow, topN: Int.max)
+            .sorted {
+                $0.count == $1.count
+                    ? $0.tag.localizedStandardCompare($1.tag) == .orderedAscending
+                    : $0.count > $1.count
+            }
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {

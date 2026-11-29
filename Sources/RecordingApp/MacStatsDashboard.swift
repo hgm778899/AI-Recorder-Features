@@ -83,20 +83,14 @@ struct MacStatsDashboard: View {
     /// 时间范围内的全部录音
     private var baseWindow: [RecordingStore.Recording] {
         let endExclusive = calendar.date(byAdding: .day, value: 1, to: rangeEnd) ?? rangeEnd
-        return store.recordings.filter { $0.createdAt >= rangeStart && $0.createdAt < endExclusive }
+        return StatsAggregation.window(recordings: store.recordings,
+                                       start: rangeStart, end: endExclusive, filter: nil)
     }
 
     /// 应用主题 / 说话人筛选后的录音
     private var window: [RecordingStore.Recording] {
         guard let filter else { return baseWindow }
-        switch filter {
-        case .tag(let tag):
-            return baseWindow.filter { $0.tags.contains(tag) }
-        case .speaker(let name):
-            return baseWindow.filter { rec in
-                rec.segments.contains { $0.speaker == name }
-            }
-        }
+        return baseWindow.filter { StatsAggregation.matches($0, filter: filter) }
     }
 
     private func toggleFilter(_ f: StatsFilter) {
@@ -528,51 +522,20 @@ struct MacStatsDashboard: View {
     }
 
     private var trendPoints: [TrendPoint] {
-        let cal = Calendar.current
-        let endExclusive = cal.date(byAdding: .day, value: 1, to: rangeEnd) ?? rangeEnd
-        var points: [TrendPoint] = []
-
-        if trendUnit == .day {
-            var day = rangeStart
-            while day < endExclusive {
-                let next = cal.date(byAdding: .day, value: 1, to: day) ?? endExclusive
-                let items = window.filter { $0.createdAt >= day && $0.createdAt < next }
-                let total = items.reduce(0.0) { $0 + $1.duration }
-                points.append(TrendPoint(date: day,
-                                         count: items.count,
-                                         minutes: Int((total / 60).rounded())))
-                day = next
-            }
-        } else {
-            var weekStart = cal.dateInterval(of: .weekOfYear, for: rangeStart)?.start ?? rangeStart
-            while weekStart < endExclusive {
-                let next = cal.date(byAdding: .weekOfYear, value: 1, to: weekStart) ?? endExclusive
-                let bucketStart = max(weekStart, rangeStart)
-                let bucketEnd = min(next, endExclusive)
-                let items = window.filter { $0.createdAt >= bucketStart && $0.createdAt < bucketEnd }
-                let total = items.reduce(0.0) { $0 + $1.duration }
-                points.append(TrendPoint(date: weekStart,
-                                         count: items.count,
-                                         minutes: Int((total / 60).rounded())))
-                weekStart = next
-            }
+        // 委托共享聚合模块（与 iOS 端同源）
+        let unit: StatsAggregation.TrendUnit = trendUnit == .day ? .day : .week
+        return StatsAggregation.trend(recordings: window,
+                                      start: rangeStart, end: rangeEnd,
+                                      unit: unit, calendar: calendar).map {
+            TrendPoint(date: $0.date, count: $0.count, minutes: $0.minutes)
         }
-        return points
     }
 
     // MARK: - 活跃热力图
 
     /// 一周 × 24 小时的录音分布：横轴小时，纵轴星期
     private var heatmap: [[Int]] {
-        var grid = Array(repeating: Array(repeating: 0, count: 24), count: 7)
-        let cal = Calendar.current
-        for rec in window {
-            let weekday = cal.component(.weekday, from: rec.createdAt) - 1
-            let hour = cal.component(.hour, from: rec.createdAt)
-            guard (0..<7).contains(weekday), (0..<24).contains(hour) else { continue }
-            grid[weekday][hour] += 1
-        }
-        return grid
+        StatsAggregation.heatmap(recordings: window, calendar: calendar)
     }
 
     private var hourHeatmap: some View {
