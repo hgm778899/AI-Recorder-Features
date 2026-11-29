@@ -820,7 +820,8 @@ struct PlayerView: View {
                     duration: totalDuration,
                     markers: markers,
                     selection: editing ? (trimStart...max(trimStart + 0.001, trimEnd)) : nil,
-                    abRange: editing ? nil : abFractionRange
+                    abRange: editing ? nil : abFractionRange,
+                    chapters: editing ? [] : chapters
                 ) { fraction in
                     seek(toFraction: fraction)
                 } onMarkerTap: { m in
@@ -4425,6 +4426,8 @@ struct WaveformProgressView: View {
     var selection: ClosedRange<Double>?
     /// A-B 复读选区（归一化 0...1）
     var abRange: ClosedRange<Double>?
+    /// 章节起始时间（秒）：波形上沿画倒三角节点，与标记竖线区分
+    var chapters: [Double] = []
     var onSeek: ((Double) -> Void)?
     /// 点击标记点时回调
     var onMarkerTap: ((RecordingMarker) -> Void)?
@@ -4490,6 +4493,22 @@ struct WaveformProgressView: View {
                                 anchor: .center
                             )
                         }
+                    }
+                }
+
+                // 章节节点：波形上沿倒三角（与标记竖线视觉区分）
+                if duration > 0 {
+                    for t in chapters where t > 0.5 {
+                        let x = CGFloat(min(1, max(0, t / duration))) * size.width
+                        let w: CGFloat = 8
+                        let h: CGFloat = 6
+                        let tri = Path { pth in
+                            pth.move(to: CGPoint(x: x - w / 2, y: 0))
+                            pth.addLine(to: CGPoint(x: x + w / 2, y: 0))
+                            pth.addLine(to: CGPoint(x: x, y: h))
+                            pth.closeSubpath()
+                        }
+                        context.fill(tri, with: .color(Theme.surface(0.55)))
                     }
                 }
 
