@@ -1079,6 +1079,7 @@ struct LogicTests {
         check(!turnText.contains("["), "includeTimestamp=false 无时间戳前缀")
 
         // MARK: - 30. 妙记导入解析（时间戳行 / 说话人 / 分段）
+        print("=== 30. 妙记导入解析 ===")
         // parseTimeLine 格式族：[MM:SS] / HH:MM:SS / MM:SS- / 纯数字行
         let timed30 = """
         [00:00] 会议开始
