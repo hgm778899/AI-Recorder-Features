@@ -71,6 +71,7 @@ Tests/Logic/verify_ios.sh
 | 28 | 知识库检索：关键词排序、同分按时间、片段时长、段落切分、句子级命中 | `KnowledgeRetrieval.swift` |
 | 29 | 字幕导出：SRT/VTT 时间戳格式、最短显示时长、说话人分组、空输入 | `ExportHelper.swift` |
 | 30 | 妙记解析：四种时间戳行、说话人前缀剥离、空行分段估时、hms 格式 | `FeishuAPI.swift` |
+| 31 | 端到端加密：AES-GCM round-trip、空/二进制数据、错口令认证失败、就绪条件 | `CryptoBox.swift` |
 
 ## 结构
 

@@ -1128,10 +1128,40 @@ struct LogicTests {
         check(FeishuAPI.hms(-5) == "00:00", "hms 负数钳到 0")
         check(FeishuAPI.hms(59.7) == "01:00", "hms 四舍五入（59.7 → 01:00）")
 
+        // MARK: - 31. 端到端加密（AES-GCM round-trip）
+        print("=== 31. 端到端加密 ===")
+        CryptoBox.enabled = true
+        CryptoBox.passphrase = "测试口令-test-123"
+        check(CryptoBox.isReady, "开启+口令非空 → isReady")
+        let plain31 = Data("会议内容需要保密的一段话".utf8)
+        let enc31 = try! CryptoBox.encrypt(plain31)
+        check(enc31 != plain31, "密文 ≠ 明文")
+        let dec31 = try! CryptoBox.decrypt(enc31)
+        check(dec31 == plain31, "解密还原明文")
+        // 空数据 round-trip
+        let empty31 = try! CryptoBox.encrypt(Data())
+        check(try! CryptoBox.decrypt(empty31).isEmpty, "空数据 round-trip")
+        // 二进制数据
+        let bin31 = Data((0..<4096).map { UInt8($0 % 256) })
+        check(try! CryptoBox.decrypt(CryptoBox.encrypt(bin31)) == bin31, "二进制数据 round-trip")
+        // 不同口令 → 解密失败（AES-GCM 认证失败抛错）
+        CryptoBox.passphrase = "另一个口令"
+        let wrong = try? CryptoBox.decrypt(enc31)
+        check(wrong == nil, "口令错误时解密失败（GCM 认证），实际 \(wrong == nil ? "nil" : "误解开!")")
+        // 空口令 → isReady=false
+        CryptoBox.passphrase = ""
+        check(!CryptoBox.isReady, "空口令 → 未就绪")
+        // 未启用 → isReady=false
+        CryptoBox.passphrase = "测试口令-test-123"
+        CryptoBox.enabled = false
+        check(!CryptoBox.isReady, "未启用 → 未就绪")
+        // 复原
+        CryptoBox.enabled = false
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（30 组 / 345+ 断言）")
+        print("✅ 逻辑回归全部通过（31 组 / 360+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -48,6 +48,7 @@ SOURCES=(
   "$SRC/KnowledgeRetrieval.swift"
   "$SRC/ExportHelper.swift"
   "$SRC/FeishuAPI.swift"
+  "$SRC/CryptoBox.swift"
 )
 
 echo "编译中…"
