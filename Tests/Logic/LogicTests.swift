@@ -1189,10 +1189,74 @@ struct LogicTests {
         check(SummaryEngine.summarize(text: "我们需要抓紧。", duration: 0).actionItems.allSatisfy { $0.time == 0 },
               "duration=0 时待办时间 = 0")
 
+        // MARK: - 33. Notion/飞书 导出 Block 构造
+        print("=== 33. Notion/飞书 导出 ===")
+        let sum33 = MeetingSummary(
+            headline: "本周结论摘要",
+            keyPoints: ["要点一", "要点二"],
+            decisions: ["决定发布"],
+            keywords: ["预算"],
+            actionItems: [.init(time: 30, text: "整理文档")]
+        )
+        let segs33 = [
+            TranscriptSegment(time: 0, text: "开场白"),
+            TranscriptSegment(time: 20, text: "进入主题", speaker: "张三")
+        ]
+        // 通过反射访问私有静态方法：改用 @testable 不可行（独立编译），改走 sendXxx 的公开路径太重。
+        // Integrations 的 block 构造是 private static —— 但 Swift 的 private 是 fileprivate 语义，
+        // 同文件不可见，跨文件无法直接调。用 JSONSerialization 从 sendNotion/sendFeishu 的 body 构造
+        // 不现实（需要网络）。方案：把 notionBlocks/feishuCard 提升为 internal static（见下一步源码改动），
+        // 这里先直接调用。
+        let date33 = Date(timeIntervalSince1970: 1_700_000_000)
+        let blocks33 = Integrations.notionBlocks(summary: sum33, segments: segs33,
+                                                duration: 100, createdAt: date33)
+        check(blocks33.count >= 10, "标题+摘要+分段产出足够 block，实际 \(blocks33.count)")
+        // block 类型覆盖
+        let types33 = blocks33.compactMap { $0["type"] as? String }
+        check(types33.contains("callout"), "录制信息 callout")
+        check(types33.contains("heading_2"), "分节标题")
+        check(types33.contains("bulleted_list_item"), "要点/结论 bulleted")
+        check(types33.contains("to_do"), "待办 to_do block")
+        check(types33.contains("paragraph"), "转写全文 paragraph")
+        // 待办勾选状态
+        let todo33 = blocks33.first { ($0["type"] as? String) == "to_do" }
+        check((todo33?["to_do"] as? [String: Any])?["checked"] as? Bool == false, "待办默认未勾选")
+        // callout 带 emoji 图标（icon 在 callout 子字典内）
+        let callout33 = blocks33.first { ($0["type"] as? String) == "callout" }
+        check((callout33?["callout"] as? [String: Any])?["icon"] != nil, "callout 有 emoji 图标")
+        // 转写行格式：时间 (时长) 说话人：文本
+        let para33 = blocks33.compactMap { $0["paragraph"] as? [String: Any] }
+        let paraTexts = para33.compactMap { ($0["rich_text"] as? [[String: Any]])?.first.flatMap { ($0["text"] as? [String: Any])?["content"] as? String } }
+        check(paraTexts.contains { $0.contains("张三：") && $0.contains("进入主题") }, "说话人前缀+文本，实际 \(paraTexts)")
+        // 95 上限：塞 200 段只出 ~95 block
+        let many33 = (0..<200).map { TranscriptSegment(time: Double($0), text: "段\($0)") }
+        let capped33 = Integrations.notionBlocks(summary: nil, segments: many33, duration: 200, createdAt: date33)
+        check(capped33.count <= 96, "Notion block 数不超过 API 限制（95+标题），实际 \(capped33.count)")
+        // 飞书卡片
+        let card33 = Integrations.feishuCard(title: "会议纪要", summary: sum33, segments: segs33,
+                                             duration: 100, fallback: "纯文本兜底")
+        check(card33["msg_type"] as? String == "interactive", "飞书 interactive 卡片")
+        let cardBody = card33["card"] as? [String: Any]
+        let header = cardBody?["header"] as? [String: Any]
+        check((header?["title"] as? [String: Any])?["content"] as? String == "会议纪要", "卡片标题")
+        let elements33 = cardBody?["elements"] as? [[String: Any]] ?? []
+        let mdContents = elements33.compactMap { ($0["content"] as? String) }
+        check(mdContents.contains { $0.contains("📌") }, "headline 带 📌")
+        check(mdContents.contains { $0.contains("☐ 整理文档") }, "待办行 ☐ 前缀")
+        check(mdContents.contains { $0.contains("`00:00`") }, "时间戳反引号包裹")
+        check(mdContents.contains { $0.contains("**张三**") }, "说话人分组标题加粗")
+        // 无 segments 时用 fallback
+        let cardFallback = Integrations.feishuCard(title: "T", summary: nil, segments: [],
+                                                   duration: 0, fallback: String(repeating: "长", count: 2000))
+        let fbElements = (cardFallback["card"] as? [String: Any])?["elements"] as? [[String: Any]] ?? []
+        let fbText = fbElements.compactMap { $0["content"] as? String }.joined()
+        check(fbText.contains(String(repeating: "长", count: 100)), "fallback 长文本保留")
+        check(!fbText.contains(String(repeating: "长", count: 1501)), "fallback 截断到 1500 字内")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（32 组 / 380+ 断言）")
+        print("✅ 逻辑回归全部通过（33 组 / 400+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -204,7 +204,7 @@ final class Integrations: ObservableObject {
          "callout": ["rich_text": notionRichText(content), "icon": ["type": "emoji", "emoji": emoji]]]
     }
 
-    private static func notionBlocks(summary: MeetingSummary?,
+    static func notionBlocks(summary: MeetingSummary?,
                                      segments: [TranscriptSegment],
                                      duration: Double,
                                      createdAt: Date) -> [[String: Any]] {
@@ -270,7 +270,7 @@ final class Integrations: ObservableObject {
         }
     }
 
-    private static func feishuCard(title: String, summary: MeetingSummary?,
+    static func feishuCard(title: String, summary: MeetingSummary?,
                                    segments: [TranscriptSegment], duration: Double,
                                    fallback: String) -> [String: Any] {
         var elements: [[String: Any]] = []

@@ -73,6 +73,7 @@ Tests/Logic/verify_ios.sh
 | 30 | 妙记解析：四种时间戳行、说话人前缀剥离、空行分段估时、hms 格式 | `FeishuAPI.swift` |
 | 31 | 端到端加密：AES-GCM round-trip、空/二进制数据、错口令认证失败、就绪条件 | `CryptoBox.swift` |
 | 32 | 摘要引擎：待办/结论/关键句/关键词抽取、headline 退化、时间换算边界 | `SummaryEngine.swift` |
+| 33 | Notion/飞书导出：block 类型覆盖、待办状态、95 上限、说话人分组、fallback 截断 | `IntegrationsExporter.swift` |
 
 ## 结构
 
