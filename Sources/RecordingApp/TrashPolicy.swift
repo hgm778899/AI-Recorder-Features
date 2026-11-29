@@ -20,4 +20,12 @@ enum TrashPolicy {
             return deletedAt < cutoff
         }
     }
+
+    /// 剩余保留天数（向上取整；0 = 今天清理；nil = 永久保留或无删除时间）
+    static func remainingDays(trashedAt: Date?, retentionDays: Int, now: Date = Date()) -> Int? {
+        guard retentionDays > 0, let at = trashedAt else { return nil }
+        let elapsed = now.timeIntervalSince(at)
+        let remain = Double(retentionDays) - elapsed / 86400
+        return max(0, Int(remain.rounded(.up)))
+    }
 }

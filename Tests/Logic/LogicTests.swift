@@ -1703,10 +1703,38 @@ struct LogicTests {
         let nums = [1, 2, 3]
         check(LibraryOrder.reordered(nums, from: 0, to: 2) == [2, 3, 1], "泛型适用")
 
+        // MARK: - 45. 回收站剩余天数计算
+        print("=== 45. 回收站剩余天数 ===")
+        let now45 = Date(timeIntervalSince1970: 1_800_000_000)
+        // 刚删除：剩余满保留期
+        check(TrashPolicy.remainingDays(trashedAt: now45, retentionDays: 30, now: now45) == 30,
+              "刚删除 → 30 天")
+        // 10 天前：剩 20
+        check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-10 * 86400),
+                                        retentionDays: 30, now: now45) == 20, "10 天前 → 剩 20 天")
+        // 29.5 天前：向上取整 → 1
+        check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-29.5 * 86400),
+                                        retentionDays: 30, now: now45) == 1, "29.5 天前 → 剩 1 天（向上取整）")
+        // 30 天整：0（今天清理）
+        check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-30 * 86400),
+                                        retentionDays: 30, now: now45) == 0, "30 天整 → 0（即将清理）")
+        // 超期：钳 0
+        check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-40 * 86400),
+                                        retentionDays: 30, now: now45) == 0, "超期钳 0")
+        // 永久保留：nil
+        check(TrashPolicy.remainingDays(trashedAt: now45, retentionDays: 0, now: now45) == nil,
+              "永久保留 → nil")
+        // 无删除时间：nil
+        check(TrashPolicy.remainingDays(trashedAt: nil, retentionDays: 30, now: now45) == nil,
+              "无时间 → nil")
+        // 7 天保留期：5 天前 → 剩 2
+        check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-5 * 86400),
+                                        retentionDays: 7, now: now45) == 2, "7 天期 5 天前 → 剩 2 天")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（44 组 / 615+ 断言）")
+        print("✅ 逻辑回归全部通过（45 组 / 625+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -126,6 +126,8 @@ final class RecordingStore: ObservableObject {
         var locationLon: Double? = nil
         /// 归档文件夹 id（nil = 未归档，显示在「全部」或「未归档」视图）
         var folderID: UUID? = nil
+        /// 进入回收站的时间（仅回收站内条目有值；UI 显示剩余保留天数）
+        var trashedAt: Date? = nil
 
         var baseName: String { url.deletingPathExtension().lastPathComponent }
         var fileName: String { url.lastPathComponent }
@@ -1197,6 +1199,12 @@ final class RecordingStore: ObservableObject {
 
         recordings = load(from: folder)
         trash = load(from: trashFolder)
+        // 回收站条目回填删除时间（meta 记录优先，旧条目按文件修改时间兜底）
+        for i in trash.indices {
+            let base = trash[i].baseName
+            trash[i].trashedAt = meta[base]?.trashedAt
+                ?? (try? FileManager.default.attributesOfItem(atPath: trash[i].url.path)[.modificationDate] as? Date)
+        }
         purgeExpiredTrash()
 
         for rec in recordings {

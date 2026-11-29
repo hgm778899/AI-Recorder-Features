@@ -2638,6 +2638,12 @@ private struct TrashRow: View {
     let waveform: [Float]?
     var onRestore: () -> Void
 
+    /// 剩余保留天数（nil = 永久保留或无删除时间）
+    private var remainingDays: Int? {
+        TrashPolicy.remainingDays(trashedAt: recording.trashedAt,
+                                  retentionDays: RecordingStore.trashRetentionDays)
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             MiniWaveform(bars: waveform ?? [])
@@ -2649,9 +2655,16 @@ private struct TrashRow: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text(0.75))
                     .lineLimit(1)
-                Text("\(formatDuration(recording.duration)) · \(recording.sizeText)")
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.text(0.35))
+                HStack(spacing: 6) {
+                    Text("\(formatDuration(recording.duration)) · \(recording.sizeText)")
+                    if let remain = remainingDays {
+                        Text(remain == 0 ? "即将清理"
+                             : "\(remain) 天后清理")
+                            .foregroundStyle(remain == 0 ? Color.red.opacity(0.8) : Theme.text(0.35))
+                    }
+                }
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.text(0.35))
             }
 
             Spacer()
