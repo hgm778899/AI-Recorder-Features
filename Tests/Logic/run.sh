@@ -52,6 +52,8 @@ SOURCES=(
   "$SRC/IntegrationsExporter.swift"
   "$SRC/VideoExporter.swift"
   "$SRC/FunFeatures.swift"
+  "$SRC/TranscriptTools.swift"
+  "$SRC/HotwordStore.swift"
 )
 
 echo "编译中…"

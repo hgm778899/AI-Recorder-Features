@@ -150,3 +150,26 @@ struct RecordingMarker: Codable, Equatable, Hashable {
 
 // waveColor stub（WaveformBars 用；测试不渲染颜色值）
 func waveColor(t: Double) -> Color { .blue }
+
+// LLMSettings / LLMClient / FoundationModelsBridge stub：
+// TranscriptProofreader.correct 在测试中走「未配置」路径返回原文
+@MainActor
+final class LLMSettings: ObservableObject {
+    static let shared = LLMSettings()
+    var isConfigured: Bool { false }
+}
+
+@MainActor
+enum LLMClient {
+    struct Message {
+        enum Role { case user, assistant }
+        let role: Role
+        let content: String
+    }
+    static func chat(system: String, user: String, followOutputLanguage: Bool = true) async throws -> String { "" }
+    static func chat(system: String, messages: [Message]) async throws -> String { "" }
+}
+
+enum FoundationModelsBridge {
+    static var isModelAvailable: Bool { false }
+}

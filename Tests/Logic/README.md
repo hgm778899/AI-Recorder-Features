@@ -76,6 +76,7 @@ Tests/Logic/verify_ios.sh
 | 33 | Notion/飞书导出：block 类型覆盖、待办状态、95 上限、说话人分组、fallback 截断 | `IntegrationsExporter.swift` |
 | 34 | 视频导出辅助：淡入淡出曲线、字幕段定位容差方向、边界与空段落 | `VideoExporter.swift` |
 | 35 | 语音趣味统计：语速/占比/金句、单段时长钳制、空输入与极短时长 | `FunFeatures.swift` |
+| 36 | 热词库：dhw 拼装格式、竖线转义、1024 上限双防线、批量导入、领域词去重 | `HotwordStore.swift` |
 
 ## 结构
 

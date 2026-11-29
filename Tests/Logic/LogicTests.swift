@@ -1304,10 +1304,59 @@ struct LogicTests {
         let ss35 = SpeechStats.compute(segments: short35, totalDuration: 30)
         check(ss35 != nil && ss35!.speakingTime >= 4, "短段钳到 2 秒下限（合计 ≥4），实际 \(ss35?.speakingTime ?? -1)")
 
+        // MARK: - 36. 热词库与领域词库（讯飞 dhw 拼装 / 上限 / 批量导入）
+        print("=== 36. 热词库 ===")
+        @MainActor func hotwordTests() {
+            let hw = HotwordStore.shared
+            hw.removeAll()
+            // 单条添加
+            check(hw.add("黄山话") == true, "添加成功")
+            check(hw.add("黄山话") == false, "重复添加被拒")
+            check(hw.add("   ") == false, "空白被拒")
+            // dhw 拼装：utf-8; 前缀 + | 分隔
+            hw.removeAll()
+            _ = hw.add("徽语")
+            _ = hw.add("屯溪")
+            check(hw.dhwValue == "utf-8;徽语|屯溪", "dhw 格式正确，实际 \(hw.dhwValue ?? "")")
+            // 空词表 → nil（不带热词）
+            hw.removeAll()
+            check(hw.dhwValue == nil, "空词表 dhw = nil")
+            // 特殊字符：竖线被替换成全角斜线（防破坏分隔符）
+            _ = hw.add("a|b")
+            check(hw.dhwValue?.contains("a／b") == true, "半角竖线被替换，实际 \(hw.dhwValue ?? "")")
+            // 批量导入：多分隔符
+            hw.removeAll()
+            let n = hw.addBulk("甲，乙、丙;丁 戊\n己")
+            check(n == 6, "6 种分隔符各拆一词，实际 \(n)")
+            // 词表上限：1024 字符
+            hw.removeAll()
+            var overflow = 0
+            for i in 0..<100 {
+                if !hw.add(String(repeating: "词", count: 20) + "\(i)") { overflow += 1 }
+            }
+            check(hw.usedChars <= HotwordStore.maxChars, "dhw 不超 1024 字符，实际 \(hw.usedChars)")
+            check(overflow > 0, "超限时拒绝继续添加，拒绝 \(overflow) 条")
+            // 领域词库
+            check(DomainLexicon.terms("none").isEmpty, "通用领域无词")
+            check(DomainLexicon.terms("medical").contains("临床"), "医疗词库")
+            check(DomainLexicon.terms("legal").contains("原告"), "法律词库")
+            check(DomainLexicon.terms("finance").contains("营收"), "金融词库")
+            check(DomainLexicon.terms("tech").contains("大模型"), "科技词库")
+            check(DomainLexicon.terms("unknown").isEmpty, "未知领域返回空")
+            // 用户词 + 领域词合并去重
+            hw.removeAll()
+            TranscriptionPrefs.domain = "medical"
+            _ = hw.add("临床")  // 与领域词重复
+            check(hw.allTerms.filter { $0 == "临床" }.count == 1, "用户词与领域词去重，实际 \(hw.allTerms.filter { $0 == "临床" }.count)")
+            TranscriptionPrefs.domain = "none"
+            hw.removeAll()
+        }
+        hotwordTests()
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（35 组 / 430+ 断言）")
+        print("✅ 逻辑回归全部通过（36 组 / 455+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
