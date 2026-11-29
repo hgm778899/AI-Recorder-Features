@@ -783,6 +783,15 @@ struct RecordingsListView: View {
                 orgChip("未归档", icon: "tray", target: .folder(nil))
                 ForEach(store.folders, id: \.id) { f in
                     orgChip(f.name, icon: f.icon, target: .folder(f.id))
+                        .draggable(f.id.uuidString)
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let str = items.first,
+                                  let fromIdx = store.folders.firstIndex(where: { $0.id.uuidString == str }),
+                                  let toIdx = store.folders.firstIndex(where: { $0.id == f.id }),
+                                  fromIdx != toIdx else { return false }
+                            store.moveFolder(from: fromIdx, to: toIdx)
+                            return true
+                        }
                 }
                 ForEach(store.smartFolders, id: \.id) { sf in
                     orgChip(sf.name, icon: sf.icon, target: .smart(sf.id), smart: true)

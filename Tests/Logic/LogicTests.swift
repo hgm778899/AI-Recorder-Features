@@ -1678,10 +1678,35 @@ struct LogicTests {
         check(TrashPolicy.expiredItems(in: t43, meta: meta43, retentionDays: 5,
                                        now: now43).count == 2, "5 天保留 → 甲乙都过期")
 
+        // MARK: - 44. 组织排序（文件夹拖拽重排语义）
+        print("=== 44. 组织排序 ===")
+        let items44 = ["A", "B", "C", "D"]
+        // 前移
+        check(LibraryOrder.reordered(items44, from: 3, to: 0) == ["D", "A", "B", "C"], "D 移到最前")
+        // 后移
+        check(LibraryOrder.reordered(items44, from: 0, to: 3) == ["B", "C", "D", "A"], "A 移到最后")
+        // 相邻交换
+        check(LibraryOrder.reordered(items44, from: 1, to: 2) == ["A", "C", "B", "D"], "相邻交换")
+        check(LibraryOrder.reordered(items44, from: 2, to: 1) == ["A", "C", "B", "D"], "反向相邻交换")
+        // 原地不动
+        check(LibraryOrder.reordered(items44, from: 1, to: 1) == nil, "from == to → nil（保持原序）")
+        // 越界防护
+        check(LibraryOrder.reordered(items44, from: -1, to: 1) == nil, "from 越界 → nil")
+        check(LibraryOrder.reordered(items44, from: 0, to: -1) == nil, "to 负数 → nil")
+        check(LibraryOrder.reordered(items44, from: 0, to: 4) == nil, "to 越界 → nil")
+        check(LibraryOrder.reordered(items44, from: 4, to: 0) == nil, "from 超界 → nil")
+        // 空数组
+        check(LibraryOrder.reordered([String](), from: 0, to: 0) == nil, "空数组 → nil")
+        // 不修改原数组（值语义）
+        check(items44 == ["A", "B", "C", "D"], "原数组不被修改（值语义）")
+        // 泛型：非 String 类型
+        let nums = [1, 2, 3]
+        check(LibraryOrder.reordered(nums, from: 0, to: 2) == [2, 3, 1], "泛型适用")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（43 组 / 600+ 断言）")
+        print("✅ 逻辑回归全部通过（44 组 / 615+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

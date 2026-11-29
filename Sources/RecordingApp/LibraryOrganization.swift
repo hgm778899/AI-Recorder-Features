@@ -58,6 +58,19 @@ struct SmartFolder: Codable, Identifiable, Equatable {
     }
 }
 
+/// 组织排序（纯逻辑，可测）：文件夹/智能收藏夹的数组重排语义
+enum LibraryOrder {
+    /// 把 from 位置的元素移到 to 位置（remove + insert 语义）
+    /// - Returns: 重排后的新数组；越界时返回 nil（调用方保持原序）
+    static func reordered<T>(_ items: [T], from: Int, to: Int) -> [T]? {
+        guard items.indices.contains(from), to >= 0, to < items.count, from != to else { return nil }
+        var copy = items
+        let item = copy.remove(at: from)
+        copy.insert(item, at: to)
+        return copy
+    }
+}
+
 /// 规则匹配引擎（纯逻辑，可测）。
 enum SmartFolderEngine {
     /// 判断单条录音是否命中规则

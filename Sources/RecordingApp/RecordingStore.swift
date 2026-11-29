@@ -1305,6 +1305,13 @@ final class RecordingStore: ObservableObject {
         saveOrganization()
     }
 
+    /// 文件夹排序：把 from 位置的文件夹移到 to 位置（数组顺序即展示顺序）
+    func moveFolder(from: Int, to: Int) {
+        guard let reordered = LibraryOrder.reordered(folders, from: from, to: to) else { return }
+        folders = reordered
+        saveOrganization()
+    }
+
     /// 删除文件夹：其中录音回到「未归档」，不丢数据
     func deleteFolder(_ id: UUID) {
         folders.removeAll { $0.id == id }

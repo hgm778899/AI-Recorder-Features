@@ -84,6 +84,7 @@ Tests/Logic/verify_ios.sh
 | 41 | 统计周报导出：HTML 结构、窗口过滤、待办联动、SVG 图表、XSS 防护、空窗口 | `StatsReportExporter.swift` |
 | 42 | 趋势按周聚合：周对齐桶数守恒、半开区间、步进正确性（90 天可读性） | `StatsAggregation.swift` |
 | 43 | 回收站策略：30 天保留、边界语义、文件时间兜底、无时间保守保留、永久模式 | `TrashPolicy.swift` |
+| 44 | 组织排序：拖拽重排语义（remove+insert）、越界防护、原地不动、值语义 | `LibraryOrganization.swift` |
 
 ## 结构
 
