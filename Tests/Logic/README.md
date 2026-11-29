@@ -82,6 +82,7 @@ Tests/Logic/verify_ios.sh
 | 39 | 时长格式化：小时自动升级、截断语义、负数/无穷/NaN 防护 | `TimeFormatting.swift` |
 | 40 | 章节本地命名：关键词滑窗标题、空章节占位、频次排序、中英文 | `ChapterNamer.swift` |
 | 41 | 统计周报导出：HTML 结构、窗口过滤、待办联动、SVG 图表、XSS 防护、空窗口 | `StatsReportExporter.swift` |
+| 42 | 趋势按周聚合：周对齐桶数守恒、半开区间、步进正确性（90 天可读性） | `StatsAggregation.swift` |
 
 ## 结构
 

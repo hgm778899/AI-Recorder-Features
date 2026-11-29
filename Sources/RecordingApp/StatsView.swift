@@ -279,9 +279,39 @@ struct StatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 每日趋势（最近 30 天，可切换条数 / 时长）
+    // MARK: - 趋势图（条数/时长切换；>45 天自动按周聚合，可读性优先）
+
+    /// 趋势桶：统一形态（label / count / minutes / isToday）
+    private struct TrendBucket: Identifiable {
+        let id = UUID()
+        let label: String
+        let count: Int
+        let minutes: Int
+        let isToday: Bool
+    }
+
+    /// 区间 ≤45 天逐日；更长自动按周聚合（90 天逐日会有 90 根柱，x 轴糊成一团）
+    private var trendBuckets: [TrendBucket] {
+        let cal = Calendar.current
+        if rangeDays <= 45 {
+            return StatsAggregation.lastDays(recordings: window, days: rangeDays, now: Date()).map {
+                TrendBucket(label: $0.label, count: $0.count, minutes: $0.minutes, isToday: $0.isToday)
+            }
+        }
+        let today = cal.startOfDay(for: Date())
+        let end = cal.date(byAdding: .day, value: 1, to: today) ?? today
+        let start = cal.startOfDay(for: cal.date(byAdding: .day, value: -(rangeDays - 1), to: today) ?? today)
+        let fmt = DateFormatter()
+        fmt.dateFormat = "M/d"
+        return StatsAggregation.trend(recordings: window, start: start, end: end,
+                                      unit: .week, calendar: cal).map {
+            TrendBucket(label: fmt.string(from: $0.date), count: $0.count,
+                        minutes: $0.minutes, isToday: false)
+        }
+    }
+
     private var dailyTrend: some View {
-        let data = last30Days()
+        let data = trendBuckets
         let totalCount = data.reduce(0) { $0 + $1.count }
         let totalMinutes = data.reduce(0) { $0 + $1.minutes }
         // 不标第一天，避免贴左边缘被截断
@@ -289,9 +319,19 @@ struct StatsView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("录音趋势")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.text(0.7))
+                    HStack(spacing: 5) {
+                        Text("录音趋势")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.text(0.7))
+                        if rangeDays > 45 {
+                            Text("按周聚合")
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(Theme.text(0.4))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(Theme.surface(0.07), in: Capsule())
+                        }
+                    }
                     Text(trendMode == .count
                          ? String(localized: "共 \(totalCount) 条录音")
                          : String(localized: "共录音 \(totalMinutes) 分钟"))

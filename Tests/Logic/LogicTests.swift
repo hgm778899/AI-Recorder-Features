@@ -1606,10 +1606,39 @@ struct LogicTests {
         check(!short41.contains("周会B"), "1 天报排除 3 天前的录音")
         check(short41.contains("周会A"), "1 天报含昨天的录音")
 
+        // MARK: - 42. 趋势按周聚合（90 天可读性）
+        print("=== 42. 趋势按周聚合 ===")
+        let base42 = Date(timeIntervalSince1970: 1_800_000_000)
+        func wkRec(_ offsetDays: Double, _ duration: Double) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: "r")
+            r.createdAt = base42.addingTimeInterval(offsetDays * 86400)
+            r.duration = duration
+            return r
+        }
+        // 90 天分散录音：每 10 天一条 600 秒
+        let recs42 = (0..<9).map { wkRec(Double(-$0 * 10), 600) }
+        let cal42 = Calendar.current
+        let today42 = cal42.startOfDay(for: base42)
+        let end42 = cal42.date(byAdding: .day, value: 1, to: today42) ?? today42
+        let start90 = cal42.startOfDay(for: cal42.date(byAdding: .day, value: -89, to: today42) ?? today42)
+        let week42 = StatsAggregation.trend(recordings: recs42, start: start90, end: end42,
+                                            unit: .week, calendar: cal42)
+        check(week42.count >= 13 && week42.count <= 14, "90 天按周对齐后 13–14 个周桶，实际 \(week42.count)")
+        check(week42.reduce(0) { $0 + $1.count } == 9, "周桶合计 9 条（不丢录音）")
+        check(week42.reduce(0) { $0 + $1.minutes } == 90, "周桶合计 90 分钟（每条 10 分钟）")
+        // 周桶边界：录音恰好落在某周中间 → 只进一个桶（半开区间）
+        let midCounts = week42.filter { $0.count > 0 }
+        check(midCounts.count == 9, "9 条录音分属 9 个不同周桶（每 10 天一条跨周分布）")
+        // 与逐日对比：逐日 90 桶（可读性差）vs 周聚合 13 桶
+        let days90 = StatsAggregation.lastDays(recordings: recs42, days: 90, now: base42)
+        check(days90.count == 90, "逐日 90 桶（对比用）")
+        check(week42.count < days90.count / 3, "周桶数显著少于日桶数（可读性提升）")
+        // 边界：起点对齐所在周（首个桶可能从 rangeStart 之前开始，但过滤后仍从 start 算数据）
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（41 组 / 570+ 断言）")
+        print("✅ 逻辑回归全部通过（42 组 / 585+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
