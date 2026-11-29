@@ -99,4 +99,18 @@ enum SemanticSearch {
         guard na > 0, nb > 0 else { return 0 }
         return dot / (na.squareRoot() * nb.squareRoot())
     }
+
+    static var isAvailable: Bool { !vectors.isEmpty }
+
+    /// 与真实实现同形：返回 (候选下标, 相关度) 列表
+    static func rank(query: String, candidates: [String]) -> [(index: Int, score: Double)] {
+        guard let qv = embedding(for: query) else { return [] }
+        var out: [(index: Int, score: Double)] = []
+        for (i, c) in candidates.enumerated() {
+            if let cv = embedding(for: c) {
+                out.append((index: i, score: cosine(qv, cv)))
+            }
+        }
+        return out
+    }
 }

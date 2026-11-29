@@ -176,6 +176,7 @@ struct KnowledgeQAView: View {
                                             // 跳到该句的精确时间点
                                             jumpTarget = KnowledgeQA.Evidence(recordingID: e.recordingID,
                                                                  recordingTitle: e.recordingTitle,
+                                                                 recordingCreatedAt: e.recordingCreatedAt,
                                                                  time: s.time,
                                                                  text: s.text,
                                                                  score: s.score)

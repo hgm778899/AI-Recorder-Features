@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0020671F3857738D8553FC00 /* KnowledgeRetrieval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4ABC5711E365A29850AEF2 /* KnowledgeRetrieval.swift */; };
 		002FF7B5D2E26F5BC8E3E9D5 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14DC1FFFF8B4ADB6801203D4 /* Haptics.swift */; };
 		00692DA1E845E6F678E522E1 /* VideoAudioExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED39EBF416E9D7543FBC8BE /* VideoAudioExtractor.swift */; };
 		018FD7B248C98B13696C1304 /* ScenePreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FA06A055CAF27DF1A49465 /* ScenePreset.swift */; };
@@ -38,6 +39,7 @@
 		165F0CEBDB262187119BE6B1 /* TemplateShareLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F8ABDD2BE79187F5C702DD /* TemplateShareLink.swift */; };
 		1745DFDF584844F201B86D4D /* AudioEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67A631EAAFEB0DAF5AB5BDB /* AudioEditor.swift */; };
 		1795026D7E10F5601406061C /* LevelEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78498F5C5704550ABAC16E6B /* LevelEnvelope.swift */; };
+		17A550FBD28EB44A5A4A87D3 /* KnowledgeRetrieval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4ABC5711E365A29850AEF2 /* KnowledgeRetrieval.swift */; };
 		17C9440F0F303D12B8FFDE93 /* VoiceCommander.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01ABE1CE1681C5BDFFAA1387 /* VoiceCommander.swift */; };
 		188FBDD00AA79672F21FA035 /* SearchResultExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424639B94FB4F280A48702AA /* SearchResultExporter.swift */; };
 		18C792C1647E3D6A5F7F3522 /* RecordingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05AAE7EB986CB4570C35D18 /* RecordingIntents.swift */; };
@@ -509,6 +511,7 @@
 		79D291F6002353FCC3DC4322 /* GlobalSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearch.swift; sourceTree = "<group>"; };
 		7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartPipeline.swift; sourceTree = "<group>"; };
 		7BEB0C4599F4B158E157ACCE /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
+		7D4ABC5711E365A29850AEF2 /* KnowledgeRetrieval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeRetrieval.swift; sourceTree = "<group>"; };
 		7DB8071D638FA08BC38E0E11 /* FormatExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatExporter.swift; sourceTree = "<group>"; };
 		7E7BC79A840838244CF25624 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7F7AA989414E07715EC96796 /* XFYunASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XFYunASR.swift; sourceTree = "<group>"; };
@@ -769,6 +772,7 @@
 				D96869A1D327CE8C1D40C554 /* KeywordMarkerWatcher.swift */,
 				DAADE317988FF8689A512409 /* KnowledgeQA.swift */,
 				E26D650F5168F6DA8B32BB7B /* KnowledgeQAView.swift */,
+				7D4ABC5711E365A29850AEF2 /* KnowledgeRetrieval.swift */,
 				78498F5C5704550ABAC16E6B /* LevelEnvelope.swift */,
 				B3DCA1BB533B76A79254D442 /* LiveActivityManager.swift */,
 				98FBC8286866743A10719776 /* LiveNotesCollector.swift */,
@@ -1132,6 +1136,7 @@
 				CF03452989F226ED019CCBE2 /* KeywordMarkerWatcher.swift in Sources */,
 				CABB5F15F2668D8F0868729A /* KnowledgeQA.swift in Sources */,
 				D045BD2A864C8B758B97CB48 /* KnowledgeQAView.swift in Sources */,
+				0020671F3857738D8553FC00 /* KnowledgeRetrieval.swift in Sources */,
 				5E39EABD28CE7EDF05586E5B /* LLMClient.swift in Sources */,
 				BCED126D2E64A249F6F0B4D3 /* LLMConfig.swift in Sources */,
 				1795026D7E10F5601406061C /* LevelEnvelope.swift in Sources */,
@@ -1290,6 +1295,7 @@
 				9EEB8BED7DF79586004AAA28 /* KeywordMarkerWatcher.swift in Sources */,
 				E200B1F155F32960AB225619 /* KnowledgeQA.swift in Sources */,
 				5A1989042CE960AB35463B3F /* KnowledgeQAView.swift in Sources */,
+				17A550FBD28EB44A5A4A87D3 /* KnowledgeRetrieval.swift in Sources */,
 				B13F2F1AB1FEEF1070386506 /* LLMClient.swift in Sources */,
 				D3AC567A22EA839FD4B91C92 /* LLMConfig.swift in Sources */,
 				57101B25ECA092F7367F76B2 /* LevelEnvelope.swift in Sources */,

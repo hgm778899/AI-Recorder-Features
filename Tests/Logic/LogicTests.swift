@@ -974,10 +974,67 @@ struct LogicTests {
         let missingResult = try? ASRAudio.samples16k(url: missing)
         check(missingResult == nil, "不存在的文件抛错（调用方捕获为空），实际结果 \(String(describing: missingResult))")
 
+        // MARK: - 28. 知识库检索（排序 / 关键词 / 句子级）
+        print("=== 28. 知识库检索 ===")
+        func makeRec(_ title: String, _ createdAt: Date, _ segments: [(Double, String)], duration: Double = 100) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.createdAt = createdAt
+            r.duration = duration
+            r.segments = segments.map { TranscriptSegment(time: $0.0, text: $0.1) }
+            return r
+        }
+        let old28 = Date(timeIntervalSince1970: 1000)
+        let new28 = Date(timeIntervalSince1970: 2000)
+        // 关键词命中排序：含关键词的片段分数更高
+        let recs28 = [
+            makeRec("甲", old28, [(0, "今天讨论项目排期"), (10, "预算需要重新评估")]),
+            makeRec("乙", new28, [(0, "预算超支了怎么办")])
+        ]
+        let hits28 = KnowledgeRetrieval.retrieve(question: "预算", recordings: recs28, limit: 5)
+        check(!hits28.isEmpty, "有结果")
+        check(hits28.first?.text.contains("预算") == true, "含关键词的片段排最前，实际 \(hits28.first?.text.prefix(12) ?? "")")
+        // 同分排序：新录音靠前（标题故意选字典序相反的：A < B 但 A 更旧）
+        let same28 = [
+            makeRec("A会议", old28, [(0, "会议纪要内容一样")]),
+            makeRec("B会议", new28, [(0, "会议纪要内容一样")])
+        ]
+        let tied28 = KnowledgeRetrieval.retrieve(question: "纪要", recordings: same28, limit: 5)
+        check(tied28.count == 2, "同分两条都返回")
+        check(tied28.first?.recordingTitle == "B会议", "同分时新录音靠前（B 比 A 新，但字典序 A 在前），实际 \(tied28.first?.recordingTitle ?? "")")
+        // 分段时长：到下一段为止
+        let dur28 = KnowledgeRetrieval.retrieve(question: "排期", recordings: [recs28[0]], limit: 5)
+        let seg28 = dur28.first { $0.text.contains("排期") }
+        check(seg28 != nil && abs(seg28!.duration - 10) < 0.6, "片段时长 = 下一段起始（10 秒），实际 \(seg28?.duration ?? -1)")
+        // 无分段录音：整条转写按段落切（两段都 ≥8 字都成候选，命中段排最前）
+        var noSeg = RecordingStore.Recording(title: "整条")
+        noSeg.transcript = "这是第一段比较长的内容足够八字符\n这是第二段也足够长啊八字符以上"
+        let para28 = KnowledgeRetrieval.retrieve(question: "第二段", recordings: [noSeg], limit: 5)
+        check(para28.count == 2, "无分段录音按段落切出 2 条候选，实际 \(para28.count)")
+        check(para28.first?.text.contains("第二段") == true, "命中段排最前")
+        // 空问题 / 空库
+        check(KnowledgeRetrieval.retrieve(question: "  ", recordings: recs28).isEmpty, "空问题返回空")
+        check(KnowledgeRetrieval.retrieve(question: "预算", recordings: []).isEmpty, "空录音库返回空")
+        // 句子级命中：查询命中的句子
+        let text28 = "第一句讲排期。第二句讲预算。第三句讲总结。"
+        let sent28 = KnowledgeRetrieval.rankSentences(in: text28, query: "预算", baseTime: 10, duration: 30)
+        check(sent28.count == 1 && sent28[0].text.contains("预算"), "句子级命中只有预算句")
+        check(abs(sent28[0].time - 20) < 12, "命中句时间按偏移换算（≈20 秒），实际 \(sent28[0].time)")
+        // 时间换算：偏移 0 → baseTime
+        let t0 = KnowledgeRetrieval.rankSentences(in: "开头就是命中词排期。后面没有。", query: "排期", baseTime: 5, duration: 60)
+        check(t0.first?.time == 5, "首个句子的时间 = baseTime")
+        // 关键词抽取：中文 2 字滑窗 + 英文单词
+        let kw28 = KnowledgeRetrieval.extractKeywords("预算 review")
+        check(kw28.contains("预算"), "中文滑窗产出「预算」")
+        check(kw28.contains("review"), "英文单词保留")
+        // 空转写录音被跳过
+        var empty28 = RecordingStore.Recording(title: "空转写")
+        let none28 = KnowledgeRetrieval.retrieve(question: "预算", recordings: [empty28])
+        check(none28.isEmpty, "无转写无分段的录音不产出候选")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（27 组 / 265+ 断言）")
+        print("✅ 逻辑回归全部通过（28 组 / 285+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
