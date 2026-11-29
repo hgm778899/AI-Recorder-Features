@@ -454,6 +454,18 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         markerItems.sort { $0.time < $1.time }
     }
 
+    /// 撤销最后一个标记（按时间点移除）
+    func removeMarker(at time: Double) {
+        markers.removeAll { abs($0 - time) < 0.05 }
+        markerItems.removeAll { abs($0.time - time) < 0.05 }
+    }
+
+    /// 撤销最近一个标记
+    func undoLastMarker() {
+        guard let last = markerItems.map(\.time).max() else { return }
+        removeMarker(at: last)
+    }
+
     // MARK: - 暂停 / 恢复
     func pause() {
         guard isRecording, !isPaused else { return }

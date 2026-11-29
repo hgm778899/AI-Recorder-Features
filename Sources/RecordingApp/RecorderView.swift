@@ -28,10 +28,13 @@ struct RecorderView: View {
     /// 当前生效的场景预设 id（用于场景条高亮）
     @State private var activeSceneID: String?
 
+    @StateObject private var toastCenter = RecorderToastCenter()
+
     var body: some View {
         ZStack {
             #if os(macOS)
             macContent
+                .modifier(RecorderToastModifier(center: toastCenter, recorder: recorder))
             #else
             // 趣味：录音时星空粒子随音量起舞
             if recorder.isRecording && !recorder.isPaused {
@@ -215,6 +218,7 @@ struct RecorderView: View {
                     .zIndex(20)
             }
         }
+        .modifier(RecorderToastModifier(center: toastCenter, recorder: recorder))
         .overlay(alignment: .center) {
             if showTimerPanel {
                 TimerPanel(showPanel: $showTimerPanel) { sec in
@@ -547,6 +551,12 @@ struct RecorderView: View {
                         macSmallButton(icon: "bookmark.fill") {
                             recorder.addMarkerNow()
                         }
+                        if !recorder.markerItems.isEmpty {
+                            macSmallButton(icon: "arrow.uturn.backward") {
+                                recorder.undoLastMarker()
+                            }
+                            .help("撤销最近一个标记")
+                        }
                     }
                     macRecordButton
                 }
@@ -764,6 +774,17 @@ struct RecorderView: View {
                 try await recorder.start(device: device, to: url)
             } catch {
                 recorder.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// 打标记并入撤销栈（主线程执行，UndoStack 是 MainActor）
+    private func addMarkerWithUndo() {
+        recorder.addMarkerNow()
+        if let last = recorder.markerItems.last {
+            let t = last.time
+            UndoStack.shared.push(title: String(localized: "标记 @\(formatDuration(t))")) { [weak recorder] in
+                recorder?.removeMarker(at: t)
             }
         }
     }
@@ -1241,6 +1262,12 @@ struct RecordButton: View {
                 HStack(spacing: 8) {
                     Button {
                         recorder.addMarkerNow()
+                        if let last = recorder.markerItems.last {
+                            let t = last.time
+                            UndoStack.shared.push(title: String(localized: "标记 @\(formatDuration(t))")) { [weak recorder] in
+                                recorder?.removeMarker(at: t)
+                            }
+                        }
                         Haptics.impact()
                     } label: {
                         HStack(spacing: 5) {
@@ -1666,5 +1693,28 @@ struct LiveSummaryPanel: View {
             guard !Task.isCancelled else { return }
             summary = result
         }
+    }
+}
+
+/// 录制事件 toast 的挂载 modifier（抽出来避免 RecorderView.body 类型检查超时）
+struct RecorderToastModifier: ViewModifier {
+    @ObservedObject var center: RecorderToastCenter
+    let recorder: AudioRecorder
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                RecorderToast(message: center.message)
+                    .padding(.top, 8)
+                    .zIndex(30)
+            }
+            .onAppear { center.attach(recorder) }
+            .onChange(of: recorder.isPaused) { _, _ in center.sync() }
+            .onChange(of: recorder.segmentsSaved) { _, _ in center.sync() }
+            .onChange(of: recorder.markerItems.count) { _, _ in center.sync() }
+            .onChange(of: recorder.isClipping) { _, _ in center.sync() }
+            .onChange(of: recorder.isRecording) { _, rec in
+                if rec { center.reset() }
+            }
     }
 }

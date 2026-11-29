@@ -98,6 +98,25 @@ struct RecordingAppApp: App {
                             )
                             importWatchInbox()
                         }
+                        // 输入设备断开：自动保存 + 尝试切换设备续录（iOS 侧与 macOS 对齐）
+                        .onChange(of: recorder.inputLostEvent?.id) { _, newID in
+                            guard newID != nil, let event = recorder.inputLostEvent else { return }
+                            let markers = recorder.markerItems
+                            if let url = event.savedURL {
+                                store.save(url: url, markers: markers)
+                            }
+                            recorder.markers = []
+                            recorder.markerItems = []
+                            recorder.errorMessage = String(
+                                localized: "「\(event.lostDeviceName)」已断开，已自动保存")
+                            // 尝试回退到任一可用设备续录
+                            if let uid = event.fallbackUID,
+                               let device = AudioRecorder.discoverDevices().first(where: { $0.uniqueID == uid }) {
+                                Task {
+                                    try? await recorder.start(device: device, to: makeRecordingURL())
+                                }
+                            }
+                        }
                         .onReceive(NotificationCenter.default.publisher(for: .showRecordSelfTest)) { _ in
                             showSelfTest = true
                         }
