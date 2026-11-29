@@ -527,7 +527,7 @@ enum VideoExporter {
         }
     }
 
-    private static func fadeAlpha(_ t: Double, _ duration: Double) -> CGFloat {
+    static func fadeAlpha(_ t: Double, _ duration: Double) -> CGFloat {
         guard duration > 0 else { return 1 }
         let fade = 0.32
         let fadeIn = min(1, max(0, t / fade))
@@ -782,7 +782,7 @@ enum VideoExporter {
         #endif
     }
 
-    private static func currentSegment(at t: Double, segments: [TranscriptSegment]) -> TranscriptSegment? {
+    static func currentSegment(at t: Double, segments: [TranscriptSegment]) -> TranscriptSegment? {
         guard !segments.isEmpty else { return nil }
         var current: TranscriptSegment? = nil
         for seg in segments {

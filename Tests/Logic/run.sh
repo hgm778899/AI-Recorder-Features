@@ -50,6 +50,7 @@ SOURCES=(
   "$SRC/FeishuAPI.swift"
   "$SRC/CryptoBox.swift"
   "$SRC/IntegrationsExporter.swift"
+  "$SRC/VideoExporter.swift"
 )
 
 echo "编译中…"

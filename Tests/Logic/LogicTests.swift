@@ -1253,10 +1253,36 @@ struct LogicTests {
         check(fbText.contains(String(repeating: "长", count: 100)), "fallback 长文本保留")
         check(!fbText.contains(String(repeating: "长", count: 1501)), "fallback 截断到 1500 字内")
 
+        // MARK: - 34. 视频导出辅助（淡入淡出 / 字幕段定位）
+        print("=== 34. 视频导出辅助 ===")
+        // fadeAlpha：0.32 秒淡入淡出曲线
+        check(VideoExporter.fadeAlpha(0, 10) == 0, "t=0 完全透明")
+        check(VideoExporter.fadeAlpha(0.16, 10) == 0.5, "t=0.16 半透明（淡入中点），实际 \(VideoExporter.fadeAlpha(0.16, 10))")
+        check(VideoExporter.fadeAlpha(0.5, 10) == 1, "淡入结束后完全不透明")
+        check(VideoExporter.fadeAlpha(9.9, 10) < 1, "接近结尾开始淡出")
+        check(VideoExporter.fadeAlpha(10, 10) == 0, "t=duration 完全透明")
+        check(VideoExporter.fadeAlpha(5, 0) == 1, "duration=0 时不淡入淡出（直接 1）")
+        check(VideoExporter.fadeAlpha(-1, 10) == 0, "负时间钳到 0")
+        // currentSegment：字幕段定位（t+0.1 容差）
+        let segs34 = [
+            TranscriptSegment(time: 0, text: "第一段"),
+            TranscriptSegment(time: 10, text: "第二段"),
+            TranscriptSegment(time: 20, text: "第三段")
+        ]
+        check(VideoExporter.currentSegment(at: 5, segments: segs34)?.text == "第一段", "5 秒在第一段")
+        check(VideoExporter.currentSegment(at: 10, segments: segs34)?.text == "第二段", "10 秒切到第二段")
+        check(VideoExporter.currentSegment(at: 10.08, segments: segs34)?.text == "第二段", "10.08 在容差内（10+0.1）")
+        check(VideoExporter.currentSegment(at: 15, segments: segs34)?.text == "第二段", "15 秒仍属第二段")
+        check(VideoExporter.currentSegment(at: 100, segments: segs34)?.text == "第三段", "超末尾归最后一段")
+        check(VideoExporter.currentSegment(at: 5, segments: []) == nil, "空段落 → nil")
+        // 容差方向：t+0.1 让下一段提前 0.04 秒命中（字幕卡略微提前显示，避免空窗）——设计行为
+        check(VideoExporter.currentSegment(at: 9.96, segments: segs34)?.text == "第二段",
+              "9.96 提前切到第二段（t+0.1 容差让字幕提前显示），实际 \(VideoExporter.currentSegment(at: 9.96, segments: segs34)?.text ?? "")")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（33 组 / 400+ 断言）")
+        print("✅ 逻辑回归全部通过（34 组 / 415+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
