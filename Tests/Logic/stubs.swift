@@ -9,11 +9,6 @@ struct TranscriptSegment: Codable, Equatable, Identifiable {
     var speaker: String? = nil
 }
 
-func formatDuration(_ t: Double) -> String {
-    let total = Int(t.rounded())
-    return String(format: "%02d:%02d", total / 60, total % 60)
-}
-
 final class Theme {
     static let shared = Theme()
     var accentName = "pink"

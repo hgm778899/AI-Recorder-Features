@@ -1443,11 +1443,5 @@ func makeRecordingURL() -> URL {
     return docs.appendingPathComponent("录音-\(name).caf")
 }
 
-/// 格式化时长
-func formatDuration(_ seconds: TimeInterval) -> String {
-    guard seconds.isFinite, seconds >= 0 else { return "00:00" }
-    let m = Int(seconds) / 60
-    let s = Int(seconds) % 60
-    return String(format: "%02d:%02d", m, s)
-}
+
 

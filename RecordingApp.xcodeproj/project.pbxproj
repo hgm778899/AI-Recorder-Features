@@ -34,6 +34,7 @@
 		11D3EED47DDCDD90B969781B /* AppReviewHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34F3B41FDE15332FBAE86D4 /* AppReviewHelper.swift */; };
 		121C5291FEC1D1EBB48B7CAA /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11E8D94AB6BBB65E664A6A8 /* AppServices.swift */; };
 		12394F2702EE9A4082B947A5 /* RecordingClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678A71469AEEAA4BFB479965 /* RecordingClock.swift */; };
+		136C052864F2F391CD8692DF /* TimeFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AFADC9B842E7FF80B47A92A /* TimeFormatting.swift */; };
 		13BDE644FFFC9B94E349022A /* DeviceSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */; };
 		1443E9F5D3F54886B7BA60F0 /* GlobalSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D291F6002353FCC3DC4322 /* GlobalSearch.swift */; };
 		14927B5EEC1171EF85A06BAB /* RecordingMarker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C5F75E7B19C8E4914427F0 /* RecordingMarker.swift */; };
@@ -138,6 +139,7 @@
 		64E6EB05994294CF2B262341 /* MacGlobalSearchPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C0924ABA80C4884BD55362 /* MacGlobalSearchPanel.swift */; };
 		654C4FFF9EBCB82D3A5C1C06 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CB2EDEA17D75CD19EA9F6FE7 /* PrivacyInfo.xcprivacy */; };
 		66FE9003E13A9A1EAD5325E1 /* FunFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D54D15ED67566C58108F41 /* FunFeatures.swift */; };
+		6701D8F3B95C680EE6D3F314 /* TimeFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AFADC9B842E7FF80B47A92A /* TimeFormatting.swift */; };
 		6937DA984D5B194CA3F69498 /* TopicClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */; };
 		69F177E45081E0924255DB92 /* LibraryOrganizationSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90935A3DE02EFC501E77A346 /* LibraryOrganizationSheets.swift */; };
 		6A5096E3993498ABD2486A0C /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
@@ -430,6 +432,7 @@
 		0A3B54F7F7CA746562173ADF /* WaveformAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformAnalyzer.swift; sourceTree = "<group>"; };
 		0AD22CDAAAFCAA75250F212C /* WaveformEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformEditor.swift; sourceTree = "<group>"; };
 		0AD2CC78FFA4BD6B0E643B63 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		0AFADC9B842E7FF80B47A92A /* TimeFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeFormatting.swift; sourceTree = "<group>"; };
 		0BD8365256A6395CE8CA2254 /* SpeakerClusterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerClusterSheet.swift; sourceTree = "<group>"; };
 		0C57E216549C269A5323BC94 /* RecordingWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingWatch.entitlements; sourceTree = "<group>"; };
 		0CEA04956217FC4D5D308507 /* PrivacyLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyLock.swift; sourceTree = "<group>"; };
@@ -867,6 +870,7 @@
 				95F8ABDD2BE79187F5C702DD /* TemplateShareLink.swift */,
 				531D471B3DF290291C219297 /* TemplateShareSheet.swift */,
 				19EF5E8C29FFC1B602CDA367 /* Theme.swift */,
+				0AFADC9B842E7FF80B47A92A /* TimeFormatting.swift */,
 				CD6FAA4EDBB320292BD5E2F0 /* TopicClusterer.swift */,
 				6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */,
 				D9D0219CF29EF0F23BEAC994 /* TranscriptTools.swift */,
@@ -1235,6 +1239,7 @@
 				165F0CEBDB262187119BE6B1 /* TemplateShareLink.swift in Sources */,
 				9F7B44D57A351E21500DC1B0 /* TemplateShareSheet.swift in Sources */,
 				960562D3DF9D6545C51DDDEE /* Theme.swift in Sources */,
+				6701D8F3B95C680EE6D3F314 /* TimeFormatting.swift in Sources */,
 				6937DA984D5B194CA3F69498 /* TopicClusterer.swift in Sources */,
 				8CC595AE79EF5C2A1FED10C1 /* TranscriptPanelDemo.swift in Sources */,
 				066E248512623A74E750D440 /* TranscriptSearch.swift in Sources */,
@@ -1395,6 +1400,7 @@
 				099503E0872E122CAA9F40F1 /* TemplateShareLink.swift in Sources */,
 				A685E38D4FE79E6E1602DEE3 /* TemplateShareSheet.swift in Sources */,
 				280DB1CB40905D689C23F9D8 /* Theme.swift in Sources */,
+				136C052864F2F391CD8692DF /* TimeFormatting.swift in Sources */,
 				778413FED1DEC2ABA34EC5FA /* TopicClusterer.swift in Sources */,
 				6FC3B97B6BA855D301152963 /* TranscriptSearch.swift in Sources */,
 				BE55630E125AF6F17D04A25F /* TranscriptTools.swift in Sources */,

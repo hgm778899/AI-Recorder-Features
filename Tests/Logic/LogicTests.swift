@@ -1496,10 +1496,28 @@ struct LogicTests {
         check(digest38.contains("热门主题：工作"), "周报含热门主题")
         check(digest38.contains("待办摘要") && digest38.contains("跟进"), "周报含待办（摘要引擎联动）")
 
+        // MARK: - 39. 时长格式化（小时自动升级）
+        FileHandle.standardOutput.write("=== 39. 时长格式化 ===\n".data(using: .utf8)!)
+        check(formatDuration(0) == "00:00", "0 → 00:00")
+        check(formatDuration(30) == "00:30", "30 秒 → 00:30")
+        check(formatDuration(59.9) == "00:59", "59.9 秒截断 → 00:59")
+        check(formatDuration(60) == "01:00", "1 分钟 → 01:00")
+        check(formatDuration(3599) == "59:59", "59:59 仍 MM:SS")
+        check(formatDuration(3600) == "1:00:00", "1 小时 → 1:00:00（自动升级）")
+        check(formatDuration(3661) == "1:01:01", "1:01:01")
+        check(formatDuration(5400) == "1:30:00", "1.5 小时 → 1:30:00（不再是 90:00）")
+        check(formatDuration(36000) == "10:00:00", "10 小时 → 10:00:00")
+        // 异常输入
+        check(formatDuration(-5) == "00:00", "负数钳到 00:00")
+        check(formatDuration(.infinity) == "00:00", "无穷 → 00:00")
+        check(formatDuration(.nan) == "00:00", "NaN → 00:00")
+        // 降级路径：原来的 MM:SS 格式不变（59:59 及以下完全兼容旧行为）
+        check(formatDuration(600) == "10:00", "10 分钟 → 10:00（旧格式保持）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（38 组 / 510+ 断言）")
+        print("✅ 逻辑回归全部通过（39 组 / 525+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
