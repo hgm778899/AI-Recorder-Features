@@ -84,6 +84,37 @@ struct SmartFolderBuilderSheet: View {
     var existing: SmartFolder? = nil
     let onCreate: (String, String, SmartFolderRule) -> Void
 
+    /// 规则模板：一键预填常用规则组合
+    private struct RuleTemplate: Identifiable {
+        let id = UUID()
+        let name: String
+        let icon: String
+        let suggestedName: String
+        let rule: SmartFolderRule
+    }
+
+    private var templates: [RuleTemplate] {
+        [
+            RuleTemplate(name: "本周待办", icon: "checklist",
+                         suggestedName: "本周待办",
+                         rule: SmartFolderRule(requireActionItems: true,
+                                               requireTranscript: true,
+                                               withinDays: 7)),
+            RuleTemplate(name: "长会议", icon: "timer",
+                         suggestedName: "长会议（30 分钟+）",
+                         rule: SmartFolderRule(requireTranscript: false,
+                                               minDuration: 1800)),
+            RuleTemplate(name: "未转写", icon: "waveform.badge.exclamationmark",
+                         suggestedName: "待转写",
+                         rule: SmartFolderRule(requireTranscript: false)),
+            RuleTemplate(name: "本周星标", icon: "star.fill",
+                         suggestedName: "本周星标",
+                         rule: SmartFolderRule(requireTranscript: false,
+                                               requirePinned: true,
+                                               withinDays: 7)),
+        ]
+    }
+
     private func loadExistingIfNeeded() {
         guard let e = existing else { return }
         name = e.name
@@ -93,6 +124,16 @@ struct SmartFolderBuilderSheet: View {
         withinDays = Double(e.rule.withinDays ?? 0)
         minDurationMinutes = (e.rule.minDuration.map { $0 / 60 }) ?? 0
         titleContains = e.rule.titleContains
+    }
+
+    private func applyTemplate(_ tpl: RuleTemplate) {
+        name = tpl.suggestedName
+        requireActionItems = tpl.rule.requireActionItems
+        requireTranscript = tpl.rule.requireTranscript
+        requirePinned = tpl.rule.requirePinned
+        withinDays = Double(tpl.rule.withinDays ?? 0)
+        minDurationMinutes = (tpl.rule.minDuration.map { $0 / 60 }) ?? 0
+        titleContains = tpl.rule.titleContains
     }
 
     private var rule: SmartFolderRule {
@@ -114,6 +155,17 @@ struct SmartFolderBuilderSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if existing == nil {
+                    Section("从模板开始") {
+                        ForEach(templates) { tpl in
+                            Button {
+                                applyTemplate(tpl)
+                            } label: {
+                                Label(tpl.name, systemImage: tpl.icon)
+                            }
+                        }
+                    }
+                }
                 Section("名称") {
                     TextField("例如：本周待办会议", text: $name)
                 }
