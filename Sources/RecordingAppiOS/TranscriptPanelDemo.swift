@@ -209,9 +209,4 @@ struct TranscriptDemoScroll: View {
         segments.replaceSubrange(i...i, with: newSegs)
     }
 
-    private func formatDuration(_ seconds: Double) -> String {
-        let total = Int(max(0, seconds).rounded())
-        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
-    }
 }
