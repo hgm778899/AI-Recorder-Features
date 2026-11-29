@@ -1354,10 +1354,85 @@ struct LogicTests {
         }
         hotwordTests()
 
+        // MARK: - 37. 录音库组织（文件夹 / 智能收藏夹规则引擎）
+        print("=== 37. 录音库组织 ===")
+        func orgRec(_ title: String, createdAt: Date, duration: Double,
+                    tags: [String] = [], pinned: Bool = false,
+                    transcript: String? = nil) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.createdAt = createdAt
+            r.duration = duration
+            r.tags = tags
+            r.pinned = pinned
+            r.transcript = transcript
+            return r
+        }
+        let now37 = Date(timeIntervalSince1970: 1_800_000_000)
+        let recs37 = [
+            orgRec("最近会议", createdAt: now37.addingTimeInterval(-86400 * 3), duration: 1800,
+                   tags: ["工作"], pinned: true, transcript: "我们需要在周五前完成测试。大家决定下周发布。"),
+            orgRec("旧备忘", createdAt: now37.addingTimeInterval(-86400 * 40), duration: 120,
+                   tags: ["个人"], transcript: "随便记了一下。"),
+            orgRec("未转写", createdAt: now37.addingTimeInterval(-3600), duration: 600)
+        ]
+        // 默认规则（requireTranscript 默认 true）：未转写被排除
+        var rule37 = SmartFolderRule()
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 2,
+              "默认规则（要求已转写）命中 2 条")
+        rule37 = SmartFolderRule(requireTranscript: false)
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 3, "全不设限命中 3 条")
+        rule37.requireTranscript = true
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 2,
+              "要求已转写命中 2 条（未转写被排除）")
+        // 待办规则
+        rule37.requireActionItems = true
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 1,
+              "含待办 + 已转写命中 1 条（会议）")
+        // 星标规则
+        rule37.requireActionItems = false
+        rule37.requirePinned = true
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 1, "星标命中 1 条")
+        // 标签规则
+        rule37.requirePinned = false
+        rule37.requireTags = ["工作"]
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 1, "标签「工作」命中 1 条")
+        rule37.requireTags = ["工作", "个人"]
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).isEmpty, "要求同时含两标签 → 空（AND 语义）")
+        // 时间范围（requireTranscript 仍为 true：未转写始终被排除）
+        rule37.requireTags = []
+        rule37.withinDays = 7
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 1,
+              "最近 7 天 + 已转写命中 1 条（未转写被转写要求排除）")
+        rule37.requireTranscript = false
+        rule37.withinDays = 7
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 2,
+              "最近 7 天不限转写命中 2 条（旧备忘 40 天前被排除）")
+        rule37.withinDays = 60
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 3, "最近 60 天命中全部")
+        // 最短时长
+        rule37.withinDays = nil
+        rule37.minDuration = 300
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 2, "≥5 分钟命中 2 条")
+        // 标题包含（英文大小写不敏感）
+        rule37.minDuration = nil
+        rule37.titleContains = "meeting"
+        let ci37 = orgRec("重要MEETING记录", createdAt: now37, duration: 60)
+        check(SmartFolderEngine.matches(rule37, recording: ci37, now: now37),
+              "标题匹配大小写不敏感（meeting 命中 MEETING）")
+        check(!SmartFolderEngine.matches(rule37, recording: recs37[0], now: now37), "无关标题不命中")
+        // 组合：星标 + 最近 7 天
+        rule37.titleContains = ""
+        rule37.requirePinned = true
+        rule37.withinDays = 7
+        check(SmartFolderEngine.filter(recordings: recs37, by: rule37, now: now37).count == 1, "星标 + 7 天组合命中 1 条")
+        // 空规则判定
+        check(SmartFolderRule(requireTranscript: false).isEmpty, "全不设限 = 空规则")
+        check(!SmartFolderRule().isEmpty, "默认规则（要求转写）非空")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（36 组 / 455+ 断言）")
+        print("✅ 逻辑回归全部通过（37 组 / 480+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

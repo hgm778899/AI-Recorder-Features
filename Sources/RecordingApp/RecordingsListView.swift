@@ -87,6 +87,18 @@ struct RecordingsListView: View {
     @State private var dropTargetID: UUID?
     @State private var filterTag: String? = nil
     @State private var filterSpeaker: String? = nil
+    /// 当前浏览的组织视图：nil = 全部；.folder(nil) = 未归档；.folder(id) = 某文件夹；.smart(id) = 智能收藏夹
+    @State private var browseTarget: BrowseTarget? = nil
+    @State private var showNewFolderSheet = false
+    @State private var showSmartFolderSheet = false
+    @State private var showTagManager = false
+    @State private var showBatchMoveSheet = false
+
+    /// 组织视图目标
+    enum BrowseTarget: Equatable {
+        case folder(UUID?)
+        case smart(UUID)
+    }
     @State private var subtitleFormatTarget: RecordingStore.Recording? = nil
     @State private var semanticMode = false
     @State private var semanticScores: [UUID: Double] = [:]
@@ -757,7 +769,58 @@ struct RecordingsListView: View {
     private var tagFilterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                filterChip("全部", tag: nil)
+                // 组织视图：全部 / 未归档 / 文件夹 / 智能收藏夹 / 管理
+                orgChip("全部", icon: "tray.full", target: nil)
+                orgChip("未归档", icon: "tray", target: .folder(nil))
+                ForEach(store.folders, id: \.id) { f in
+                    orgChip(f.name, icon: f.icon, target: .folder(f.id))
+                }
+                ForEach(store.smartFolders, id: \.id) { sf in
+                    orgChip(sf.name, icon: sf.icon, target: .smart(sf.id), smart: true)
+                }
+                // 新建与管理
+                Button {
+                    showNewFolderSheet = true
+                } label: {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.5))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.surface(0.05)))
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showSmartFolderSheet = true
+                } label: {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.5))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.surface(0.05)))
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showTagManager = true
+                } label: {
+                    Image(systemName: "tag")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.text(0.5))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.surface(0.05)))
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Divider().frame(height: 14)
+
+                filterChip("全部标签", tag: nil)
                 ForEach(store.allTags, id: \.self) { tag in
                     filterChip(tag, tag: tag)
                 }
@@ -765,6 +828,48 @@ struct RecordingsListView: View {
             .padding(.horizontal, 20)
         }
         .padding(.bottom, 8)
+        .sheet(isPresented: $showNewFolderSheet) {
+            NewFolderSheet { name, icon in
+                _ = store.createFolder(name: name, icon: icon)
+            }
+            .presentationDetents([.height(220)])
+        }
+        .sheet(isPresented: $showSmartFolderSheet) {
+            SmartFolderBuilderSheet { name, icon, rule in
+                _ = store.createSmartFolder(name: name, icon: icon, rule: rule)
+            }
+        }
+        .sheet(isPresented: $showTagManager) {
+            TagManagerSheet(store: store)
+        }
+        .sheet(isPresented: $showBatchMoveSheet) {
+            BatchMoveSheet(targetIDs: selection) {
+                selection.removeAll()
+            }
+        }
+    }
+
+    private func orgChip(_ title: String, icon: String,
+                         target: BrowseTarget?, smart: Bool = false) -> some View {
+        let selected = browseTarget == target
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { browseTarget = target }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: smart ? "sparkles" : icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(selected ? theme.accent : Theme.text(0.6))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(selected ? theme.accent.opacity(0.14) : Theme.surface(0.05)))
+            .overlay(Capsule().strokeBorder(selected ? theme.accent.opacity(0.3) : Theme.hairline,
+                                            lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func filterChip(_ title: String, tag: String?) -> some View {
@@ -845,6 +950,9 @@ struct RecordingsListView: View {
             }
             batchButton("命名", icon: "wand.and.stars", disabled: selection.isEmpty) {
                 batchAutoName()
+            }
+            batchButton("移动", icon: "folder", disabled: selection.isEmpty) {
+                showBatchMoveSheet = true
             }
             batchButton("合并", icon: "arrow.triangle.merge", disabled: selection.count < 2) {
                 batchMerge()
@@ -951,6 +1059,9 @@ struct RecordingsListView: View {
             HStack(spacing: 5) {
                 macBatchChip("转写", icon: "text.quote", disabled: selection.isEmpty) {
                     batchTranscribe()
+                }
+                macBatchChip("移动", icon: "folder", disabled: selection.isEmpty) {
+                    showBatchMoveSheet = true
                 }
                 macBatchChip("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
                     batchExport()
@@ -1708,6 +1819,19 @@ struct RecordingsListView: View {
 
         if let tag = filterTag {
             items = items.filter { $0.tags.contains(tag) }
+        }
+
+        // 组织视图过滤：文件夹 / 未归档 / 智能收藏夹
+        if let target = browseTarget {
+            switch target {
+            case .folder(let id):
+                items = items.filter { $0.folderID == id }
+            case .smart(let id):
+                if let sf = store.smartFolders.first(where: { $0.id == id }) {
+                    let hit = Set(SmartFolderEngine.filter(recordings: items, by: sf.rule).map(\.id))
+                    items = items.filter { hit.contains($0.id) }
+                }
+            }
         }
 
         if let spk = filterSpeaker {

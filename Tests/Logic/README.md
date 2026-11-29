@@ -77,6 +77,7 @@ Tests/Logic/verify_ios.sh
 | 34 | 视频导出辅助：淡入淡出曲线、字幕段定位容差方向、边界与空段落 | `VideoExporter.swift` |
 | 35 | 语音趣味统计：语速/占比/金句、单段时长钳制、空输入与极短时长 | `FunFeatures.swift` |
 | 36 | 热词库：dhw 拼装格式、竖线转义、1024 上限双防线、批量导入、领域词去重 | `HotwordStore.swift` |
+| 37 | 录音库组织：智能收藏夹规则引擎（AND 标签/时间窗/时长/标题/待办/星标组合） | `LibraryOrganization.swift` |
 
 ## 结构
 

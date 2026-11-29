@@ -31,6 +31,8 @@ struct ItemMeta: Codable {
     var notes: String?
     var locationLat: Double?
     var locationLon: Double?
+    /// 归档文件夹 id（nil = 未归档）
+    var folderID: UUID?
     /// 连续录音天数（内部记账用，非录音标记）
     var streakCount: Int?
 
@@ -89,6 +91,10 @@ struct ItemMeta: Codable {
 final class RecordingStore: ObservableObject {
     @Published var recordings: [Recording] = []
     @Published var trash: [Recording] = []
+    /// 手动归档文件夹（meta 层概念，不移动文件）
+    @Published var folders: [LibraryFolder] = []
+    /// 智能收藏夹（规则匹配，实时更新）
+    @Published var smartFolders: [SmartFolder] = []
     @Published var thumbnails: [UUID: [Float]] = [:]
     /// 连续录音天数（趣味成就）
     @Published var streak: Int = 0
@@ -116,6 +122,8 @@ final class RecordingStore: ObservableObject {
         var notes: String? = nil
         var locationLat: Double? = nil
         var locationLon: Double? = nil
+        /// 归档文件夹 id（nil = 未归档，显示在「全部」或「未归档」视图）
+        var folderID: UUID? = nil
 
         var baseName: String { url.deletingPathExtension().lastPathComponent }
         var fileName: String { url.lastPathComponent }
@@ -840,6 +848,13 @@ final class RecordingStore: ObservableObject {
         setTags(recordings[i].tags.filter { $0 != tag }, for: recording)
     }
 
+    /// 全局删除标签（所有录音上的该标签都移除）
+    func removeTagGlobally(_ tag: String) {
+        for rec in recordings where rec.tags.contains(tag) {
+            removeTag(tag, for: rec)
+        }
+    }
+
     /// 全部已使用的标签（去重排序）
     var allTags: [String] {
         var set = Set<String>()
@@ -1179,7 +1194,8 @@ final class RecordingStore: ObservableObject {
                 tags: m?.tags ?? [],
                 notes: m?.notes,
                 locationLat: m?.locationLat,
-                locationLon: m?.locationLon
+                locationLon: m?.locationLon,
+                folderID: m?.folderID
             )
         }.sorted { $0.createdAt > $1.createdAt }
     }
@@ -1189,11 +1205,136 @@ final class RecordingStore: ObservableObject {
         guard let data = try? Data(contentsOf: metaURL),
               let decoded = try? JSONDecoder().decode([String: ItemMeta].self, from: data) else { return }
         meta = decoded
+        loadOrganization()
     }
 
     private func saveMeta() {
         guard let data = try? JSONEncoder().encode(meta) else { return }
         try? data.write(to: metaURL, options: .atomic)
+    }
+
+    // MARK: - 文件夹与智能收藏夹（组织层，全部存在 meta.json）
+
+    private enum OrgKeys {
+        static let folders = "library.folders"
+        static let smartFolders = "library.smartFolders"
+    }
+
+    private func loadOrganization() {
+        if let d = UserDefaults.standard.data(forKey: OrgKeys.folders),
+           let f = try? JSONDecoder().decode([LibraryFolder].self, from: d) {
+            folders = f
+        }
+        if let d = UserDefaults.standard.data(forKey: OrgKeys.smartFolders),
+           let s = try? JSONDecoder().decode([SmartFolder].self, from: d) {
+            smartFolders = s
+        }
+    }
+
+    private func saveOrganization() {
+        if let d = try? JSONEncoder().encode(folders) {
+            UserDefaults.standard.set(d, forKey: OrgKeys.folders)
+        }
+        if let d = try? JSONEncoder().encode(smartFolders) {
+            UserDefaults.standard.set(d, forKey: OrgKeys.smartFolders)
+        }
+    }
+
+    /// 创建手动文件夹
+    @discardableResult
+    func createFolder(name: String, icon: String = "folder") -> LibraryFolder {
+        let f = LibraryFolder(name: name, icon: icon)
+        folders.append(f)
+        saveOrganization()
+        return f
+    }
+
+    /// 重命名文件夹
+    func renameFolder(_ id: UUID, to name: String) {
+        guard let i = folders.firstIndex(where: { $0.id == id }) else { return }
+        folders[i].name = name
+        saveOrganization()
+    }
+
+    /// 删除文件夹：其中录音回到「未归档」，不丢数据
+    func deleteFolder(_ id: UUID) {
+        folders.removeAll { $0.id == id }
+        for i in recordings.indices where recordings[i].folderID == id {
+            recordings[i].folderID = nil
+            var m = meta[recordings[i].baseName] ?? ItemMeta()
+            m.folderID = nil
+            meta[recordings[i].baseName] = m
+        }
+        saveMeta()
+        saveOrganization()
+    }
+
+    /// 把录音移入文件夹；folderID = nil 表示移出（未归档）
+    func move(_ recording: Recording, toFolder folderID: UUID?) {
+        guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
+        recordings[i].folderID = folderID
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
+        m.folderID = folderID
+        meta[recordings[i].baseName] = m
+        saveMeta()
+        cloudPush(recordings[i])
+    }
+
+    /// 批量移动
+    func move(ids: Set<UUID>, toFolder folderID: UUID?) {
+        for rec in recordings where ids.contains(rec.id) {
+            move(rec, toFolder: folderID)
+        }
+    }
+
+    /// 文件夹内的录音（按创建时间降序）
+    func recordings(inFolder id: UUID?) -> [Recording] {
+        recordings.filter { $0.folderID == id }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// 各文件夹的录音数（含未归档：id 为 nil 的 key）
+    func folderCounts() -> [UUID?: Int] {
+        var counts: [UUID?: Int] = [nil: 0]
+        for r in recordings { counts[r.folderID, default: 0] += 1 }
+        return counts
+    }
+
+    /// 创建智能收藏夹
+    @discardableResult
+    func createSmartFolder(name: String, icon: String = "sparkles", rule: SmartFolderRule) -> SmartFolder {
+        let f = SmartFolder(name: name, icon: icon, rule: rule)
+        smartFolders.append(f)
+        saveOrganization()
+        return f
+    }
+
+    /// 更新智能收藏夹规则
+    func updateSmartFolder(_ id: UUID, name: String? = nil, icon: String? = nil, rule: SmartFolderRule? = nil) {
+        guard let i = smartFolders.firstIndex(where: { $0.id == id }) else { return }
+        if let name { smartFolders[i].name = name }
+        if let icon { smartFolders[i].icon = icon }
+        if let rule { smartFolders[i].rule = rule }
+        saveOrganization()
+    }
+
+    func deleteSmartFolder(_ id: UUID) {
+        smartFolders.removeAll { $0.id == id }
+        saveOrganization()
+    }
+
+    /// 智能收藏夹命中的录音（实时计算，规则变化无需刷新）
+    func recordings(matching smart: SmartFolder, now: Date = Date()) -> [Recording] {
+        SmartFolderEngine.filter(recordings: recordings, by: smart.rule, now: now)
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// 各智能收藏夹的命中数
+    func smartFolderCounts(now: Date = Date()) -> [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        for f in smartFolders {
+            counts[f.id] = SmartFolderEngine.filter(recordings: recordings, by: f.rule, now: now).count
+        }
+        return counts
     }
 
     // MARK: - iCloud 云同步
