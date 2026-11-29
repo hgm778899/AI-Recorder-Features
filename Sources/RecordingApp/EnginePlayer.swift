@@ -75,6 +75,15 @@ final class EnginePlayer: NSObject, ObservableObject, @unchecked Sendable {
         try? ensureEngineRunning()
         pitchUnit.rate = max(0.5, min(3, rate))
         pitchUnit.pitch = max(-1200, min(1200, pitch))
+        if isPlaying {
+            // 正在播放时改倍速/变声：pitchUnit 参数实时生效，无需重新调度
+            startTicker()
+            return
+        }
+        // 首次播放或暂停后恢复：先清空播放器队列。
+        // 暂停时 playerNode.pause() 保留了已调度的片段，直接追加调度会从
+        // 当前位置再播一遍到结尾（尾部音频重复播放）。
+        playerNode.stop()
         scheduleRemainder(from: baseTime)
         playerNode.play()
         isPlaying = true
