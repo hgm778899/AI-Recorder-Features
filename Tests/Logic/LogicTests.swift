@@ -1595,6 +1595,16 @@ struct LogicTests {
                                                start: start41, end: end41, now: base41)
         check(empty41.contains("本时段暂无录音"), "空窗口趋势图占位")
         check(empty41.contains("录音条数"), "空窗口仍有指标卡（0）")
+        // 区间联动：7 天窗口 vs 30 天窗口（同数据不同报）
+        let week41 = StatsReportExporter.html(recordings: recs41,
+                                              start: base41.addingTimeInterval(-7 * 86400),
+                                              end: end41, title: "7 天报", now: base41)
+        check(week41.contains("周会A"), "7 天报含 3 天前的录音")
+        let short41 = StatsReportExporter.html(recordings: recs41,
+                                               start: base41.addingTimeInterval(-1 * 86400),
+                                               end: end41, title: "1 天报", now: base41)
+        check(!short41.contains("周会B"), "1 天报排除 3 天前的录音")
+        check(short41.contains("周会A"), "1 天报含昨天的录音")
 
         // MARK: - 结果
         print("")

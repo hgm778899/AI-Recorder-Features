@@ -9,6 +9,8 @@ struct StatsView: View {
     @State private var trendMode: TrendMode = .count
     /// 主题 / 说话人联动筛选
     @State private var filter: StatsFilter?
+    /// 统计区间（天）
+    @State private var rangeDays: Int = 30
     /// 待分享的报表文件
     @State private var shareURL: URL?
 
@@ -23,12 +25,12 @@ struct StatsView: View {
         }
     }
 
-    /// 最近 30 天的全部录音
+    /// 统计区间（rangeDays 天，含今天）的全部录音
     private var baseWindow: [RecordingStore.Recording] {
         let cal = Calendar.current
-        let start = cal.startOfDay(for: cal.date(byAdding: .day, value: -29, to: Date()) ?? Date())
-        let end = cal.startOfDay(for: Date())
-        let endExclusive = cal.date(byAdding: .day, value: 1, to: end) ?? end
+        let today = cal.startOfDay(for: Date())
+        let start = cal.startOfDay(for: cal.date(byAdding: .day, value: -(rangeDays - 1), to: today) ?? today)
+        let endExclusive = cal.date(byAdding: .day, value: 1, to: today) ?? today
         return StatsAggregation.window(recordings: store.recordings,
                                        start: start, end: endExclusive, filter: nil)
     }
@@ -39,17 +41,17 @@ struct StatsView: View {
         return baseWindow.filter { StatsAggregation.matches($0, filter: filter) }
     }
 
-    /// 导出 HTML 周报（最近 30 天）
+    /// 导出 HTML 报表（当前统计区间）
     private func exportReport() {
         let cal = Calendar.current
         let end = cal.startOfDay(for: Date())
         let endExclusive = cal.date(byAdding: .day, value: 1, to: end) ?? end
-        let start = cal.date(byAdding: .day, value: -29, to: end) ?? end
+        let start = cal.startOfDay(for: cal.date(byAdding: .day, value: -(rangeDays - 1), to: end) ?? end)
         let html = StatsReportExporter.html(recordings: store.recordings,
                                             start: start, end: endExclusive,
-                                            title: "录音 30 天报")
+                                            title: "录音 \(rangeDays) 天报")
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("录音-30天报-\(Int(Date().timeIntervalSince1970)).html")
+            .appendingPathComponent("录音-\(rangeDays)天报-\(Int(Date().timeIntervalSince1970)).html")
         do {
             try html.write(to: url, atomically: true, encoding: .utf8)
             #if os(macOS)
@@ -72,6 +74,7 @@ struct StatsView: View {
         ScrollView {
             VStack(spacing: 12) {
                 header
+                rangeBar
                 if filter != nil { filterBar }
                 summaryCard
                 dailyTrend
@@ -97,6 +100,30 @@ struct StatsView: View {
         }
     }
 
+    // MARK: - 区间切换
+    private var rangeBar: some View {
+        HStack(spacing: 6) {
+            ForEach([7, 30, 90], id: \.self) { d in
+                let selected = rangeDays == d
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { rangeDays = d }
+                } label: {
+                    Text("\(d) 天")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selected ? theme.accent : Theme.text(0.6))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(selected ? theme.accent.opacity(0.14) : Theme.surface(0.05)))
+                        .overlay(Capsule().strokeBorder(selected ? theme.accent.opacity(0.3) : Theme.hairline,
+                                                        lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+    }
+
     // MARK: - 头部
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -105,7 +132,7 @@ struct StatsView: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.text())
                 HStack(spacing: 5) {
-                    Text("最近 30 天")
+                    Text("最近 \(rangeDays) 天")
                     Text("·")
                     Text("仅存本机")
                 }
@@ -358,7 +385,7 @@ struct StatsView: View {
 
     private func last30Days() -> [DayStat] {
         // 委托共享聚合模块（与 Mac 端同源）
-        let days = StatsAggregation.lastDays(recordings: window, days: 30, now: Date())
+        let days = StatsAggregation.lastDays(recordings: window, days: rangeDays, now: Date())
         return days.map {
             DayStat(label: $0.label, count: $0.count, minutes: $0.minutes, isToday: $0.isToday)
         }
