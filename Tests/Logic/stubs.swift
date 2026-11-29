@@ -47,7 +47,15 @@ enum GlobalSearch {
 }
 
 // RecordingStore 只取 Recording 形状
-enum RecordingStore {
+final class RecordingStore {
+    /// 录音列表（与真实类型同形：实例属性）
+    var recordings: [Recording] = []
+
+    // importMinute 依赖的方法签名（测试只覆盖 parseSegments 纯函数，不做网络流程）
+    func importMedia(urls: [URL]) async -> Int { 0 }
+    func setTranscript(_ text: String, segments: [TranscriptSegment] = [], for recording: Recording) {}
+    func autoTranscribeAfterImport(_ items: [Recording]) {}
+
     struct Recording: Identifiable {
         let id = UUID()
         var title: String
@@ -113,4 +121,22 @@ enum SemanticSearch {
         }
         return out
     }
+}
+
+// Keychain stub：测试环境无 Keychain 需求，内存字典即可
+enum Keychain {
+    private static var store: [String: String] = [:]
+    static func save(_ key: String, value: String) { store[key] = value }
+    static func read(_ key: String) -> String? { store[key] }
+    static func delete(_ key: String) { store.removeValue(forKey: key) }
+}
+
+// RecordingMarker 最小形状（FeishuAPI 会议纪要导出用；与真实类型同形）
+struct RecordingMarker: Codable, Equatable, Hashable {
+    var time: Double
+    var name: String = ""
+    var group: String = ""
+    var colorIndex: Int = -1
+
+    var id: String { "\(time)-\(name)-\(group)" }
 }

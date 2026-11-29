@@ -1027,7 +1027,7 @@ struct LogicTests {
         check(kw28.contains("预算"), "中文滑窗产出「预算」")
         check(kw28.contains("review"), "英文单词保留")
         // 空转写录音被跳过
-        var empty28 = RecordingStore.Recording(title: "空转写")
+        let empty28 = RecordingStore.Recording(title: "空转写")
         let none28 = KnowledgeRetrieval.retrieve(question: "预算", recordings: [empty28])
         check(none28.isEmpty, "无转写无分段的录音不产出候选")
 
@@ -1078,10 +1078,60 @@ struct LogicTests {
         check(turnText.range(of: "A\n甲说")!.lowerBound < turnText.range(of: "B\n乙说")!.lowerBound, "组按出现顺序排列")
         check(!turnText.contains("["), "includeTimestamp=false 无时间戳前缀")
 
+        // MARK: - 30. 妙记导入解析（时间戳行 / 说话人 / 分段）
+        // parseTimeLine 格式族：[MM:SS] / HH:MM:SS / MM:SS- / 纯数字行
+        let timed30 = """
+        [00:00] 会议开始
+        00:01:05 讨论预算
+        12:34 - 中场休息
+        (03:10) 下半场
+        """
+        let t30 = MinuteImporter.parseSegments(from: timed30, duration: 300)
+        check(t30.count == 4, "四种时间戳行都识别，实际 \(t30.count)")
+        check(abs(t30[0].time - 0) < 0.01, "第 1 行 [00:00] → 0 秒")
+        check(abs(t30[1].time - 65) < 0.01, "第 2 行 00:01:05 → 65 秒，实际 \(t30[1].time)")
+        check(abs(t30[2].time - 754) < 0.01, "第 3 行 12:34 → 754 秒，实际 \(t30[2].time)")
+        check(abs(t30[3].time - 190) < 0.01, "第 4 行 (03:10) → 190 秒")
+        check(t30[0].text == "会议开始", "时间戳后的正文提取，实际 \(t30[0].text)")
+        // 时间戳行数 < 3：退回按空行分段
+        let few30 = """
+        [00:00] 只有一行时间戳
+        后面没有时间戳的正文继续到这里。
+        """
+        let f30 = MinuteImporter.parseSegments(from: few30, duration: 60)
+        check(f30.count >= 1, "时间戳不足时退化为分段/整段")
+        // 无时间戳：按空行分段、按字数比例估时间
+        let para30 = "第一段内容比较长一些。\n\n第二段内容也不短呢。\n\n第三段收尾。"
+        let p30 = MinuteImporter.parseSegments(from: para30, duration: 90)
+        check(p30.count == 3, "空行分段 3 段，实际 \(p30.count)")
+        check(abs(p30[0].time - 0) < 0.01, "首段从 0 开始")
+        check(p30[2].time > p30[1].time && p30[1].time > p30[0].time, "估时递增")
+        // 说话人前缀（每行带时间戳，保证走 timed 路径拆出多段）
+        let spk30 = """
+        [00:00] 说话人1：大家好
+        [00:05] Speaker 2: Hello
+        [00:10] 说话人 2：好的
+        """
+        let s30 = MinuteImporter.parseSegments(from: spk30, duration: 30)
+        check(s30.count == 3, "说话人三行拆三段，实际 \(s30.count)")
+        check(s30[0].speaker == "说话人1", "中文说话人前缀，实际 \(s30[0].speaker ?? "")")
+        check(s30[0].text == "大家好", "前缀被剥离，实际 \(s30[0].text)")
+        check(s30[1].speaker == "Speaker 2", "英文说话人前缀，实际 \(s30[1].speaker ?? "")")
+        // 纯文本兜底
+        let plain30 = MinuteImporter.parseSegments(from: "只有一句话。", duration: 10)
+        check(plain30.count == 1 && plain30[0].time == 0, "单句兜底为一条 0 秒片段")
+        check(MinuteImporter.parseSegments(from: "   ", duration: 10).isEmpty, "空白文本返回空")
+        // hms 时间格式
+        check(FeishuAPI.hms(0) == "00:00", "hms(0) = 00:00")
+        check(FeishuAPI.hms(65) == "01:05", "hms(65) = 01:05")
+        check(FeishuAPI.hms(3675) == "1:01:15", "hms(3675) = 1:01:15（小时不补零）")
+        check(FeishuAPI.hms(-5) == "00:00", "hms 负数钳到 0")
+        check(FeishuAPI.hms(59.7) == "01:00", "hms 四舍五入（59.7 → 01:00）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（29 组 / 320+ 断言）")
+        print("✅ 逻辑回归全部通过（30 组 / 345+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
