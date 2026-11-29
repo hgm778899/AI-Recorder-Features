@@ -894,10 +894,90 @@ struct LogicTests {
         let long = String(repeating: "长", count: 201)
         check(VoiceCommandParser.parse("重点是\(long)") == nil, "超过 200 字的内容拒绝")
 
+        // MARK: - 27. ASR 音频读取（文件→16k Int16 + WAV 封装）
+        print("=== 27. ASR 音频读取 ===")
+        func writeCaf(_ rate: Double, _ channels: AVAudioChannelCount, _ frames: Int,
+                      _ fill: (Int, Int) -> Float) -> URL {
+            let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: channels, interleaved: false)!
+            let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(frames))!
+            buf.frameLength = AVAudioFrameCount(frames)
+            for i in 0..<frames {
+                for ch in 0..<Int(channels) { buf.floatChannelData![ch][i] = fill(i, ch) }
+            }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("asr_test_\(UUID().uuidString).caf")
+            // 写句柄必须在作用域内关闭，数据才完整落盘（否则读回只剩部分帧）
+            do {
+                let f = try AVAudioFile(forWriting: url, settings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVSampleRateKey: rate,
+                    AVNumberOfChannelsKey: Int(channels),
+                    AVLinearPCMBitDepthKey: 32,
+                    AVLinearPCMIsFloatKey: true,
+                    AVLinearPCMIsBigEndianKey: false
+                ], commonFormat: .pcmFormatFloat32, interleaved: false)
+                try f.write(from: buf)
+            } catch {
+                fatalError("测试写音频文件失败: \(error)")
+            }
+            return url
+        }
+        // 长度换算：48k 立体声 4800 帧（1 秒）→ 1600 个 16k 样本
+        let caf27 = writeCaf(48000, 2, 4800) { i, ch in (ch == 0 ? 0.4 : 0.6) }
+        let samples27 = try! ASRAudio.samples16k(url: caf27)
+        check(samples27.count >= 1590 && samples27.count <= 1610, "4800 帧 48k → 1600 个样本，实际 \(samples27.count)")
+        // 立体声取平均：L=0.4, R=0.6 → 0.5 → Int16 ≈ 16383
+        let mid = samples27[800]
+        check(abs(Float(mid) - 0.5 * 32767) < 300, "立体声取平均（中值 ≈16383），实际 \(mid)")
+        // 抗混叠：10 kHz 正弦衰减
+        let hfCaf = writeCaf(48000, 1, 4800) { i, _ in
+            let t = Double(i) / 48000.0
+            return Float(sin(2.0 * Double.pi * 10000.0 * t)) * 0.5
+        }
+        var hfPeak27: Float = 0
+        for s in try! ASRAudio.samples16k(url: hfCaf) { hfPeak27 = max(hfPeak27, abs(Float(s)) / 32767.0) }
+        check(hfPeak27 < 0.30, "10 kHz 经读取路径衰减（<0.3），实际 \(hfPeak27)")
+        // 语音频带保留：2 kHz 正弦
+        let vfCaf = writeCaf(48000, 1, 4800) { i, _ in
+            let t = Double(i) / 48000.0
+            return Float(sin(2.0 * Double.pi * 2000.0 * t)) * 0.5
+        }
+        var vfPeak27: Float = 0
+        for s in try! ASRAudio.samples16k(url: vfCaf) { vfPeak27 = max(vfPeak27, abs(Float(s)) / 32767.0) }
+        check(vfPeak27 > 0.4, "2 kHz 语音频带保留（>0.4），实际 \(vfPeak27)")
+        // 范围读取：from/maxSamples 控制分块（XFYunASR 60s 分块逻辑的基础）
+        // 用单调递增填充，保证不同位置首样本值不同
+        let rangeCaf = writeCaf(48000, 1, 96000) { i, _ in Float(Double(i) / 96000.0 * 0.3) }
+        let full27 = try! ASRAudio.samples16k(url: rangeCaf)
+        check(full27.count >= 31900 && full27.count <= 32100, "96000 帧 48k（2 秒）→ 32000 样本，实际 \(full27.count)")
+        let half27 = try! ASRAudio.samples16k(url: rangeCaf, from: 16000)
+        check(half27.count >= 15900 && half27.count <= 16100, "from=16000（1 秒）→ 后半段 ≈16000 样本，实际 \(half27.count)")
+        check(!half27.isEmpty && half27[0] != full27[0], "范围读取从指定位置开始（首样本不同）")
+        let capped27 = try! ASRAudio.samples16k(url: rangeCaf, maxSamples: 8000)
+        check(capped27.count >= 7900 && capped27.count <= 8100, "maxSamples=8000 → 约 8000 样本，实际 \(capped27.count)")
+        // WAV 封装：头部字段与数据长度
+        let wavData = ASRAudio.wav(samples: [0, 32767, -32767, 100])
+        let ascii = { (position: Int) -> String in
+            let chunk = Data(wavData.dropFirst(position).prefix(4))
+            return String(data: chunk, encoding: .ascii) ?? ""
+        }
+        check(ascii(0) == "RIFF" && ascii(8) == "WAVE", "WAV 头部标识正确")
+        check(ascii(12) == "fmt ", "fmt chunk 存在")
+        check(ascii(36) == "data", "data chunk 存在")
+        check(wavData.count == 44 + 8, "WAV 总长度 = 44 头 + 8 数据，实际 \(wavData.count)")
+        // wav16k 端到端
+        let wav16kData = try! ASRAudio.wav16k(url: caf27)
+        check(wav16kData.count == 44 + samples27.count * 2, "wav16k 数据长度与样本数匹配")
+        // 不存在的文件：AVAudioFile 打开即抛错（调用方用 try? 容错），不应返回脏数据
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("missing_\(UUID().uuidString).caf")
+        let missingResult = try? ASRAudio.samples16k(url: missing)
+        check(missingResult == nil, "不存在的文件抛错（调用方捕获为空），实际结果 \(String(describing: missingResult))")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（26 组 / 245+ 断言）")
+        print("✅ 逻辑回归全部通过（27 组 / 265+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
