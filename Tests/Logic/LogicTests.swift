@@ -1739,10 +1739,68 @@ struct LogicTests {
         check(WatchInbox.watchID(ofFileName: "watch-file.caf") == "file", "其他扩展名也支持")
         check(WatchInbox.watchID(ofFileName: "watch") == nil, "只有前缀无内容 → nil")
 
+        // MARK: - 47. 列表试听播放器（状态机）
+        print("=== 47. 列表试听 ===")
+        @MainActor func previewTests() async {
+            let pp = PreviewPlayer.shared
+            pp.stop()
+            // 生成测试音频（与 27 组同款写法）
+            func makeCaf(_ seconds: Double) -> URL {
+                let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000,
+                                        channels: 1, interleaved: false)!
+                let frames = Int(seconds * 48000)
+                let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(frames))!
+                buf.frameLength = AVAudioFrameCount(frames)
+                for i in 0..<frames { buf.floatChannelData![0][i] = Float(sin(Double(i) * 0.01)) * 0.4 }
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("preview_\(UUID().uuidString).caf")
+                let f = try! AVAudioFile(forWriting: url, settings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000,
+                    AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32,
+                    AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false
+                ], commonFormat: .pcmFormatFloat32, interleaved: false)
+                try! f.write(from: buf)
+                return url
+            }
+            let id47 = UUID()
+            let url47 = makeCaf(2.0)
+            // 未试听时无状态
+            check(pp.rowState(for: id47) == nil, "空闲 → 无行状态")
+            // 起播
+            pp.toggle(url: url47, id: id47)
+            check(pp.previewingID == id47, "toggle → 试听中")
+            check(pp.paused == false, "起播未暂停")
+            check(pp.totalSeconds > 1.5 && pp.totalSeconds < 2.5, "时长读取正确（2 秒），实际 \(pp.totalSeconds)")
+            // 行状态
+            let st = pp.rowState(for: id47)
+            check(st != nil && st!.fraction >= 0 && st!.fraction <= 1, "行状态进度在 0-1")
+            check(st?.paused == false, "行状态：播放中")
+            // 暂停
+            pp.toggle(url: url47, id: id47)
+            check(pp.paused == true, "同 id toggle → 暂停")
+            check(pp.previewingID == id47, "暂停保留 id（可续播）")
+            check(pp.rowState(for: id47)?.paused == true, "行状态：已暂停")
+            // seek
+            pp.seek(fraction: 0.5, id: id47)
+            check(abs(pp.currentSeconds - pp.totalSeconds * 0.5) < 0.3, "seek 到中点，实际 \(pp.currentSeconds)")
+            // stop 清空
+            pp.stop()
+            check(pp.previewingID == nil && pp.currentSeconds == 0, "stop → 全清")
+            check(pp.rowState(for: id47) == nil, "stop → 行状态消失")
+            // 换行切换
+            let idB = UUID()
+            let urlB = makeCaf(1.5)
+            pp.toggle(url: url47, id: id47)
+            pp.toggle(url: urlB, id: idB)
+            check(pp.previewingID == idB, "点别行 → 切换试听")
+            pp.stop()
+        }
+        await previewTests()
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（46 组 / 630+ 断言）")
+        print("✅ 逻辑回归全部通过（47 组 / 645+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

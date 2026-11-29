@@ -1731,6 +1731,8 @@ struct RecordingsListView: View {
         )
     }
 
+    @ObservedObject private var preview = PreviewPlayer.shared
+
     @ViewBuilder
     private func interactiveRecordingRow(_ rec: RecordingStore.Recording) -> some View {
         if manualReorderEnabled {
@@ -1875,7 +1877,14 @@ struct RecordingsListView: View {
                 moveTargetIDs = [rec.id]
                 showBatchMoveSheet = true
             },
-            folderName: rec.folderID.flatMap { id in store.folders.first(where: { $0.id == id })?.name }
+            folderName: rec.folderID.flatMap { id in store.folders.first(where: { $0.id == id })?.name },
+            previewState: preview.rowState(for: rec.id),
+            onPreviewTap: {
+                preview.toggle(url: rec.url, id: rec.id)
+            },
+            onPreviewSeek: { fraction in
+                preview.seek(fraction: fraction, id: rec.id)
+            }
         )
     }
 
@@ -2464,6 +2473,12 @@ private struct RecordingRow: View {
     var onMove: (() -> Void)? = nil
     /// 归属文件夹名（行内小标识；nil = 未归档不显示）
     var folderName: String? = nil
+    /// 列表内试听：点缩略波形起播/暂停；nil = 该行不在试听
+    var previewState: PreviewPlayer.RowState? = nil
+    /// 点缩略波形（toggle 试听）
+    var onPreviewTap: (() -> Void)? = nil
+    /// 试听 seek
+    var onPreviewSeek: ((Double) -> Void)? = nil
 
     @State private var hovering = false
     @ObservedObject private var theme = Theme.shared
@@ -2476,14 +2491,33 @@ private struct RecordingRow: View {
                     .foregroundStyle(isSelected ? theme.accent : Theme.surface(0.3))
             }
 
-            // 缩略图块：中性底 + 主题色波形
+            // 缩略图块：中性底 + 主题色波形；点按试听（进度覆盖显示）
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                     .fill(Theme.surface(0.055))
                     .frame(width: 46, height: 46)
                 MiniWaveform(bars: waveform ?? Self.placeholder)
                     .frame(width: 32, height: 22)
+                    .opacity(previewState?.paused == true ? 0.45 : 1)
+                if let pv = previewState {
+                    // 播放进度覆盖（底部细条）
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Rectangle()
+                                .fill(Theme.surface(0.12))
+                                .frame(height: 3)
+                            Rectangle()
+                                .fill(theme.accent)
+                                .frame(width: geo.size.width * min(1, max(0, pv.fraction)), height: 3)
+                        }
+                        .frame(width: 46, height: 3)
+                        .offset(y: 20)
+                    }
+                    .frame(width: 46, height: 46)
+                }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { onPreviewTap?() }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {

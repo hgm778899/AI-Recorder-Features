@@ -87,6 +87,7 @@ Tests/Logic/verify_ios.sh
 | 44 | 组织排序：拖拽重排语义（remove+insert）、越界防护、原地不动、值语义 | `LibraryOrganization.swift` |
 | 45 | 回收站剩余天数：向上取整、到期钳 0、永久/无时间 nil、短保留期 | `TrashPolicy.swift` |
 | 46 | Watch 收件箱：watch-<UUID> 文件名解析 id（重传去重基础） | `TimeFormatting.swift` |
+| 47 | 列表试听：toggle 状态机、行状态快照、seek、切换行自动停止 | `PreviewPlayer.swift` |
 
 ## 结构
 
