@@ -1429,10 +1429,77 @@ struct LogicTests {
         check(SmartFolderRule(requireTranscript: false).isEmpty, "全不设限 = 空规则")
         check(!SmartFolderRule().isEmpty, "默认规则（要求转写）非空")
 
+        // MARK: - 38. 统计聚合（趋势分桶 / 标签分布 / 热力图 / 周报）
+        print("=== 38. 统计聚合 ===")
+        let base38 = Date(timeIntervalSince1970: 1_800_000_000)
+        func statRec(_ title: String, _ offsetDays: Double, _ duration: Double,
+                     tags: [String] = [], transcript: String? = nil) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.createdAt = base38.addingTimeInterval(offsetDays * 86400)
+            r.duration = duration
+            r.tags = tags
+            r.transcript = transcript
+            return r
+        }
+        let recs38 = [
+            statRec("周一会", 0, 1800, tags: ["工作"], transcript: "我们需要跟进。大家决定推进。"),
+            statRec("周三会", 2, 600, tags: ["工作", "客户"]),
+            statRec("三周前", -21, 300, tags: ["个人"], transcript: "旧录音。")
+        ]
+        let start38 = base38.addingTimeInterval(-86400)   // 昨天起
+        let end38 = base38.addingTimeInterval(86400 * 3)  // 3 天后止（含今天与后天）
+        // 时间窗口
+        let win38 = StatsAggregation.window(recordings: recs38, start: start38, end: end38, filter: nil)
+        check(win38.count == 2, "窗口含今天与后天 2 条（三周前被排除），实际 \(win38.count)")
+        let winTag = StatsAggregation.window(recordings: recs38, start: start38, end: end38,
+                                             filter: .tag("工作"))
+        check(winTag.count == 2, "标签筛选「工作」命中 2 条")
+        check(StatsAggregation.matches(recs38[0], filter: .speaker("张三")) == false, "说话人筛选不误命中")
+        // 趋势分桶（按天）：昨天 → 今天（base 当天）
+        let trend38 = StatsAggregation.trend(recordings: recs38, start: start38, end: base38,
+                                             unit: .day, now: base38)
+        check(trend38.count == 2, "昨天+今天 = 2 桶，实际 \(trend38.count)")
+        check(trend38.last?.count == 1 && trend38.last?.minutes == 30, "今天桶 1 条 30 分钟")
+        // 跨平台一致性：同参数两次调用确定性
+        let trendDup = StatsAggregation.trend(recordings: recs38, start: start38, end: base38,
+                                              unit: .day, now: base38)
+        check(trend38 == trendDup, "同参数两次调用结果一致（确定性）")
+        // 按周分桶
+        let week38 = StatsAggregation.trend(recordings: recs38, start: start38, end: base38,
+                                            unit: .week, now: base38)
+        check(week38.count >= 1 && week38.last!.minutes == 30, "周桶合计含今天 30 分钟")
+        // 最近 N 天
+        let days38 = StatsAggregation.lastDays(recordings: recs38, days: 30, now: base38)
+        check(days38.count == 30, "30 天逐日 = 30 桶")
+        check(days38.last?.isToday == true, "最后一天是今天")
+        check(days38.last?.count == 1, "今天 1 条")
+        // 标签分布
+        let dist38 = StatsAggregation.tagDistribution(recordings: recs38, topN: 5)
+        check(dist38.first?.tag == "工作" && dist38.first?.count == 2, "「工作」频次最高，实际 \(dist38.first ?? ("", 0))")
+        // 汇总
+        let sum38 = StatsAggregation.summary(recordings: recs38)
+        check(sum38.count == 3, "总数 3")
+        check(Int(sum38.totalSeconds) == 2700, "总时长 2700 秒，实际 \(sum38.totalSeconds)")
+        check(sum38.transcribedCount == 2, "已转写 2 条")
+        check(sum38.avgSeconds > 0, "平均时长为正")
+        let empty38 = StatsAggregation.summary(recordings: [])
+        check(empty38.count == 0, "空库总数 0")
+        check(!empty38.avgSeconds.isNaN && !empty38.charsPerMinute.isNaN, "空库均值不产生 NaN（除零防护）")
+        // 热力图
+        let heat38 = StatsAggregation.heatmap(recordings: recs38, calendar: Calendar(identifier: .gregorian))
+        check(heat38.count == 7 && heat38.allSatisfy { $0.count == 24 }, "7×24 网格")
+        let total38 = heat38.reduce(0) { $0 + $1.reduce(0, +) }
+        check(total38 == 3, "热力图总数 = 录音数 3")
+        // 周报
+        let digest38 = StatsAggregation.weeklyDigest(recordings: recs38, now: base38)
+        check(digest38.contains("本周录音 2 条"), "周报统计近 7 天，实际 \(digest38.prefix(24))")
+        check(digest38.contains("热门主题：工作"), "周报含热门主题")
+        check(digest38.contains("待办摘要") && digest38.contains("跟进"), "周报含待办（摘要引擎联动）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（37 组 / 480+ 断言）")
+        print("✅ 逻辑回归全部通过（38 组 / 510+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -11,16 +11,8 @@ enum DigestNotifier {
     }
 
     static func buildBody(store: RecordingStore) -> String {
-        let cal = Calendar.current
-        let weekAgo = cal.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-        let recent = store.recordings.filter { $0.createdAt >= weekAgo }
-        let dur = recent.reduce(0.0) { $0 + $1.duration }
-        let words = recent.reduce(0) { $0 + ($1.transcript?.count ?? 0) }
-        var body = "本周录音 \(recent.count) 条 · \(formatDuration(dur)) · \(words) 字"
-        if let top = store.allTags.first {
-            body += " · 热门主题：\(top)"
-        }
-        return body
+        // 聚合逻辑单点维护在 StatsAggregation（与统计视图共享）
+        StatsAggregation.weeklyDigest(recordings: store.recordings)
     }
 
     /// 每周一早 9 点推送周报

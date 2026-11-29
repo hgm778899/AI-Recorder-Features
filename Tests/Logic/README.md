@@ -78,6 +78,7 @@ Tests/Logic/verify_ios.sh
 | 35 | 语音趣味统计：语速/占比/金句、单段时长钳制、空输入与极短时长 | `FunFeatures.swift` |
 | 36 | 热词库：dhw 拼装格式、竖线转义、1024 上限双防线、批量导入、领域词去重 | `HotwordStore.swift` |
 | 37 | 录音库组织：智能收藏夹规则引擎（AND 标签/时间窗/时长/标题/待办/星标组合） | `LibraryOrganization.swift` |
+| 38 | 统计聚合：时间窗口、趋势分桶边界、标签分布、7×24 热力图、周报与 NaN 防护 | `StatsAggregation.swift` |
 
 ## 结构
 

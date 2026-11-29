@@ -55,6 +55,8 @@ SOURCES=(
   "$SRC/TranscriptTools.swift"
   "$SRC/HotwordStore.swift"
   "$SRC/LibraryOrganization.swift"
+  "$SRC/StatsAggregation.swift"
+  "$SRC/StatsFilter.swift"
 )
 
 echo "编译中…"
