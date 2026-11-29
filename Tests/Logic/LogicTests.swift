@@ -1635,10 +1635,53 @@ struct LogicTests {
         check(week42.count < days90.count / 3, "周桶数显著少于日桶数（可读性提升）")
         // 边界：起点对齐所在周（首个桶可能从 rangeStart 之前开始，但过滤后仍从 start 算数据）
 
+        // MARK: - 43. 回收站保留策略
+        print("=== 43. 回收站保留策略 ===")
+        let now43 = Date(timeIntervalSince1970: 1_800_000_000)
+        func trashRec(_ title: String) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.url = URL(fileURLWithPath: "/tmp/trash_\(title).m4a")
+            return r
+        }
+        let t43 = [trashRec("甲"), trashRec("乙"), trashRec("丙")]
+        let meta43: [String: ItemMeta] = [
+            "trash_甲": ItemMeta(trashedAt: now43.addingTimeInterval(-40 * 86400)),   // 40 天前 → 过期
+            "trash_乙": ItemMeta(trashedAt: now43.addingTimeInterval(-10 * 86400)),   // 10 天前 → 保留
+            // 丙：无 trashedAt（旧版本删除）→ 无 fileDates 兜底 → 保守保留
+        ]
+        let expired43 = TrashPolicy.expiredItems(in: t43, meta: meta43,
+                                                 retentionDays: 30, now: now43)
+        check(expired43.count == 1, "仅 40 天前的过期，实际 \(expired43.map(\.title))")
+        check(expired43.first?.title == "甲", "过期的是「甲」")
+        // fileDates 兜底：丙无 meta 但文件 40 天前修改 → 过期
+        let withFile = TrashPolicy.expiredItems(in: t43, meta: meta43, retentionDays: 30,
+                                                now: now43,
+                                                fileDates: ["trash_丙": now43.addingTimeInterval(-40 * 86400)])
+        check(withFile.count == 2, "文件时间兜底后丙也过期，实际 \(withFile.map(\.title))")
+        // 边界：恰好 30 天（按 < cutoff 判定）
+        let edge43 = [trashRec("边界")]
+        let edgeMeta: [String: ItemMeta] = ["trash_边界": ItemMeta(trashedAt: now43.addingTimeInterval(-30 * 86400))]
+        check(TrashPolicy.expiredItems(in: edge43, meta: edgeMeta, retentionDays: 30,
+                                       now: now43).isEmpty, "恰好 30 天整不清理（需超过）")
+        let edgeOver = [trashRec("边界超")]
+        let edgeOverMeta: [String: ItemMeta] = ["trash_边界超": ItemMeta(trashedAt: now43.addingTimeInterval(-30 * 86400 - 1))]
+        check(TrashPolicy.expiredItems(in: edgeOver, meta: edgeOverMeta, retentionDays: 30,
+                                       now: now43).count == 1, "30 天 + 1 秒 → 过期")
+        // 永久保留模式
+        check(TrashPolicy.expiredItems(in: t43, meta: meta43, retentionDays: 0,
+                                       now: now43).isEmpty, "retentionDays=0 → 永久保留")
+        // 保守：无任何时间信息不清理
+        let unknown43 = [trashRec("无时间")]
+        check(TrashPolicy.expiredItems(in: unknown43, meta: [:], retentionDays: 30,
+                                       now: now43).isEmpty, "无时间信息 → 保守保留")
+        // 短保留期
+        check(TrashPolicy.expiredItems(in: t43, meta: meta43, retentionDays: 5,
+                                       now: now43).count == 2, "5 天保留 → 甲乙都过期")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（42 组 / 585+ 断言）")
+        print("✅ 逻辑回归全部通过（43 组 / 600+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

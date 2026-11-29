@@ -60,6 +60,7 @@ SOURCES=(
   "$SRC/TimeFormatting.swift"
   "$SRC/ChapterNamer.swift"
   "$SRC/StatsReportExporter.swift"
+  "$SRC/TrashPolicy.swift"
 )
 
 echo "编译中…"

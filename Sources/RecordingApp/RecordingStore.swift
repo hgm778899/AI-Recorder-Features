@@ -33,6 +33,8 @@ struct ItemMeta: Codable {
     var locationLon: Double?
     /// 归档文件夹 id（nil = 未归档）
     var folderID: UUID?
+    /// 进入回收站的时间（自动清理策略用）
+    var trashedAt: Date?
     /// 连续录音天数（内部记账用，非录音标记）
     var streakCount: Int?
 
@@ -442,6 +444,10 @@ final class RecordingStore: ObservableObject {
     }
 
     // MARK: - 删除 / 回收站
+
+    /// 回收站保留天数（超过后启动时自动清理；0 = 永久保留）
+    static let trashRetentionDays = 30
+
     func delete(_ recording: Recording) {
         let dest = uniqueDestination(for: recording.url.lastPathComponent, in: trashFolder)
         try? FileManager.default.moveItem(at: recording.url, to: dest)
@@ -452,7 +458,38 @@ final class RecordingStore: ObservableObject {
         var trashed = recording
         trashed.url = dest
         trash.insert(trashed, at: 0)
+        // 记录删除时间（自动清理策略用）
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.trashedAt = Date()
+        meta[recording.baseName] = m
+        saveMeta()
         cloudRemove(recording.baseName)
+    }
+
+    /// 清理超过保留期的回收站条目（启动时调用）。返回清理条数
+    @discardableResult
+    func purgeExpiredTrash(now: Date = Date()) -> Int {
+        // 旧版本删除的条目没有 trashedAt：按文件修改时间兜底
+        var fileDates: [String: Date] = [:]
+        for item in trash where meta[item.baseName]?.trashedAt == nil {
+            fileDates[item.baseName] =
+                (try? FileManager.default.attributesOfItem(atPath: item.url.path)[.modificationDate] as? Date) ?? nil
+        }
+        let expired = TrashPolicy.expiredItems(in: trash,
+                                               meta: meta,
+                                               retentionDays: Self.trashRetentionDays,
+                                               now: now,
+                                               fileDates: fileDates)
+        guard !expired.isEmpty else { return 0 }
+        for item in expired {
+            try? FileManager.default.removeItem(at: item.url)
+            meta.removeValue(forKey: item.baseName)
+            cloudRemove(item.baseName)
+        }
+        let expiredIDs = Set(expired.map(\.id))
+        trash.removeAll { expiredIDs.contains($0.id) }
+        saveMeta()
+        return expired.count
     }
 
     func restore(_ recording: Recording) {
@@ -464,6 +501,11 @@ final class RecordingStore: ObservableObject {
             restored.url = dest
             recordings.insert(restored, at: 0)
         }
+        // 恢复后不再处于回收站状态
+        var m = meta[recording.baseName] ?? ItemMeta()
+        m.trashedAt = nil
+        meta[recording.baseName] = m
+        saveMeta()
         if let r = recordings.first(where: { $0.id == recording.id }) { cloudPush(r) }
     }
 
@@ -1149,6 +1191,7 @@ final class RecordingStore: ObservableObject {
 
         recordings = load(from: folder)
         trash = load(from: trashFolder)
+        purgeExpiredTrash()
 
         for rec in recordings {
             refreshMetadata(for: rec)

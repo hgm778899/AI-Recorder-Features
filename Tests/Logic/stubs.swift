@@ -125,6 +125,11 @@ enum SemanticSearch {
     }
 }
 
+// ItemMeta 最小形状（TrashPolicy 用；与真实类型同形的关键字段）
+struct ItemMeta: Codable {
+    var trashedAt: Date?
+}
+
 // Keychain stub：测试环境无 Keychain 需求，内存字典即可
 enum Keychain {
     private static var store: [String: String] = [:]

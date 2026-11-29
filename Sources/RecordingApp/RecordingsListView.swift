@@ -430,7 +430,9 @@ struct RecordingsListView: View {
 
     private var subtitleText: String {
         if showingTrash {
-            return store.trash.isEmpty ? String(localized: "回收站是空的") : String(localized: "\(store.trash.count) 条 · 可恢复或清空")
+            if store.trash.isEmpty { return String(localized: "回收站是空的") }
+            let days = RecordingStore.trashRetentionDays
+            return String(localized: "\(store.trash.count) 条 · 可恢复或清空 · 超过 \(days) 天自动清理")
         }
         if store.recordings.isEmpty { return String(localized: "暂无录音 · 可直接把音频文件拖进来") }
         let size = ByteCountFormatter.string(
