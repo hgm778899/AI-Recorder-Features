@@ -1158,10 +1158,41 @@ struct LogicTests {
         // 复原
         CryptoBox.enabled = false
 
+        // MARK: - 32. 摘要引擎（要点/待办/结论/标题）
+        print("=== 32. 摘要引擎 ===")
+        let text32 = """
+        今天开会讨论项目上线时间。我们需要在周五前完成测试。
+        大家决定下周二发布新版本。另外要注意预算超支的问题。
+        张三负责整理文档，李四负责通知客户。这是个重点。
+        """
+        let sum32 = SummaryEngine.summarize(text: text32, duration: 300)
+        check(!sum32.isEmpty, "摘要非空")
+        check(!sum32.keyPoints.isEmpty, "有关键句，实际 \(sum32.keyPoints.count) 条")
+        check(sum32.headline == sum32.keyPoints.first || sum32.headline == "今天开会讨论项目上线时间。", "headline = 首要关键句")
+        check(!sum32.actionItems.isEmpty, "「需要/负责」句进待办，实际 \(sum32.actionItems.first?.text.prefix(6) ?? "")")
+        check(sum32.actionItems.allSatisfy { $0.time >= 0 && $0.time <= 300 }, "待办时间在录音时长范围内")
+        check(!sum32.decisions.isEmpty, "「决定」句进结论，实际 \(sum32.decisions.count) 条")
+        check(sum32.decisions.first?.contains("决定") == true, "结论句含触发词")
+        check(!sum32.keywords.isEmpty, "有关键词，实际 \(sum32.keywords.prefix(3))")
+        // suggestTitle
+        let title32 = SummaryEngine.suggestTitle(text: text32)
+        check(title32 != nil && !title32!.isEmpty, "标题非空")
+        check(title32!.count <= 24, "标题足够短（≤24 字），实际 \(title32!.count)")
+        // 空文本
+        check(SummaryEngine.summarize(text: "", duration: 60).isEmpty, "空文本 → 空摘要")
+        check(SummaryEngine.suggestTitle(text: "") == nil, "空文本 → nil 标题")
+        check(SummaryEngine.suggestTitle(text: "   ") == nil, "纯空白 → nil 标题")
+        // 单句：headline 退化为首句
+        let one32 = SummaryEngine.summarize(text: "只有一句话的会议。", duration: 10)
+        check(one32.headline == "只有一句话的会议。", "单句 headline=首句，实际 \(one32.headline)")
+        // 时长为 0 时待办时间也是 0
+        check(SummaryEngine.summarize(text: "我们需要抓紧。", duration: 0).actionItems.allSatisfy { $0.time == 0 },
+              "duration=0 时待办时间 = 0")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（31 组 / 360+ 断言）")
+        print("✅ 逻辑回归全部通过（32 组 / 380+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

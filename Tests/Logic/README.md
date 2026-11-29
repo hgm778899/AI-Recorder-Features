@@ -72,6 +72,7 @@ Tests/Logic/verify_ios.sh
 | 29 | 字幕导出：SRT/VTT 时间戳格式、最短显示时长、说话人分组、空输入 | `ExportHelper.swift` |
 | 30 | 妙记解析：四种时间戳行、说话人前缀剥离、空行分段估时、hms 格式 | `FeishuAPI.swift` |
 | 31 | 端到端加密：AES-GCM round-trip、空/二进制数据、错口令认证失败、就绪条件 | `CryptoBox.swift` |
+| 32 | 摘要引擎：待办/结论/关键句/关键词抽取、headline 退化、时间换算边界 | `SummaryEngine.swift` |
 
 ## 结构
 
