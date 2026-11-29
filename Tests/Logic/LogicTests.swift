@@ -1514,10 +1514,40 @@ struct LogicTests {
         // 降级路径：原来的 MM:SS 格式不变（59:59 及以下完全兼容旧行为）
         check(formatDuration(600) == "10:00", "10 分钟 → 10:00（旧格式保持）")
 
+        // MARK: - 40. 章节本地命名（关键词提取兜底）
+        print("=== 40. 章节本地命名 ===")
+        let segs40 = [
+            TranscriptSegment(time: 0, text: "开场介绍预算情况。预算是核心议题。"),
+            TranscriptSegment(time: 60, text: "讨论排期安排。排期要提前确认。"),
+            TranscriptSegment(time: 120, text: "总结与收尾。")
+        ]
+        let titles40 = ChapterNamer.localTitles(chapters: [0, 60, 120], segments: segs40)
+        check(titles40.count == 3, "3 章 3 题")
+        check(titles40[0].contains("预算"), "第 1 章含关键词「预算」，实际 \(titles40[0])")
+        check(titles40[1].contains("排期"), "第 2 章含关键词「排期」，实际 \(titles40[1])")
+        // 空章节 → 「章节 N」占位
+        let empty40 = ChapterNamer.localTitles(chapters: [0, 60], segments: [segs40[0]])
+        check(empty40[1] == "章节 2", "无文本章节用占位，实际 \(empty40[1])")
+        // 无章节
+        check(ChapterNamer.localTitles(chapters: [], segments: segs40).isEmpty, "无章节返回空")
+        // titleFrom：中文滑窗取高频
+        let t40 = ChapterNamer.titleFrom(text: "预算讨论预算再三确认预算")
+        check(t40 != nil && t40!.contains("预算"), "高频词成标题，实际 \(t40 ?? "")")
+        check(t40!.count <= 12, "标题 ≤12 字")
+        // 空文本
+        check(ChapterNamer.titleFrom(text: "   ") == nil, "空白 → nil")
+        // 英文单词
+        let en40 = ChapterNamer.titleFrom(text: "discuss budget review budget plan budget")
+        check(en40 != nil && en40!.contains("budget"), "英文高频词成标题，实际 \(en40 ?? "")")
+        // 频次排序稳定性（同频按字典序）
+        let kws40 = ChapterNamer.topKeywords(in: "甲乙甲乙丙丁", count: 3)
+        check(kws40.count == 3, "取 3 个关键词")
+        check(kws40.contains("甲乙"), "滑窗「甲乙」入选（频次 2）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（39 组 / 525+ 断言）")
+        print("✅ 逻辑回归全部通过（40 组 / 545+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

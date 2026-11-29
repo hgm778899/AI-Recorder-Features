@@ -110,6 +110,7 @@
 		4DF3B85BA61A066A4EC4580E /* LocationTagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F454B6552E806E1C59E8DE /* LocationTagger.swift */; };
 		4E210404755829349C865721 /* LiveNotesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC0FEBCBA078B26500853F /* LiveNotesPanel.swift */; };
 		4E24607899AA44BCB61F8214 /* SelfIntroDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */; };
+		4E979DD35ADD50283862BA70 /* ChapterNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F6538C03235F0E09725BC5 /* ChapterNamer.swift */; };
 		504DA6510CAD75042D568D79 /* ContactsWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7840AD79EDE9A3855932317 /* ContactsWriter.swift */; };
 		50E691B4CCFEE0AADCF3423E /* RecordingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F5E59E68FE698E552F5CF9 /* RecordingClip.swift */; };
 		510F9C7D44861084C078EBBA /* RecordingShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C42CF3CB61FCC06299B094 /* RecordingShared.framework */; };
@@ -176,6 +177,7 @@
 		806C3C3F17E46ACB29C82020 /* AppCanvasBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B540F3B0CE663E374A613B4 /* AppCanvasBackground.swift */; };
 		811F4B26A69667CCE88076BA /* MinuteImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C3E504884D1C434AEB1BE68 /* MinuteImportSheet.swift */; };
 		83165F09BA2A98FF9CE0992A /* GlobalClipLibrarySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031DEE1C471D2E203ABAECAA /* GlobalClipLibrarySheet.swift */; };
+		8426A2D12884CB30B1013448 /* ChapterNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F6538C03235F0E09725BC5 /* ChapterNamer.swift */; };
 		855B16D6E54FD1FAA55B4181 /* ContactExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14982F2A1076ABD369356E55 /* ContactExporter.swift */; };
 		860F55DB7A3671028797897E /* ClusterState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C8D77C6C8FB282A0D27A29 /* ClusterState.swift */; };
 		864EB64A9B15557D6C48D349 /* XFYunASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F7AA989414E07715EC96796 /* XFYunASR.swift */; };
@@ -509,6 +511,7 @@
 		63296588850260349EAFF8FB /* HighpassFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighpassFilter.swift; sourceTree = "<group>"; };
 		65CF28C770B632D4878F05CF /* TemplateShareImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateShareImporter.swift; sourceTree = "<group>"; };
 		65CFCD8A40AEB1A9BA025373 /* DeviceSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSelector.swift; sourceTree = "<group>"; };
+		66F6538C03235F0E09725BC5 /* ChapterNamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterNamer.swift; sourceTree = "<group>"; };
 		678A71469AEEAA4BFB479965 /* RecordingClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingClock.swift; sourceTree = "<group>"; };
 		6811464FBB0579B5D3138D9F /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		6854A40D963498A11D97F2A8 /* TranscriptSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptSearch.swift; sourceTree = "<group>"; };
@@ -749,6 +752,7 @@
 				87B606483798CA501FD8545B /* AutoStopPolicy.swift */,
 				24DA557375F7A5479C953C5C /* BatchPipeline.swift */,
 				3653210EA7F29DDCAD91A509 /* CalendarLink.swift */,
+				66F6538C03235F0E09725BC5 /* ChapterNamer.swift */,
 				112BDC6F523D3BD476FF731A /* ClipCompiler.swift */,
 				EE3F57503ED931886E9F66B4 /* CloudSync.swift */,
 				EE6C00A546BEB51A0097EC51 /* ClusterEditHistory.swift */,
@@ -1118,6 +1122,7 @@
 				2A67C114D6BBAE449BD60304 /* AutoStopPolicy.swift in Sources */,
 				B3F548ACFACA1485E14E7C64 /* BatchPipeline.swift in Sources */,
 				23013E5934230C3C70D95A13 /* CalendarLink.swift in Sources */,
+				4E979DD35ADD50283862BA70 /* ChapterNamer.swift in Sources */,
 				93FDE3C3E7FEBEC2F3B6155B /* ClipCompiler.swift in Sources */,
 				9A2E48A2288DD54F24EFB343 /* CloudSync.swift in Sources */,
 				2D2634A2F0588BE3D48A93AD /* ClusterEditHistory.swift in Sources */,
@@ -1283,6 +1288,7 @@
 				270191E60C65E28CDDECA2DC /* AutoStopPolicy.swift in Sources */,
 				EE8168FCCDF2D4CC0E243F38 /* BatchPipeline.swift in Sources */,
 				F615D74EA0B5A3ABD0E9972F /* CalendarLink.swift in Sources */,
+				8426A2D12884CB30B1013448 /* ChapterNamer.swift in Sources */,
 				9E94F04AD1C1F6E7D060137E /* ClipCompiler.swift in Sources */,
 				623BC6D70E7287A6747E9A96 /* CloudSync.swift in Sources */,
 				73E9CFA51D9A78B5C52973AB /* ClusterEditHistory.swift in Sources */,

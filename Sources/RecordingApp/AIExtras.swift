@@ -7,9 +7,9 @@ enum AIExtras {
 
     // MARK: 章节标题
     static func chapterTitles(chapters: [Double], segments: [TranscriptSegment], transcript: String) async -> [String] {
-        let fallback = chapters.enumerated().map { String(localized: "章节 \($0.offset + 1)") }
         guard chapters.count > 0 else { return [] }
-        guard LLMSettings.shared.isConfigured || hasFoundation else { return fallback }
+        // 本地兜底：关键词提取产出真实标题（比「章节 N」有信息量）
+        let fallback = ChapterNamer.localTitles(chapters: chapters, segments: segments)
 
         var excerpts: [String] = []
         for (i, start) in chapters.enumerated() {
@@ -24,7 +24,7 @@ enum AIExtras {
         } else if #available(macOS 26.0, iOS 26.0, *) {
             raw = try? await FoundationModelsBridge.ask(question: prompt, context: transcript)
         }
-        guard let raw else { return fallback }
+        guard let raw else { return fallback }  // 已是本地关键词标题
         let lines = raw.components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
