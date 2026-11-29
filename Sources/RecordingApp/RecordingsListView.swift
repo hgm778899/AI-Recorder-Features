@@ -93,6 +93,13 @@ struct RecordingsListView: View {
     @State private var showSmartFolderSheet = false
     @State private var showTagManager = false
     @State private var showBatchMoveSheet = false
+    /// 待移动的录音（单条右键移动时为单元素集合；批量时为 selection）
+    @State private var moveTargetIDs: Set<UUID> = []
+    /// 组织项重命名（文件夹 / 智能收藏夹）
+    @State private var renamingOrg: BrowseTarget? = nil
+    @State private var orgNameDraft = ""
+    /// 正在编辑规则的智能收藏夹
+    @State private var editingSmart: SmartFolder? = nil
 
     /// 组织视图目标
     enum BrowseTarget: Equatable {
@@ -834,16 +841,39 @@ struct RecordingsListView: View {
             }
             .presentationDetents([.height(220)])
         }
-        .sheet(isPresented: $showSmartFolderSheet) {
-            SmartFolderBuilderSheet { name, icon, rule in
-                _ = store.createSmartFolder(name: name, icon: icon, rule: rule)
+        .sheet(isPresented: $showSmartFolderSheet, onDismiss: { editingSmart = nil }) {
+            SmartFolderBuilderSheet(existing: editingSmart) { name, icon, rule in
+                if let e = editingSmart {
+                    store.updateSmartFolder(e.id, name: name, icon: icon, rule: rule)
+                } else {
+                    _ = store.createSmartFolder(name: name, icon: icon, rule: rule)
+                }
             }
+        }
+        .alert("重命名", isPresented: Binding(
+            get: { renamingOrg != nil },
+            set: { if !$0 { renamingOrg = nil } })) {
+            TextField("名称", text: $orgNameDraft)
+            Button("保存") {
+                let name = orgNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let target = renamingOrg, !name.isEmpty {
+                    switch target {
+                    case .folder(let id):
+                        if let id { store.renameFolder(id, to: name) }
+                    case .smart(let id):
+                        store.updateSmartFolder(id, name: name)
+                    }
+                }
+                renamingOrg = nil
+            }
+            Button("取消", role: .cancel) { renamingOrg = nil }
         }
         .sheet(isPresented: $showTagManager) {
             TagManagerSheet(store: store)
         }
         .sheet(isPresented: $showBatchMoveSheet) {
-            BatchMoveSheet(targetIDs: selection) {
+            BatchMoveSheet(targetIDs: moveTargetIDs.isEmpty ? selection : moveTargetIDs) {
+                moveTargetIDs = []
                 selection.removeAll()
             }
         }
@@ -870,6 +900,38 @@ struct RecordingsListView: View {
                                             lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .contextMenu { orgMenu(target) }
+    }
+
+    /// 文件夹 / 智能收藏夹的管理菜单
+    @ViewBuilder
+    private func orgMenu(_ target: BrowseTarget?) -> some View {
+        switch target {
+        case .folder(let id):
+            if let id, let f = store.folders.first(where: { $0.id == id }) {
+                Button("重命名…") {
+                    renamingOrg = .folder(id)
+                    orgNameDraft = f.name
+                }
+                Button("删除文件夹", role: .destructive) { store.deleteFolder(id) }
+            } else {
+                Text("未归档视图（不可管理）")
+            }
+        case .smart(let id):
+            if let sf = store.smartFolders.first(where: { $0.id == id }) {
+                Button("重命名…") {
+                    renamingOrg = .smart(id)
+                    orgNameDraft = sf.name
+                }
+                Button("编辑规则…") {
+                    editingSmart = sf
+                    showSmartFolderSheet = true
+                }
+                Button("删除收藏夹", role: .destructive) { store.deleteSmartFolder(id) }
+            }
+        case nil:
+            EmptyView()
+        }
     }
 
     private func filterChip(_ title: String, tag: String?) -> some View {
@@ -952,6 +1014,7 @@ struct RecordingsListView: View {
                 batchAutoName()
             }
             batchButton("移动", icon: "folder", disabled: selection.isEmpty) {
+                moveTargetIDs = selection
                 showBatchMoveSheet = true
             }
             batchButton("合并", icon: "arrow.triangle.merge", disabled: selection.count < 2) {
@@ -1061,6 +1124,7 @@ struct RecordingsListView: View {
                     batchTranscribe()
                 }
                 macBatchChip("移动", icon: "folder", disabled: selection.isEmpty) {
+                    moveTargetIDs = selection
                     showBatchMoveSheet = true
                 }
                 macBatchChip("导出", icon: "square.and.arrow.up", disabled: selection.isEmpty) {
@@ -1753,53 +1817,55 @@ struct RecordingsListView: View {
                 #if os(macOS)
                 PlayerWindowManager.shared.open(recording: rec, store: store)
                 #endif
-            }
-        ) {
-            #if os(macOS)
-            // Mac：⌘ 点击切换选中、⇧ 点击连选，自动进入多选模式
-            let flags = NSEvent.modifierFlags
-            if flags.contains(.command) {
-                if !selectMode { selectMode = true }
-                if selection.contains(rec.id) { selection.remove(rec.id) }
-                else { selection.insert(rec.id) }
-                macPreviewID = rec.id
-                return
-            }
-            if flags.contains(.shift), selectMode {
-                extendMacSelection(to: rec)
-                return
-            }
-            #endif
-            if selectMode {
-                if selection.contains(rec.id) { selection.remove(rec.id) }
-                else { selection.insert(rec.id) }
-            } else {
+            },
+            onTap: {
                 #if os(macOS)
-                // 双栏模式下单击只切换右侧预览，双击或「打开」按钮才进播放页
-                if !showingTrash,
-                   !(globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty) {
-                    withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
-                } else {
-                    selected = rec
+                // Mac：⌘ 点击切换选中、⇧ 点击连选，自动进入多选模式
+                let flags = NSEvent.modifierFlags
+                if flags.contains(.command) {
+                    if !selectMode { selectMode = true }
+                    if selection.contains(rec.id) { selection.remove(rec.id) }
+                    else { selection.insert(rec.id) }
+                    macPreviewID = rec.id
+                    return
                 }
-                #else
-                selected = rec
+                if flags.contains(.shift), selectMode {
+                    extendMacSelection(to: rec)
+                    return
+                }
                 #endif
-            }
-        } onDelete: {
-            pendingDelete = rec
-        } onRename: {
-            renaming = rec
-            renameText = rec.title
-        } onTogglePin: {
-            store.togglePin(rec)
-        } onExportAudio: {
-            exportAudio(rec)
-        } onExportSubtitle: {
-            exportSubtitleWithFormat(rec)
-        } onAddTag: {
-            tagTarget = rec
-        }
+                if selectMode {
+                    if selection.contains(rec.id) { selection.remove(rec.id) }
+                    else { selection.insert(rec.id) }
+                } else {
+                    #if os(macOS)
+                    // 双栏模式下单击只切换右侧预览，双击或「打开」按钮才进播放页
+                    if !showingTrash,
+                       !(globalSearchMode && !query.trimmingCharacters(in: .whitespaces).isEmpty) {
+                        withAnimation(.easeOut(duration: 0.15)) { macPreviewID = rec.id }
+                    } else {
+                        selected = rec
+                    }
+                    #else
+                    selected = rec
+                    #endif
+                }
+            },
+            onDelete: { pendingDelete = rec },
+            onRename: {
+                renaming = rec
+                renameText = rec.title
+            },
+            onTogglePin: { store.togglePin(rec) },
+            onExportAudio: { exportAudio(rec) },
+            onExportSubtitle: { exportSubtitleWithFormat(rec) },
+            onAddTag: { tagTarget = rec },
+            onMove: {
+                moveTargetIDs = [rec.id]
+                showBatchMoveSheet = true
+            },
+            folderName: rec.folderID.flatMap { id in store.folders.first(where: { $0.id == id })?.name }
+        )
     }
 
     private var sortedItems: [RecordingStore.Recording] {
@@ -2383,6 +2449,10 @@ private struct RecordingRow: View {
     var onExportAudio: () -> Void
     var onExportSubtitle: () -> Void
     var onAddTag: () -> Void
+    /// 移动到文件夹（右键菜单）
+    var onMove: (() -> Void)? = nil
+    /// 归属文件夹名（行内小标识；nil = 未归档不显示）
+    var folderName: String? = nil
 
     @State private var hovering = false
     @ObservedObject private var theme = Theme.shared
@@ -2439,6 +2509,19 @@ private struct RecordingRow: View {
                 }
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(Theme.text(0.42))
+                // 归属文件夹标识
+                if let fname = folderName {
+                    HStack(spacing: 3) {
+                        Image(systemName: "folder")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text(fname)
+                            .font(.system(size: 9, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Theme.text(0.45))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Theme.surface(0.06), in: Capsule())
+                }
                 if !recording.tags.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(recording.tags.prefix(3), id: \.self) { tag in

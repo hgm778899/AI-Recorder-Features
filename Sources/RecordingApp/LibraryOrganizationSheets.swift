@@ -80,7 +80,20 @@ struct SmartFolderBuilderSheet: View {
     @State private var minDurationMinutes: Double = 0  // 0 = 不限
     @State private var titleContains = ""
 
+    /// 编辑模式：传入已有收藏夹，初值预填，确认时回调
+    var existing: SmartFolder? = nil
     let onCreate: (String, String, SmartFolderRule) -> Void
+
+    private func loadExistingIfNeeded() {
+        guard let e = existing else { return }
+        name = e.name
+        requireTranscript = e.rule.requireTranscript
+        requireActionItems = e.rule.requireActionItems
+        requirePinned = e.rule.requirePinned
+        withinDays = Double(e.rule.withinDays ?? 0)
+        minDurationMinutes = (e.rule.minDuration.map { $0 / 60 }) ?? 0
+        titleContains = e.rule.titleContains
+    }
 
     private var rule: SmartFolderRule {
         SmartFolderRule(
@@ -135,7 +148,8 @@ struct SmartFolderBuilderSheet: View {
                     Text("智能收藏夹是实时规则，新录音满足条件会自动出现，无需手动整理。")
                 }
             }
-            .navigationTitle("智能收藏夹")
+            .onAppear { loadExistingIfNeeded() }
+            .navigationTitle(existing == nil ? "智能收藏夹" : "编辑收藏夹")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -144,7 +158,7 @@ struct SmartFolderBuilderSheet: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("创建") {
+                    Button(existing == nil ? "创建" : "保存") {
                         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmed.isEmpty else { return }
                         onCreate(trimmed, "sparkles", rule)
