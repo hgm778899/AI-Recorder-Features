@@ -1731,10 +1731,18 @@ struct LogicTests {
         check(TrashPolicy.remainingDays(trashedAt: now45.addingTimeInterval(-5 * 86400),
                                         retentionDays: 7, now: now45) == 2, "7 天期 5 天前 → 剩 2 天")
 
+        // MARK: - 46. Watch 收件箱解析（重传去重基础）
+        print("=== 46. Watch 收件箱 ===")
+        check(WatchInbox.watchID(ofFileName: "watch-ABC123.m4a") == "ABC123", "标准名提取 id")
+        check(WatchInbox.watchID(ofFileName: "watch-.m4a") == nil, "空 id → nil")
+        check(WatchInbox.watchID(ofFileName: "recording.m4a") == nil, "非 watch 前缀 → nil")
+        check(WatchInbox.watchID(ofFileName: "watch-file.caf") == "file", "其他扩展名也支持")
+        check(WatchInbox.watchID(ofFileName: "watch") == nil, "只有前缀无内容 → nil")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（45 组 / 625+ 断言）")
+        print("✅ 逻辑回归全部通过（46 组 / 630+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

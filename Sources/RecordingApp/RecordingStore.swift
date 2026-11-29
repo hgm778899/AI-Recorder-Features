@@ -35,6 +35,8 @@ struct ItemMeta: Codable {
     var folderID: UUID?
     /// 进入回收站的时间（自动清理策略用）
     var trashedAt: Date?
+    /// 手表录音 id（watch-<UUID>.m4a 导入时记录，用于重传去重）
+    var watchID: String?
     /// 连续录音天数（内部记账用，非录音标记）
     var streakCount: Int?
 
@@ -309,6 +311,14 @@ final class RecordingStore: ObservableObject {
     @discardableResult
     func saveWatchRecording(url: URL, title: String, createdAt: Date, duration: TimeInterval,
                             markers: [RecordingMarker] = []) -> Recording? {
+        // 重传防御：watch 文件名含录音 id（watch-<UUID>.m4a）。
+        // ack 丢失时手表会重传同一 id 的文件——已导入过的直接跳过，避免同一段录音入库两次。
+        let watchID = WatchInbox.watchID(ofFileName: url.lastPathComponent)
+        if let watchID,
+           meta.values.contains(where: { $0.watchID == watchID }) {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
         let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
         do { try FileManager.default.moveItem(at: url, to: dest) } catch { return nil }
 
@@ -316,6 +326,7 @@ final class RecordingStore: ObservableObject {
         var itemMeta = ItemMeta(title: title, createdAt: createdAt)
         itemMeta.duration = duration
         itemMeta.markers = markers.isEmpty ? nil : markers
+        itemMeta.watchID = watchID
         meta[base] = itemMeta
         saveMeta()
 

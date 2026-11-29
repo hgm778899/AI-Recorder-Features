@@ -12,3 +12,13 @@ func formatDuration(_ seconds: TimeInterval) -> String {
     let s = total % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
 }
+
+/// 手表收件箱解析（纯逻辑，可测）：从文件名提取 watch 录音 id（watch-<UUID>.m4a → UUID）
+enum WatchInbox {
+    static func watchID(ofFileName name: String) -> String? {
+        guard name.hasPrefix("watch-") else { return nil }
+        let stem = (name as NSString).deletingPathExtension
+        let id = String(stem.dropFirst("watch-".count))
+        return id.isEmpty ? nil : id
+    }
+}
