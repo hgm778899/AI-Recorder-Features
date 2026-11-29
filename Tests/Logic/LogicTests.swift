@@ -860,10 +860,44 @@ struct LogicTests {
         check(Int(upOut.frameLength) == 1600, "8k → 16k 升采样长度翻倍，实际 \(upOut.frameLength)")
         check(abs(upOut.floatChannelData![0][100] - 0.8) < 0.01, "升采样保幅，实际 \(upOut.floatChannelData![0][100])")
 
+        // MARK: - 26. 语音指令解析
+        print("=== 26. 语音指令解析 ===")
+        // 控制命令
+        check(VoiceCommandParser.transportCommand(in: "帮我开始录音") == "start", "「开始录音」→ start")
+        check(VoiceCommandParser.transportCommand(in: "停止录音吧") == "stop", "「停止录音」→ stop")
+        check(VoiceCommandParser.transportCommand(in: "就这样停止") == "stop", "句尾「停止」→ stop")
+        check(VoiceCommandParser.transportCommand(in: "今天天气不错") == nil, "普通句子不触发控制")
+        check(VoiceCommandParser.transportCommand(in: "别停止别开始录音") == "start", "同时含两词时 start 优先（含「开始录音」）")
+        // 打标记
+        check(VoiceCommandParser.parse("标记一下") == .marker, "「标记一下」→ marker")
+        check(VoiceCommandParser.parse("打个标记") == .marker, "「打个标记」→ marker")
+        check(VoiceCommandParser.parse("这里记一下") == .marker, "句中「记一下」→ marker")
+        // 要点
+        check(VoiceCommandParser.parse("重点是降本增效") == .keyPoint("降本增效"), "「重点是 X」→ keyPoint")
+        check(VoiceCommandParser.parse("要点结束时间提前") == .keyPoint("结束时间提前"), "「要点 X」→ keyPoint")
+        check(VoiceCommandParser.parse("重点是降低成本吧") == .keyPoint("降低成本"), "尾部语气词被剥离")
+        check(VoiceCommandParser.parse("重点是。") == nil, "关键词后无内容 → nil")
+        check(VoiceCommandParser.parse("重点是是") == nil, "连接词「是」不算内容")
+        // 待办
+        check(VoiceCommandParser.parse("待办发周报") == .actionItem("发周报"), "「待办 X」→ actionItem")
+        check(VoiceCommandParser.parse("要做的是跟进合同") == .actionItem("跟进合同"), "「要做的是 X」→ actionItem")
+        check(VoiceCommandParser.parse("记得要回访客户！") == .actionItem("回访客户"), "标点剥离")
+        // 结论
+        check(VoiceCommandParser.parse("结论是采用方案二") == .decision("采用方案二"), "「结论是 X」→ decision")
+        check(VoiceCommandParser.parse("决定下周上线") == .decision("下周上线"), "「决定 X」→ decision")
+        // 优先级：标记优先于内容指令
+        check(VoiceCommandParser.parse("记一下重点是测试") == .marker, "含标记词时 marker 优先")
+        // 空与无关文本
+        check(VoiceCommandParser.parse("   ") == nil, "空白 → nil")
+        check(VoiceCommandParser.parse("随便说点什么") == nil, "无关键词 → nil")
+        // 超长内容拒绝
+        let long = String(repeating: "长", count: 201)
+        check(VoiceCommandParser.parse("重点是\(long)") == nil, "超过 200 字的内容拒绝")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（25 组 / 225+ 断言）")
+        print("✅ 逻辑回归全部通过（26 组 / 245+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

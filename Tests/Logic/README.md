@@ -66,6 +66,7 @@ Tests/Logic/verify_ios.sh
 | 23 | 高通滤波：声道独立、复位、限幅、采样率变化自适应 | `HighpassFilter.swift` |
 | 24 | 自动停止/分段判定：时间边界、优先级、静音重新计时、触发后不重复 | `AutoStopPolicy.swift` |
 | 25 | 重采样：长度换算、抗混叠衰减、语音频带保留、立体声均值、升采样 | `AudioResample.swift` |
+| 26 | 语音指令解析：控制命令、标记/要点/待办/结论、语气词剥离、优先级 | `VoiceCommandParser.swift` |
 
 ## 结构
 

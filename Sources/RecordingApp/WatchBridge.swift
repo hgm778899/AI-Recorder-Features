@@ -22,6 +22,9 @@ final class WatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     @Published var isReachable = false
 
     private var lastState: [String: Any] = [:]
+    /// lastState 的锁：updatePhoneState 从主线程调用，
+    /// activationDidCompleteWith 在 WCSession 私有队列回调，需互斥
+    private let stateLock = NSLock()
 
     /// Watch 录音先落到这里，再由主 App 导入录音库；App 没在前台时也不会丢
     static var inboxDirectory: URL {
@@ -39,16 +42,19 @@ final class WatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 
     /// 把 iPhone 当前录音状态发给手表，用于遥控页显示
     func updatePhoneState(isRecording: Bool, duration: TimeInterval) {
+        stateLock.lock()
         lastState = [
             "phoneRecording": isRecording,
             "phoneDuration": duration
         ]
+        let snapshot = lastState
+        stateLock.unlock()
         let session = WCSession.default
         guard session.activationState == .activated else { return }
         if session.isReachable {
-            session.sendMessage(lastState, replyHandler: nil)
+            session.sendMessage(snapshot, replyHandler: nil)
         } else {
-            try? session.updateApplicationContext(lastState)
+            try? session.updateApplicationContext(snapshot)
         }
     }
 
@@ -58,11 +64,15 @@ final class WatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                  activationDidCompleteWith activationState: WCSessionActivationState,
                  error: Error?) {
         DispatchQueue.main.async { self.isReachable = session.isReachable }
-        if activationState == .activated, !lastState.isEmpty {
+        stateLock.lock()
+        let snapshot = lastState
+        let hasState = !lastState.isEmpty
+        stateLock.unlock()
+        if activationState == .activated, hasState {
             if session.isReachable {
-                session.sendMessage(lastState, replyHandler: nil)
+                session.sendMessage(snapshot, replyHandler: nil)
             } else {
-                try? session.updateApplicationContext(lastState)
+                try? session.updateApplicationContext(snapshot)
             }
         }
     }
