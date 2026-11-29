@@ -69,6 +69,7 @@ Tests/Logic/verify_ios.sh
 | 26 | 语音指令解析：控制命令、标记/要点/待办/结论、语气词剥离、优先级 | `VoiceCommandParser.swift` |
 | 27 | ASR 音频读取：文件→16k Int16、范围读取分块、抗混叠、WAV 封装 | `ASRAudio.swift` |
 | 28 | 知识库检索：关键词排序、同分按时间、片段时长、段落切分、句子级命中 | `KnowledgeRetrieval.swift` |
+| 29 | 字幕导出：SRT/VTT 时间戳格式、最短显示时长、说话人分组、空输入 | `ExportHelper.swift` |
 
 ## 结构
 

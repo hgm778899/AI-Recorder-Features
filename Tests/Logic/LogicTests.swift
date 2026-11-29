@@ -1031,10 +1031,57 @@ struct LogicTests {
         let none28 = KnowledgeRetrieval.retrieve(question: "预算", recordings: [empty28])
         check(none28.isEmpty, "无转写无分段的录音不产出候选")
 
+        // MARK: - 29. 字幕导出（SRT / VTT / 按说话人分组）
+        print("=== 29. 字幕导出 ===")
+        let segs29 = [
+            TranscriptSegment(time: 0, text: "会议开始"),
+            TranscriptSegment(time: 3.5, text: "讨论预算", speaker: "说话人1"),
+            TranscriptSegment(time: 65.25, text: "散会")
+        ]
+        // SRT 格式
+        let srt29 = ExportHelper.srt(from: segs29, fallbackDuration: 70)
+        check(srt29.hasPrefix("1\n00:00:00,000 --> "), "SRT 首条序号+起始时间，实际 \(srt29.prefix(22))")
+        check(srt29.contains("00:00:03,500 --> "), "SRT 毫秒用逗号分隔")
+        check(srt29.contains("[说话人1] 讨论预算"), "SRT 说话人前缀")
+        check(!srt29.contains(",250 --> 01:") && !srt29.contains("1:05:25,250"), "SRT 时:分:秒,毫秒格式（65.25s → 00:01:05,250 而非 00:00:65）")
+        check(srt29.contains("00:01:05,250 --> "), "65.25 秒正确换算")
+        check(srt29.contains("00:01:10,000"), "末段结束时间用 fallbackDuration（70s），实际时间轴: \(srt29.components(separatedBy: "\n").filter { $0.contains("-->") }.last ?? "")")
+        // SRT 最短显示 0.6 秒：重叠段被撑开
+        let tight29 = [
+            TranscriptSegment(time: 0, text: "A"),
+            TranscriptSegment(time: 0.2, text: "B")
+        ]
+        let srtTight = ExportHelper.srt(from: tight29)
+        check(srtTight.contains("00:00:00,000 --> 00:00:00,600"), "重叠段结束时间撑到最短 0.6 秒，实际 \(srtTight.split(separator: "\n").dropFirst(1).first?.prefix(30) ?? "")")
+        // VTT 格式
+        let vtt29 = ExportHelper.vtt(from: segs29, fallbackDuration: 70)
+        check(vtt29.hasPrefix("WEBVTT\n\n"), "VTT 头部标识")
+        check(vtt29.contains("00:00:03.500 --> "), "VTT 毫秒用点号分隔")
+        check(!vtt29.contains(","), "VTT 全程不含逗号时间戳")
+        // 空段
+        check(ExportHelper.srt(from: []) == "", "空段落 SRT 返回空串")
+        check(ExportHelper.vtt(from: []) == "", "空段落 VTT 返回空串")
+        // 按说话人分组
+        let grouped29 = ExportHelper.groupedText(from: segs29, includeTimestamp: true)
+        check(grouped29.contains("未标注"), "无说话人的段落归入「未标注」组")
+        check(grouped29.contains("说话人1"), "说话人名字成组标题")
+        check(grouped29.contains("[00:00] "), "分组文本带 [分:秒] 时间戳前缀")
+        // 说话人切换产生分组间隔；内容完整保留
+        let turn29 = [
+            TranscriptSegment(time: 0, text: "甲说", speaker: "A"),
+            TranscriptSegment(time: 1, text: "乙说", speaker: "B"),
+            TranscriptSegment(time: 2, text: "甲又说", speaker: "A")
+        ]
+        let turnText = ExportHelper.groupedText(from: turn29, includeTimestamp: false)
+        check(turnText.contains("A\n甲说\n"), "A 组标题+内容")
+        check(turnText.contains("B\n乙说\n"), "B 组标题+内容")
+        check(turnText.range(of: "A\n甲说")!.lowerBound < turnText.range(of: "B\n乙说")!.lowerBound, "组按出现顺序排列")
+        check(!turnText.contains("["), "includeTimestamp=false 无时间戳前缀")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（28 组 / 285+ 断言）")
+        print("✅ 逻辑回归全部通过（29 组 / 320+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

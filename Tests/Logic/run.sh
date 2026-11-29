@@ -46,6 +46,7 @@ SOURCES=(
   "$SRC/VoiceCommandParser.swift"
   "$SRC/ASRAudio.swift"
   "$SRC/KnowledgeRetrieval.swift"
+  "$SRC/ExportHelper.swift"
 )
 
 echo "编译中…"
