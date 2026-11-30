@@ -28,10 +28,21 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      # xcodegen 不在 runner 镜像里，必须先装——否则
+      # 「生成 Xcode 工程」步骤直接 command not found，整个 job 失败。
+      - name: 安装 XcodeGen
+        run: |
+          set -e
+          brew update || true
+          brew install xcodegen
+          xcodegen --version
+
       - name: 选择 Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_16.4.app || \
-          sudo xcode-select -s /Applications/Xcode.app
+          # runner 镜像里的 Xcode 版本会变（macos-latest 已切到 Xcode 26），
+          # 硬指定 16.4 路径在 macos-latest 上不存在——用
+          # xcode-select -p 反查当前 DEVELOPER_DIR，别猜路径。
+          echo "当前 DEVELOPER_DIR: $(xcode-select -p)"
           xcodebuild -version
 
       - name: 生成 Xcode 工程
