@@ -46,7 +46,7 @@ jobs:
 
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: 校验脚本语法
         run: bash -n scripts/deploy_cloudkit_schema.sh

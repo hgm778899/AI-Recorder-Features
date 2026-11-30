@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # xcodegen 不在 runner 镜像里，必须先装——否则
       # 「生成 Xcode 工程」步骤直接 command not found，整个 job 失败。
