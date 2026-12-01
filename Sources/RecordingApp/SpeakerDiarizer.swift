@@ -4,7 +4,7 @@ import AVFoundation
 /// 说话人分离：强声学特征(F0+频谱质心+过零率+能量) + k-means++ 多次重启。
 enum SpeakerDiarizer {
 
-    static func assign(url: URL, segments: [TranscriptSegment], speakerCount: Int = 2) -> [TranscriptSegment] {
+    static func assign(url: URL, segments: [TranscriptSegment], speakerCount: Int? = nil) -> [TranscriptSegment] {
         guard segments.count >= 2 else { return segments }
         var feats: [[Double]] = []
         var validIdx: [Int] = []
@@ -16,7 +16,14 @@ enum SpeakerDiarizer {
             }
         }
         guard feats.count >= 2 else { return segments }
-        let k = min(max(2, speakerCount), feats.count)
+        // speakerCount = nil → 用轮廓系数自动估计人数
+        let k: Int
+        if let given = speakerCount {
+            k = min(max(2, given), feats.count)
+        } else {
+            let est = SpeakerCountEstimator.bestK(x: feats, maxK: 4, restarts: 4)
+            k = est.k
+        }
         let labels = bestKmeans(feats, k: k, restarts: 6)
         var out = segments
         for (j, i) in validIdx.enumerated() { out[i].speaker = "说话人\(labels[j] + 1)" }
@@ -34,7 +41,7 @@ enum SpeakerDiarizer {
         return s
     }
 
-    private static func bestKmeans(_ x: [[Double]], k: Int, restarts: Int) -> [Int] {
+    static func bestKmeans(_ x: [[Double]], k: Int, restarts: Int) -> [Int] {
         var bestLabels = [Int](repeating: 0, count: x.count)
         var bestInertia = Double.infinity
         for r in 0..<restarts {

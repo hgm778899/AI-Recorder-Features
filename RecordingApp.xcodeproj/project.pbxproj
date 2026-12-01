@@ -240,6 +240,7 @@
 		B8237F0FA205176D4521DC8A /* SearchStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C774D36BA8C84E33EA0E93 /* SearchStatsView.swift */; };
 		B83D01B1C3150A85C0F608F0 /* GlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6950A62BB930C139448537F7 /* GlassStyle.swift */; };
 		B984FB4C8B3E964165CC33AD /* CryptoBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29D8A32E24600360076CC461 /* CryptoBox.swift */; };
+		B9D8DE45F74B7259CC51095F /* SpeakerCountEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76FAFEE72059BFA0EC006731 /* SpeakerCountEstimator.swift */; };
 		BAC80134E744F8FB82FF8755 /* SemanticSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901E67812A34760428B3987C /* SemanticSearch.swift */; };
 		BB0D754245272243038777DD /* CustomASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = E512CB613F238F28224C2D05 /* CustomASR.swift */; };
 		BB59D403B6F4E68B4912E94A /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEA04956217FC4D5D308507 /* PrivacyLock.swift */; };
@@ -268,6 +269,7 @@
 		C89D7C0D52D12C5FB73BE50F /* RecordingAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 821E4901A238ACFC2B7ABC48 /* RecordingAppApp.swift */; };
 		C8D78BAF370A4ECC068494CC /* KeywordHitBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16BA734ACCBDB6F1FB80827 /* KeywordHitBanner.swift */; };
 		C92421F09FA18DBBB64D23EA /* PreviewPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38CF7B479EC684E5D17B9254 /* PreviewPlayer.swift */; };
+		C933704CBF54723394499A27 /* SpeakerCountEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76FAFEE72059BFA0EC006731 /* SpeakerCountEstimator.swift */; };
 		CA0E269874EECD60FB82DD0F /* MacRecorderInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF12CC74880890DE8E6B974C /* MacRecorderInspector.swift */; };
 		CABB5F15F2668D8F0868729A /* KnowledgeQA.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAADE317988FF8689A512409 /* KnowledgeQA.swift */; };
 		CAE5EE0EC247D482BB7E297B /* EnginePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CE485F33B9807DD0182FED /* EnginePlayer.swift */; };
@@ -532,6 +534,7 @@
 		703509F68C0BDBC8CE284CE9 /* RecordingApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordingApp.entitlements; sourceTree = "<group>"; };
 		72923A07AD6FDAC370CCD873 /* RecordSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSelfTest.swift; sourceTree = "<group>"; };
 		7340C31B677F464DEA1C6ADD /* StatsReportExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsReportExporter.swift; sourceTree = "<group>"; };
+		76FAFEE72059BFA0EC006731 /* SpeakerCountEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerCountEstimator.swift; sourceTree = "<group>"; };
 		77A530D42497988917D42144 /* WatchPhonePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPhonePage.swift; sourceTree = "<group>"; };
 		78498F5C5704550ABAC16E6B /* LevelEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelEnvelope.swift; sourceTree = "<group>"; };
 		79A3052B3E8AB8D57121D7DC /* WaveformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformView.swift; sourceTree = "<group>"; };
@@ -865,6 +868,7 @@
 				7B3BE9D8210E95172BA48842 /* SmartPipeline.swift */,
 				5905B070E7B2A3B294A80E6B /* SpeakerClustering.swift */,
 				0BD8365256A6395CE8CA2254 /* SpeakerClusterSheet.swift */,
+				76FAFEE72059BFA0EC006731 /* SpeakerCountEstimator.swift */,
 				DF8F2317969940D629F3840E /* SpeakerDiarizer.swift */,
 				2807456E528622438A8B7C6E /* SpeakerFeatures.swift */,
 				300D88157EFDDA0F6FC955B0 /* SpeakerNameMatcher.swift */,
@@ -1239,6 +1243,7 @@
 				726E80BE421731F257C204C6 /* SmartPipeline.swift in Sources */,
 				FE4A68BCBAA7F8049500B382 /* SpeakerClusterSheet.swift in Sources */,
 				0C182369E4007A0902AADCD6 /* SpeakerClustering.swift in Sources */,
+				B9D8DE45F74B7259CC51095F /* SpeakerCountEstimator.swift in Sources */,
 				43FD46B52B77512910709C48 /* SpeakerDiarizer.swift in Sources */,
 				D864C2D4729C3DFA22DF07BB /* SpeakerFeatures.swift in Sources */,
 				F545486F5B39A65117A62F28 /* SpeakerNameMatcher.swift in Sources */,
@@ -1406,6 +1411,7 @@
 				551926BC085A6CF18EE87AF4 /* SmartPipeline.swift in Sources */,
 				034EC16216B3C28EAEB53C4D /* SpeakerClusterSheet.swift in Sources */,
 				BE0351ECA1B46F9237B9EC23 /* SpeakerClustering.swift in Sources */,
+				C933704CBF54723394499A27 /* SpeakerCountEstimator.swift in Sources */,
 				4BFCD6778E9F266F6A09F2D6 /* SpeakerDiarizer.swift in Sources */,
 				7F2185A3F518D26FB0785222 /* SpeakerFeatures.swift in Sources */,
 				22869F83112A63D7CB714981 /* SpeakerNameMatcher.swift in Sources */,

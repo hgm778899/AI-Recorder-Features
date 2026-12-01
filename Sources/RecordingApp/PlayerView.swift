@@ -3716,12 +3716,16 @@ struct PlayerView: View {
             showToast(String(localized: "还没有转写分段"))
             return
         }
-        let speakers = ["说话人1", "说话人2"]
-        var updated = segments
-        for i in updated.indices { updated[i].speaker = speakers[i % 2] }
+        // 真实声学分离：k-means 特征聚类 + 轮廓系数自动估计人数（替换旧的 i%2 占位）
+        var updated = SpeakerDiarizer.assign(url: recording.url, segments: segments)
+        // 已注册声纹时直接按声纹命名（「张三/李四」替代「说话人1/2」）
+        updated = VoiceprintStore.shared.nameSegments(url: recording.url, segments: updated)
         segments = updated
-        store.setTranscript(transcript, segments: segments, for: recording)
-        showToast(String(localized: "已按说话人交替分好，可逐个点击调整"))
+        store.setTranscript(transcript, segments: updated, for: recording)
+        let named = updated.compactMap(\.speaker).count
+        showToast(named > 0
+                  ? String(localized: "已区分 \(Set(updated.compactMap(\.speaker)).count) 位说话人（\(named) 段），可逐个点击调整")
+                  : String(localized: "无法分离说话人（音频过短或特征不足），可手动点击分段指定"))
     }
 
     private func cycleSpeaker(_ seg: TranscriptSegment) {

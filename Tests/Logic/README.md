@@ -89,6 +89,7 @@ Tests/Logic/verify_ios.sh
 | 46 | Watch 收件箱：watch-<UUID> 文件名解析 id（重传去重基础） | `TimeFormatting.swift` |
 | 47 | 列表试听：toggle 状态机、行状态快照、seek、切换行自动停止 | `PreviewPlayer.swift` |
 | 48 | 会议逐人统计：轮次/时长/字数、主导度加权（区分性用例）、轮转矩阵、打断阈值 | `MeetingStats.swift` |
+| 49 | 说话人数量估计：轮廓系数扫 k、簇一致性、紧密团不高估、单簇 -1 | `SpeakerCountEstimator.swift` |
 
 ## 结构
 

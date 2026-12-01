@@ -1863,10 +1863,41 @@ struct LogicTests {
         let mixed48 = [TranscriptSegment(time: 0, text: "无名字"), TranscriptSegment(time: 10, text: "张三说", speaker: "张三")]
         check(MeetingStats.speakerStats(segments: mixed48).count == 1, "无名字分段不参与统计")
 
+        // MARK: - 49. 说话人数量估计（轮廓系数扫 k）
+        print("=== 49. 说话人数量估计 ===")
+        // 两个远离的簇（各 6 点）
+        func clusterA(_ j: Int) -> [Double] { [Double(j), 0.0, 0.0] }
+        func clusterB(_ j: Int) -> [Double] { [Double(j), 10.0, 0.0] }
+        let two49 = (0..<6).map(clusterA) + (0..<6).map(clusterB)
+        let est49 = SpeakerCountEstimator.bestK(x: two49, maxK: 4)
+        check(est49.k == 2, "两个清晰簇 → k=2，实际 k=\(est49.k) score=\(est49.score)")
+        check(est49.score > 0.5, "清晰簇轮廓系数高（>0.5），实际 \(est49.score)")
+        // 标签一致性：同簇内标签相同
+        let labels49 = est49.labels
+        check(labels49[0] == labels49[5], "簇 A 内标签一致")
+        check(labels49[6] == labels49[11], "簇 B 内标签一致")
+        check(labels49[0] != labels49[6], "两簇标签不同")
+        // 三个远离的簇
+        func clusterC(_ j: Int) -> [Double] { [0.0, 0.0, Double(j) + 10.0] }
+        let three49 = (0..<4).map(clusterA) + (0..<4).map(clusterB) + (0..<4).map(clusterC)
+        let est3 = SpeakerCountEstimator.bestK(x: three49, maxK: 4)
+        check(est3.k == 3, "三个清晰簇 → k=3，实际 k=\(est3.k)")
+        // 一个紧密团（单簇 + 少量噪点）：不应高估
+        let tight49 = (0..<10).map { [Double($0 % 3) * 0.01, Double($0 % 4) * 0.01, 0.0] }
+        let estTight = SpeakerCountEstimator.bestK(x: tight49, maxK: 4)
+        check(estTight.k == 2, "无结构紧密团 → 保底 k=2（不高估），实际 k=\(estTight.k)")
+        // 轮廓系数直接验证：完美两簇 = 1
+        let perfect49 = [[0.0], [0.0], [10.0], [10.0]]
+        let sil49 = SpeakerCountEstimator.silhouette(x: perfect49, labels: [0, 0, 1, 1])
+        check(abs(sil49 - 1.0) < 0.001, "完美分离轮廓系数 = 1，实际 \(sil49)")
+        // 单簇标签 → -1（无意义）
+        check(SpeakerCountEstimator.silhouette(x: perfect49, labels: [0, 0, 0, 0]) == -1,
+              "单簇轮廓系数 = -1")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（48 组 / 660+ 断言）")
+        print("✅ 逻辑回归全部通过（49 组 / 675+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
