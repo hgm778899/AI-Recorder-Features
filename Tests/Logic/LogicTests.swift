@@ -1921,10 +1921,55 @@ struct LogicTests {
         // 索引合法
         check(zColor50 >= 0 && zColor50 < palette50.count, "颜色索引在调色板内")
 
+        // MARK: - 51. 会议逐人导出（Markdown / CSV）
+        print("=== 51. 会议逐人导出 ===")
+        let segs51 = [
+            TranscriptSegment(time: 0, text: "开场：讨论预算", speaker: "张三"),
+            TranscriptSegment(time: 20, text: "预算超支了", speaker: "李四"),
+            TranscriptSegment(time: 40, text: "先看数据", speaker: "张三")
+        ]
+        let md51 = MeetingExport.markdown(title: "项目会", createdAt: Date(timeIntervalSince1970: 1_800_000_000),
+                                          duration: 60, segments: segs51)
+        // 结构
+        check(md51.contains("# 项目会 · 逐人发言"), "标题")
+        check(md51.contains("## 发言概览"), "概览表")
+        check(md51.contains("| 张三 |"), "概览含张三行")
+        // 主导度列真实值：张三时长占比约 2/3（轮转权重后约 69%），锁定区间防「全 0」回归
+        check(md51.contains("69%"), "张三主导度 69%，实际行：\(md51.components(separatedBy: "\n").first { $0.contains("| 张三 |") } ?? "")")
+        check(md51.contains("## 对话流向"), "对话流向区")
+        check(md51.contains("张三 → 李四"), "应答对内容")
+        check(md51.contains("### 张三"), "逐人清单：张三")
+        check(md51.contains("### 李四"), "逐人清单：李四")
+        check(md51.contains("`00:00`"), "时间戳反引号")
+        // 无说话人 → 整篇转写
+        let noSpk51 = [TranscriptSegment(time: 0, text: "没有说话人标注的内容")]
+        let mdNo = MeetingExport.markdown(title: "T", createdAt: Date(), duration: 10, segments: noSpk51)
+        check(mdNo.contains("## 转写全文"), "无标注退化为全文导出")
+        check(!mdNo.contains("## 发言概览"), "无标注不产概览表")
+        // 逐人 CSV
+        let csv51 = MeetingExport.csv(segments: segs51)
+        check(csv51.hasPrefix("说话人,开始,时长,内容"), "CSV 表头")
+        check(csv51.contains("张三,00:00,"), "张三首行")
+        check(csv51.contains("李四,00:20,"), "李四行")
+        // 汇总 CSV
+        let sumCSV = MeetingExport.summaryCSV(segments: segs51, duration: 60)
+        check(sumCSV.hasPrefix("说话人,轮次,时长(秒),字数,语速(字/分),主导度(%),打断次数"), "汇总表头")
+        check(sumCSV.contains("张三,2,"), "张三 2 轮")
+        check(sumCSV.contains("李四,1,"), "李四 1 轮")
+        // CSV 转义：内容含逗号/引号/换行
+        let quoted51 = "有逗号,有\"引号\""
+        let esc51 = MeetingExport.escape(quoted51)
+        let expectedEscaped = "\"" + quoted51.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        check(esc51 == expectedEscaped, "逗号+引号转义，实际 \(esc51) 期望 \(expectedEscaped)")
+        check(MeetingExport.escape("普通") == "普通", "普通字段不加引号")
+        let evil51 = [TranscriptSegment(time: 0, text: "有,逗号", speaker: "A")]
+        let evilCSV = MeetingExport.csv(segments: evil51)
+        check(evilCSV.contains("\"有,逗号\""), "内容含逗号被引号包裹")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（50 组 / 685+ 断言）")
+        print("✅ 逻辑回归全部通过（51 组 / 700+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

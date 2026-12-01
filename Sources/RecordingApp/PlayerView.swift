@@ -2329,6 +2329,16 @@ struct PlayerView: View {
             actionButton(icon: "doc.text", title: "Markdown") { exportMarkdownDoc() }
             actionButton(icon: "doc.richtext", title: "PDF") { exportPDFDoc() }
             Menu {
+                Button("逐人发言 Markdown") { exportPerSpeakerDoc() }
+                Button("逐人发言 CSV") { exportPerSpeakerCSV() }
+                Button("发言汇总 CSV") { exportPerSpeakerSummaryCSV() }
+            } label: {
+                actionButton(icon: "person.2.square.stack", title: "逐人") {}
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .disabled(!segments.contains(where: { !($0.speaker ?? "").isEmpty }))
+            Menu {
                 ForEach(LongFormTemplate.allCases) { t in
                     Button { generateLongForm(t) } label: { Label(t.title, systemImage: t.icon) }
                 }
@@ -3019,6 +3029,33 @@ struct PlayerView: View {
                                            template: templateStore.current)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(recording.baseName + ".md")
         try? DocumentExporter.exportMarkdown(md, to: url)
+        shareFile(url)
+    }
+
+    private func exportPerSpeakerDoc() {
+        let md = MeetingExport.markdown(title: recording.title,
+                                        createdAt: recording.createdAt,
+                                        duration: totalDuration,
+                                        segments: segments)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(recording.baseName + "-逐人发言.md")
+        try? DocumentExporter.exportMarkdown(md, to: url)
+        shareFile(url)
+    }
+
+    private func exportPerSpeakerCSV() {
+        let csv = MeetingExport.csv(segments: segments)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(recording.baseName + "-逐人发言.csv")
+        try? csv.write(to: url, atomically: true, encoding: .utf8)
+        shareFile(url)
+    }
+
+    private func exportPerSpeakerSummaryCSV() {
+        let csv = MeetingExport.summaryCSV(segments: segments, duration: totalDuration)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(recording.baseName + "-发言汇总.csv")
+        try? csv.write(to: url, atomically: true, encoding: .utf8)
         shareFile(url)
     }
 

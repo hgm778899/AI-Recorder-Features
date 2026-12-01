@@ -65,6 +65,7 @@ SOURCES=(
   "$SRC/MeetingStats.swift"
   "$SRC/SpeakerCountEstimator.swift"
   "$SRC/SpeakerDiarizer.swift"
+  "$SRC/MeetingExport.swift"
 )
 
 echo "编译中…"
