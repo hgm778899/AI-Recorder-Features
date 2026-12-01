@@ -164,6 +164,22 @@ struct PlayerView: View {
                                 .padding(.horizontal, 24)
                         }
                         waveformBlock
+                        // 对话时间轴：逐人色带（有分段且有说话人标注时显示）
+                        if !segments.isEmpty,
+                           segments.contains(where: { !($0.speaker ?? "").isEmpty }) {
+                            MeetingTimelineView(
+                                turns: MeetingStats.timeline(segments: segments, totalDuration: totalDuration),
+                                totalDuration: totalDuration,
+                                currentTime: currentTime,
+                                onSeek: { t in
+                                    seek(toFraction: totalDuration > 0 ? t / totalDuration : 0)
+                                },
+                                onTurnTap: { idx in
+                                    seek(toFraction: totalDuration > 0 ? segments[idx].time / totalDuration : 0)
+                                }
+                            )
+                            .padding(.horizontal, 24)
+                        }
                         if !chapters.isEmpty { chapterBar }
                         timeRow
                         controls

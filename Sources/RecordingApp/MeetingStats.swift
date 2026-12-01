@@ -119,6 +119,43 @@ enum MeetingStats {
         return out
     }
 
+    // MARK: - 对话时间轴
+
+    /// 一条发言区段（时间轴色带渲染用）
+    struct Turn: Equatable, Identifiable {
+        let id: Int          // 分段下标
+        let speaker: String
+        let start: Double
+        let duration: Double
+
+        var end: Double { start + duration }
+    }
+
+    /// 时间轴区段序列：与分段一一对应，时长与 speakerStats 同口径（turnDuration）
+    static func timeline(segments: [TranscriptSegment],
+                         totalDuration: Double = 0) -> [Turn] {
+        segments.enumerated().compactMap { i, seg in
+            let name = seg.speaker ?? ""
+            guard !name.isEmpty else { return nil }
+            var dur = turnDuration(segments, index: i)
+            // 末段有真实总时长时收敛到总时长
+            if i == segments.count - 1, totalDuration > seg.time {
+                dur = min(dur, totalDuration - seg.time)
+            }
+            return Turn(id: i, speaker: name, start: seg.time, duration: max(0.1, dur))
+        }
+    }
+
+    /// 每位说话人的主色（时间轴着色；稳定哈希保证同名同色跨视图一致）
+    static func speakerColor(_ name: String, palette: [String]) -> Int {
+        guard !palette.isEmpty else { return 0 }
+        var hash = 0
+        for u in name.unicodeScalars {
+            hash = (hash &* 31 &+ Int(u.value)) & 0xFFFF
+        }
+        return abs(hash) % palette.count
+    }
+
     /// 每人的打断次数（打断别人）
     static func interruptionCounts(segments: [TranscriptSegment],
                                    gapThreshold: Double = 1.5) -> [String: Int] {

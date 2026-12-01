@@ -1894,10 +1894,37 @@ struct LogicTests {
         check(SpeakerCountEstimator.silhouette(x: perfect49, labels: [0, 0, 0, 0]) == -1,
               "单簇轮廓系数 = -1")
 
+        // MARK: - 50. 对话时间轴（区段计算与着色）
+        print("=== 50. 对话时间轴 ===")
+        let tl50 = [
+            TranscriptSegment(time: 0, text: "A 说", speaker: "张三"),
+            TranscriptSegment(time: 10, text: "B 说", speaker: "李四"),
+            TranscriptSegment(time: 25, text: "A 再说", speaker: "张三")
+        ]
+        let turns50 = MeetingStats.timeline(segments: tl50, totalDuration: 40)
+        check(turns50.count == 3, "3 段发言 3 区段")
+        check(turns50[0].start == 0 && turns50[0].duration == 10, "第 1 段 0-10s")
+        check(turns50[1].start == 10 && turns50[1].duration == 15, "第 2 段 10-25s")
+        // 末段收敛到总时长：40-25 = 15（不是 30 上限）
+        check(abs(turns50[2].duration - 15) < 0.01, "末段时长收敛到总时长（40-25=15），实际 \(turns50[2].duration)")
+        // 无说话人的分段剔除
+        let mixed50 = tl50 + [TranscriptSegment(time: 35, text: "无名")]
+        check(MeetingStats.timeline(segments: mixed50, totalDuration: 40).count == 3, "无名分段不进时间轴")
+        // 着色稳定：同名同色
+        let palette50 = ["琥珀", "青蓝", "紫罗兰", "翠绿", "玫红", "石板"]  // 与 MarkerPalette.names 同形
+        let zColor50 = MeetingStats.speakerColor("张三", palette: palette50)
+        let zColor50b = MeetingStats.speakerColor("张三", palette: palette50)
+        check(zColor50 == zColor50b, "同名同色（稳定哈希）")
+        // 异名大概率异色（两人撞色概率 1/6）
+        let colors50 = Set(["张三", "李四"].map { MeetingStats.speakerColor($0, palette: palette50) })
+        check(colors50.count == 2, "两人不同色，实际 \(colors50)")
+        // 索引合法
+        check(zColor50 >= 0 && zColor50 < palette50.count, "颜色索引在调色板内")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（49 组 / 675+ 断言）")
+        print("✅ 逻辑回归全部通过（50 组 / 685+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
