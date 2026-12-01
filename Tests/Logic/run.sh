@@ -62,6 +62,7 @@ SOURCES=(
   "$SRC/StatsReportExporter.swift"
   "$SRC/TrashPolicy.swift"
   "$SRC/PreviewPlayer.swift"
+  "$SRC/MeetingStats.swift"
 )
 
 echo "编译中…"

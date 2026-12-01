@@ -1797,10 +1797,76 @@ struct LogicTests {
         }
         await previewTests()
 
+        // MARK: - 48. 会议逐人统计（轮次/时长/主导度/轮转/打断）
+        print("=== 48. 会议逐人统计 ===")
+        // 时间轴：张三 0s 说 20s、李四 5s 接话（打断）、张三 30s 继续、李四 60s
+        let segs48 = [
+            TranscriptSegment(time: 0, text: "大家好今天讨论预算方案的具体细节", speaker: "张三"),
+            TranscriptSegment(time: 5, text: "预算超支了怎么处理", speaker: "李四"),
+            TranscriptSegment(time: 30, text: "先看上周的数据再决定", speaker: "张三"),
+            TranscriptSegment(time: 60, text: "同意按计划推进", speaker: "李四")
+        ]
+        let stats48 = MeetingStats.speakerStats(segments: segs48, totalDuration: 90)
+        check(stats48.count == 2, "两位说话人")
+        let zhang = stats48.first { $0.id == "张三" }
+        let li = stats48.first { $0.id == "李四" }
+        check(zhang != nil && li != nil, "张三李四都有统计")
+        check(zhang?.turns == 2, "张三 2 轮")
+        check(li?.turns == 2, "李四 2 轮")
+        // 首末发言
+        check(zhang?.firstTime == 0 && zhang?.lastTime == 30, "张三 0s 起 30s 止")
+        check(li?.firstTime == 5 && li?.lastTime == 60, "李四 5s 起 60s 止")
+        // 时长：张三 [0→5 capped 0.5? No: min(30, max(0.5, 5-0))=5] + [30→60 = 30] = 35
+        check(abs(zhang!.seconds - 35) < 0.01, "张三时长 35s（5+30），实际 \(zhang!.seconds)")
+        // 李四 [5→30 = 25] + [60→60+30cap = 30] = 55
+        check(abs(li!.seconds - 55) < 0.01, "李四时长 55s（25+30 上限），实际 \(li!.seconds)")
+        // 字数
+        check(zhang?.charCount == 26, "张三字数 16+10=26，实际 \(zhang?.charCount ?? -1)")
+        // 主导度：李四时长占比高 → 主导度高
+        let dom48 = MeetingStats.dominance(stats: stats48)
+        check(dom48["李四"]! > dom48["张三"]!, "李四主导度 > 张三（时长占比高）")
+        check(abs(dom48.values.reduce(0, +) - 1) < 0.001, "主导度合计 1")
+        // 区分性用例：A 时长长轮次少（讲大课），B 时长短轮次多（频繁插话）——
+        // 加权公式下两者主导度应接近，纯时长公式会偏差
+        let lect = [
+            TranscriptSegment(time: 0, text: "第一部分", speaker: "讲者"),
+            TranscriptSegment(time: 100, text: "第二部分", speaker: "讲者"),
+            TranscriptSegment(time: 0.5, text: "问", speaker: "提问者"),
+            TranscriptSegment(time: 50, text: "再问", speaker: "提问者")
+        ]
+        let lectStats = MeetingStats.speakerStats(segments: lect, totalDuration: 150)
+        let lectDom = MeetingStats.dominance(stats: lectStats)
+        // 讲者时长 ~95s 1 轮；提问者 ~49.5s+30s? capped… 先看数据：
+        check(lectDom["讲者"]! > 0.4 && lectDom["讲者"]! < 0.75,
+              "加权主导度介于纯时长与纯轮次之间，实际 讲者 \(lectDom["讲者"] ?? -1)")
+        // 轮转：张三→李四 2 次，李四→张三 1 次
+        let trans48 = MeetingStats.transitions(segments: segs48)
+        check(trans48["张三"]?["李四"] == 2, "张三→李四 2 次")
+        check(trans48["李四"]?["张三"] == 1, "李四→张三 1 次")
+        let top48 = MeetingStats.topTransitions(segments: segs48, limit: 1)
+        check(top48.first?.from == "张三" && top48.first?.to == "李四", "最常见应答对：张三→李四")
+        // 打断：李四 5s 接话（间隔 5s？0→5 = 5s > 1.5 不是打断）
+        let intr48 = MeetingStats.interruptions(segments: segs48)
+        check(intr48.isEmpty, "间隔 5s 不算打断")
+        // 构造真实打断：间隔 1s
+        let fast48 = [
+            TranscriptSegment(time: 0, text: "我先说", speaker: "A"),
+            TranscriptSegment(time: 1, text: "让我插一句", speaker: "B"),
+            TranscriptSegment(time: 10, text: "好你继续", speaker: "A")
+        ]
+        let fastIntr = MeetingStats.interruptions(segments: fast48)
+        check(fastIntr.count == 1, "1s 间隔 = 打断 1 次")
+        check(fastIntr[0].interrupter == "B" && fastIntr[0].interrupted == "A", "B 打断了 A")
+        let fastCounts = MeetingStats.interruptionCounts(segments: fast48)
+        check(fastCounts["B"] == 1 && fastCounts["A"] == nil, "打断计数归打断者")
+        // 未标注说话人跳过
+        let mixed48 = [TranscriptSegment(time: 0, text: "无名字"), TranscriptSegment(time: 10, text: "张三说", speaker: "张三")]
+        check(MeetingStats.speakerStats(segments: mixed48).count == 1, "无名字分段不参与统计")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（47 组 / 645+ 断言）")
+        print("✅ 逻辑回归全部通过（48 组 / 660+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

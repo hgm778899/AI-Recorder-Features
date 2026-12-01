@@ -1,0 +1,131 @@
+import Foundation
+
+/// 会议逐人发言统计（纯逻辑，可测）。
+/// 输入带说话人的转写分段，产出每人统计、轮转序列、打断检测与主导度评分。
+/// 之前 PlayerView 的说话人视图只有「名字→分段」的扁平映射，没有量化分析。
+enum MeetingStats {
+
+    // MARK: - 每人统计
+
+    struct SpeakerStat: Equatable, Identifiable {
+        let id: String          // 说话人名
+        var turns: Int          // 发言轮次
+        var seconds: Double     // 总发言时长（估算：段间隔）
+        var charCount: Int      // 字数
+        var firstTime: Double   // 首次发言时间
+        var lastTime: Double    // 末次发言时间
+
+        /// 平均语速参考（字/分钟；时长为 0 时 0）
+        var charsPerMinute: Double {
+            seconds > 0 ? Double(charCount) / (seconds / 60) : 0
+        }
+    }
+
+    /// 单段发言的持续时长：到下一段开始为止，但不超过合理上限（识别分段不是精确边界）
+    static func turnDuration(_ segments: [TranscriptSegment], index: Int,
+                             cap: Double = 30) -> Double {
+        let seg = segments[index]
+        let end = index + 1 < segments.count ? segments[index + 1].time : seg.time + cap
+        return min(cap, max(0.5, end - seg.time))
+    }
+
+    static func speakerStats(segments: [TranscriptSegment],
+                             totalDuration: Double = 0) -> [SpeakerStat] {
+        var order: [String] = []
+        var stats: [String: SpeakerStat] = [:]
+        for (i, seg) in segments.enumerated() {
+            let name = seg.speaker ?? ""
+            guard !name.isEmpty else { continue }
+            if stats[name] == nil {
+                order.append(name)
+                stats[name] = SpeakerStat(id: name, turns: 0, seconds: 0, charCount: 0,
+                                          firstTime: seg.time, lastTime: seg.time)
+            }
+            var s = stats[name]!
+            s.turns += 1
+            s.seconds += turnDuration(segments, index: i)
+            s.charCount += seg.text.count
+            s.lastTime = max(s.lastTime, seg.time)
+            stats[name] = s
+        }
+        // 未标注说话人的分段不参与统计（保持排序稳定：按首次发言顺序）
+        return order.compactMap { stats[$0] }
+    }
+
+    // MARK: - 主导度
+
+    /// 主导度评分：时长占比与轮次占比各占一半（0~1）
+    static func dominance(stats: [SpeakerStat]) -> [String: Double] {
+        let totalSeconds = stats.reduce(0.0) { $0 + $1.seconds }
+        let totalTurns = stats.reduce(0) { $0 + $1.turns }
+        var out: [String: Double] = [:]
+        for s in stats {
+            let timePart = totalSeconds > 0 ? s.seconds / totalSeconds : 0
+            let turnPart = totalTurns > 0 ? Double(s.turns) / Double(totalTurns) : 0
+            out[s.id] = (timePart + turnPart) / 2
+        }
+        return out
+    }
+
+    // MARK: - 对话轮转
+
+    /// 发言轮转矩阵：transition[from][to] = 次数（连续同一人不计）
+    static func transitions(segments: [TranscriptSegment]) -> [String: [String: Int]] {
+        var out: [String: [String: Int]] = [:]
+        var last: String?
+        for seg in segments {
+            let name = seg.speaker ?? ""
+            guard !name.isEmpty else { continue }
+            if let prev = last, prev != name {
+                out[prev, default: [:]][name, default: 0] += 1
+            }
+            last = name
+        }
+        return out
+    }
+
+    /// 最常见的应答对（谁最常接谁的话），按次数降序
+    static func topTransitions(segments: [TranscriptSegment], limit: Int = 3)
+        -> [(from: String, to: String, count: Int)] {
+        let matrix = transitions(segments: segments)
+        var pairs: [(String, String, Int)] = []
+        for (from, row) in matrix {
+            for (to, n) in row { pairs.append((from, to, n)) }
+        }
+        return pairs
+            .sorted { $0.2 == $1.2 ? $0.0 < $1.0 : $0.2 > $1.2 }
+            .prefix(limit)
+            .map { ($0.0, $0.1, $0.2) }
+    }
+
+    // MARK: - 打断检测
+
+    /// 打断：换人且间隔 < 1.5 秒。返回 (打断者, 被打断者, 时间) 列表
+    static func interruptions(segments: [TranscriptSegment],
+                              gapThreshold: Double = 1.5)
+        -> [(interrupter: String, interrupted: String, time: Double)] {
+        var out: [(String, String, Double)] = []
+        for i in 1..<segments.count {
+            let prev = segments[i - 1]
+            let cur = segments[i]
+            let pName = prev.speaker ?? ""
+            let cName = cur.speaker ?? ""
+            guard !pName.isEmpty, !cName.isEmpty, pName != cName else { continue }
+            let gap = cur.time - prev.time
+            if gap >= 0, gap < gapThreshold {
+                out.append((cName, pName, cur.time))
+            }
+        }
+        return out
+    }
+
+    /// 每人的打断次数（打断别人）
+    static func interruptionCounts(segments: [TranscriptSegment],
+                                   gapThreshold: Double = 1.5) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for item in interruptions(segments: segments, gapThreshold: gapThreshold) {
+            counts[item.interrupter, default: 0] += 1
+        }
+        return counts
+    }
+}
