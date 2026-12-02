@@ -2123,10 +2123,38 @@ struct LogicTests {
         let noTotal = MeetingStats.speakerStats(segments: capSegs)
         check(noTotal.first!.seconds == 30, "无总时长按 30s 上限，实际 \(noTotal.first!.seconds)")
 
+        // MARK: - 56. 周报内容与开关语义
+        print("=== 56. 周报内容 ===")
+        let base56 = Date(timeIntervalSince1970: 1_800_000_000)
+        var r56 = RecordingStore.Recording(title: "本周会")
+        r56.createdAt = base56.addingTimeInterval(-2 * 86400)
+        r56.duration = 1800
+        r56.tags = ["工作"]
+        r56.transcript = "我们需要在周五前完成测试。大家决定下周发布。"
+        var old56 = RecordingStore.Recording(title: "三周前")
+        old56.createdAt = base56.addingTimeInterval(-21 * 86400)
+        old56.duration = 600
+        old56.transcript = "旧的决议。"
+
+        let body56 = StatsAggregation.weeklyDigest(recordings: [r56, old56], now: base56)
+        check(body56.contains("本周录音 1 条"), "只统计近 7 天，实际 \(body56.prefix(20))")
+        check(body56.contains("30:00"), "本周时长 30:00")
+        check(body56.contains("热门主题：工作"), "含热门主题")
+        check(body56.contains("待办摘要"), "含待办区块")
+        check(!body56.contains("旧的决议"), "三周前的录音不进周报")
+        // 空库周报
+        let empty56 = StatsAggregation.weeklyDigest(recordings: [], now: base56)
+        check(empty56.contains("本周录音 0 条"), "空库周报 0 条")
+        check(!empty56.contains("待办摘要"), "空库无待办区块")
+        check(!empty56.contains("热门主题"), "空库无热门主题")
+        // 开关键常量稳定（UI 与调度共用一个 key，改一处会静默失联）
+        check(DigestNotifier.enabledKey == "settings.weeklyDigest", "周报开关键名固定")
+        check(DigestNotifier.weeklyID == "weekly.digest", "通知 identifier 固定")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（55 组 / 745+ 断言）")
+        print("✅ 逻辑回归全部通过（56 组 / 760+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

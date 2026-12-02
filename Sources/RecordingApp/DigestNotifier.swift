@@ -15,6 +15,31 @@ enum DigestNotifier {
         StatsAggregation.weeklyDigest(recordings: store.recordings)
     }
 
+    static let weeklyID = "weekly.digest"
+
+    /// 关闭周报：取消已调度通知（此前关闭开关不会取消，推送会一直持续）
+    static func cancelWeekly() async {
+        UNUserNotificationCenter.current()
+            .removePendingNotificationRequests(withIdentifiers: [weeklyID])
+    }
+
+    /// 当前是否已调度（供 UI 初始化时对齐真实状态）
+    static func isWeeklyScheduled() async -> Bool {
+        let reqs = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        return reqs.contains { $0.identifier == weeklyID }
+    }
+
+    /// 启动时刷新已调度周报的内容。
+    /// 通知内容是静态的（无法在投递时生成），只能在调度时算好；
+    /// 因此每次启动重排一次（同 identifier 覆盖），保证内容最多滞后一次启动。
+    static func refreshScheduledDigest(store: RecordingStore) async {
+        // 仅在用户开启时重排（关闭状态不应凭空创建通知）
+        guard UserDefaults.standard.bool(forKey: Self.enabledKey) else { return }
+        await scheduleWeekly(store: store)
+    }
+
+    static let enabledKey = "settings.weeklyDigest"
+
     /// 每周一早 9 点推送周报
     static func scheduleWeekly(store: RecordingStore) async {
         guard await requestAuth() else { return }
@@ -29,7 +54,8 @@ enum DigestNotifier {
         dc.hour = 9
         dc.minute = 0
         let trigger = UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)
-        let req = UNNotificationRequest(identifier: "weekly.digest", content: content, trigger: trigger)
+        // 同 identifier 覆盖旧请求：内容随每次调度刷新，且不会重复堆积
+        let req = UNNotificationRequest(identifier: Self.weeklyID, content: content, trigger: trigger)
         try? await center.add(req)
     }
 

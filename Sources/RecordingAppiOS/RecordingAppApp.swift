@@ -91,6 +91,8 @@ struct RecordingAppApp: App {
                         .tint(Theme.shared.accent)
                         .onAppear {
                             AppReviewHelper.onLaunch()
+                            // 每周报告：启动刷新内容快照
+                            Task { await DigestNotifier.refreshScheduledDigest(store: store) }
                             WatchBridge.shared.activate()
                             WatchBridge.shared.updatePhoneState(
                                 isRecording: recorder.isRecording,

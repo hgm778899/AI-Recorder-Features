@@ -161,6 +161,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             store.syncCloud()
         }
 
+        // 每周报告：启动时重排一次，刷新内容快照（通知内容静态，无法在投递时生成）
+        Task { await DigestNotifier.refreshScheduledDigest(store: store) }
+
         // 开发自检：自动录音 12 秒，用于测量真实负载
         if CommandLine.arguments.contains("--auto-record") {
             runAutoRecordTest(recorder: recorder, store: store)

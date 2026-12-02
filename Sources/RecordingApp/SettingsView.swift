@@ -41,7 +41,7 @@ struct SettingsView: View {
     @State private var scrollTarget: String?
     @State private var webdavPassword = ""
     @State private var llmTestStatus = ""
-    @State private var digestEnabled = false
+    @AppStorage("settings.weeklyDigest") private var digestEnabled = false
     @State private var category = {
         // 开发预览：--settings-cat ai|sync 直接进入对应分类
         let args = CommandLine.arguments
@@ -1100,7 +1100,14 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.text(0.8))
                         .tint(theme.accent)
                         .onChange(of: digestEnabled) { _, v in
-                            if v { Task { await DigestNotifier.scheduleWeekly(store: store) } }
+                            Task {
+                                if v {
+                                    await DigestNotifier.scheduleWeekly(store: store)
+                                } else {
+                                    // 关闭必须取消已调度通知，否则会永久每周推送
+                                    await DigestNotifier.cancelWeekly()
+                                }
+                            }
                         }
                     Spacer()
                     Button {
