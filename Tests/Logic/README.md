@@ -92,6 +92,7 @@ Tests/Logic/verify_ios.sh
 | 49 | 说话人数量估计：轮廓系数扫 k、簇一致性、紧密团不高估、单簇 -1 | `SpeakerCountEstimator.swift` |
 | 50 | 对话时间轴：区段计算（末段收敛总时长）、无名剔除、稳定哈希着色 | `MeetingStats.swift` |
 | 51 | 会议逐人导出：Markdown 概览/流向/清单、CSV 逐人+汇总、字段转义 | `MeetingExport.swift` |
+| 52 | 会议口径一致性：统计/时间轴/导出同源、着色稳定哈希、排序无关 | `MeetingStats.swift` |
 
 ## 结构
 

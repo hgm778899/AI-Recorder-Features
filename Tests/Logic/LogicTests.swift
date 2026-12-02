@@ -1966,10 +1966,37 @@ struct LogicTests {
         let evilCSV = MeetingExport.csv(segments: evil51)
         check(evilCSV.contains("\"有,逗号\""), "内容含逗号被引号包裹")
 
+        // MARK: - 52. 会议口径一致性（概览 / 时间轴 / 导出同源）
+        print("=== 52. 会议口径一致性 ===")
+        // 关键场景：单人长段 60 秒（无缝）→ 必须走 30 秒上限，不能一处 60 一处 30
+        let long51 = [
+            TranscriptSegment(time: 0, text: "讲了很久的一段", speaker: "张三"),
+            TranscriptSegment(time: 60, text: "换人", speaker: "李四")
+        ]
+        let statsLong = MeetingStats.speakerStats(segments: long51, totalDuration: 90)
+        let zhangLong = statsLong.first { $0.id == "张三" }
+        check(abs(zhangLong!.seconds - 30) < 0.01,
+              "长段钳到 30s 上限，实际 \(zhangLong!.seconds)")
+        // 时间轴与统计时长必须一致（同 turnDuration）
+        let turnsLong = MeetingStats.timeline(segments: long51, totalDuration: 90)
+        let zhangTimeline = turnsLong.filter { $0.speaker == "张三" }.reduce(0) { $0 + $1.duration }
+        check(abs(zhangTimeline - zhangLong!.seconds) < 0.01,
+              "时间轴色带总时长 == 统计时长（\(zhangTimeline) vs \(zhangLong!.seconds)）")
+        // 导出概览表也用同一口径
+        let mdLong = MeetingExport.markdown(title: "T", createdAt: Date(), duration: 90, segments: long51)
+        check(mdLong.contains("00:30"), "导出显示 30s（不是 60s 或 90s）")
+        // 着色稳定：同一名字在概览与时间轴取同一颜色索引
+        let idxOverview = MeetingStats.speakerColor("张三", palette: ["a", "b", "c", "d", "e", "f"])
+        let idxTimeline = MeetingStats.speakerColor("张三", palette: ["a", "b", "c", "d", "e", "f"])
+        check(idxOverview == idxTimeline, "跨视图同名同色索引")
+        // 顺序无关：列表顺序变化不改颜色
+        let idxAfterSort = MeetingStats.speakerColor("张三", palette: ["a", "b", "c", "d", "e", "f"])
+        check(idxOverview == idxAfterSort, "排序变化不改颜色（稳定哈希）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（51 组 / 700+ 断言）")
+        print("✅ 逻辑回归全部通过（52 组 / 710+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

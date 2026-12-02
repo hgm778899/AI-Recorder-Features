@@ -3840,23 +3840,16 @@ struct PlayerView: View {
         showToast(String(localized: "已重命名为「\(trimmed)」"))
     }
 
-    /// 说话人时长统计（秒）
+    /// 说话人时长统计（秒）——委托 MeetingStats，与时间轴/逐人导出同一口径
     private func speakerDurations() -> [(name: String, seconds: Double)] {
-        var dict: [String: Double] = [:]
-        for (i, seg) in segments.enumerated() {
-            guard let name = seg.speaker, !name.isEmpty else { continue }
-            let end = (i + 1 < segments.count) ? segments[i + 1].time : totalDuration
-            dict[name, default: 0] += max(0, end - seg.time)
-        }
-        return dict
-            .map { (name: $0.key, seconds: $0.value) }
+        MeetingStats.speakerStats(segments: segments, totalDuration: totalDuration)
+            .map { (name: $0.id, seconds: $0.seconds) }
             .sorted { $0.seconds > $1.seconds }
     }
 
-    /// 说话人配色：用标记调色板做数据编码，同一页内每人一色
+    /// 说话人配色：稳定哈希（与对话时间轴同色；不再随列表位置变色）
     private func speakerColor(_ name: String) -> Color {
-        let idx = speakerList.firstIndex(of: name) ?? 0
-        return MarkerPalette.color(at: idx % MarkerPalette.names.count)
+        MarkerPalette.color(at: MeetingStats.speakerColor(name, palette: MarkerPalette.names))
     }
 
     /// 说话人概览条：头像 + 名字 + 说话时长占比，点按改名
