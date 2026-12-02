@@ -1,8 +1,13 @@
 name: Build & Test
 
-# 持续集成：构建检查 + 逻辑回归 + iOS 源码类型检查。
+# 持续集成：5 项验证（与本地验证流程一致）
+#   1) macOS App 构建（零警告）
+#   2) SPM 包构建（零警告）
+#   3) Widget 扩展构建
+#   4) 逻辑回归测试（56 组纯逻辑断言）
+#   5) iOS 源码类型检查
 #
-# 覆盖本轮迭代暴露的三类问题：
+# 覆盖迭代中暴露的三类问题：
 #   1) 编译阻断（曾出现 body 过长导致编译器类型检查超时、构建失败）
 #   2) 编译警告（含 Swift 6 语言模式下会变成错误的并发隔离问题）
 #   3) iOS 专属源码盲区（RecordingAppiOS 目录在 Watch 模拟器运行时缺失时无法构建，
@@ -63,6 +68,31 @@ jobs:
           fi
           grep -q "BUILD SUCCEEDED" /tmp/macos-build.log
 
+      - name: SPM 构建（零警告）
+        run: |
+          set -o pipefail
+          swift build 2>&1 | tee /tmp/spm-build.log | tail -20 || true
+          if grep -qE "warning:|error:" /tmp/spm-build.log; then
+            echo "::error::SPM 构建存在警告或错误"
+            grep -E "warning:|error:" /tmp/spm-build.log | head -30
+            exit 1
+          fi
+          grep -q "Build complete" /tmp/spm-build.log
+
+      - name: 构建 Widget 扩展
+        run: |
+          set -o pipefail
+          xcodebuild -project RecordingApp.xcodeproj -target RecordingWidget \
+            -sdk iphoneos26.2 -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 \
+            | tee /tmp/widget-build.log | grep -E "error:|warning:|BUILD" || true
+          if grep -qE "warning:|error:" /tmp/widget-build.log; then
+            echo "::error::Widget 构建存在警告或错误"
+            grep -E "warning:|error:" /tmp/widget-build.log | head -20
+            exit 1
+          fi
+          grep -q "BUILD SUCCEEDED" /tmp/widget-build.log
+
       - name: 逻辑回归测试
         run: Tests/Logic/run.sh
 
@@ -74,5 +104,8 @@ jobs:
           {
             echo "### 逻辑回归覆盖"
             echo ""
-            sed -n '/^| 组 /,/^$/p' Tests/Logic/README.md
+            # 只取表格（以 "| 组 |" 开头，到第一个空行）
+            sed -n '/^| 组 |/,/^$/p' Tests/Logic/README.md
+            echo ""
+            echo "断言数量：$(grep -c 'check(' Tests/Logic/LogicTests.swift) 个 check 调用"
           } >> "$GITHUB_STEP_SUMMARY"
