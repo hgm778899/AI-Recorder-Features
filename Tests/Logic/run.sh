@@ -67,6 +67,7 @@ SOURCES=(
   "$SRC/SpeakerDiarizer.swift"
   "$SRC/MeetingExport.swift"
   "$SRC/DigestNotifier.swift"
+  "$SRC/WriteFailureTracker.swift"
 )
 
 echo "编译中…"

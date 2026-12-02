@@ -85,10 +85,12 @@
 		3613F79DAD34B46CCC386EB7 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5A1277108887CFA8FB99B426 /* AppIcon.icns */; };
 		361485BE940B0F696DC97ADC /* SpeechTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = B777AD696B653BD3912A7326 /* SpeechTranscriber.swift */; };
 		364FD5167BA8685500001E5D /* DemoStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B27EFD918635D3E98E3D964 /* DemoStatsView.swift */; };
+		37A054D4DD43D18C46B18DE0 /* WriteFailureTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CE01B36E0D867921194064 /* WriteFailureTracker.swift */; };
 		38C9D2A70A45B1368948EFE4 /* RecordingClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678A71469AEEAA4BFB479965 /* RecordingClock.swift */; };
 		39A05C2811D39E27E41DB641 /* SharedStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A38259550F48AD72DADE80 /* SharedStorage.swift */; };
 		3BC3AD5161D768A7F32ACEC7 /* TableCSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB9193C7C251ECBACF16D14 /* TableCSVExporter.swift */; };
 		3DA94697FC601812BECC5141 /* SummaryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638123F327B1698CFD2DE11 /* SummaryEngine.swift */; };
+		3DED00A3F35A1AD4C4802A00 /* WriteFailureTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CE01B36E0D867921194064 /* WriteFailureTracker.swift */; };
 		3E471E4946DBED7D63305EB6 /* FillerRemover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57732525B529B33CE18DDAC2 /* FillerRemover.swift */; };
 		3E53A61C497C5A56BDF964BA /* SpeechTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = B777AD696B653BD3912A7326 /* SpeechTranscriber.swift */; };
 		3ECBBCD4EDC2088FFE0615B3 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59314BEB357536EA81437F3D /* PlayerView.swift */; };
@@ -640,6 +642,7 @@
 		F22743F78E917417877C419D /* SVGCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SVGCharts.swift; sourceTree = "<group>"; };
 		F54A94A5E2CA0C8CB0D2A795 /* ASRAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASRAudio.swift; sourceTree = "<group>"; };
 		F9442890A9A15672F7EBC970 /* SummaryTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryTemplate.swift; sourceTree = "<group>"; };
+		F9CE01B36E0D867921194064 /* WriteFailureTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteFailureTracker.swift; sourceTree = "<group>"; };
 		FA8FC70834AFBFF2E9197809 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -924,6 +927,7 @@
 				79A3052B3E8AB8D57121D7DC /* WaveformView.swift */,
 				97E63EE66DDB2DFA50EC8AA6 /* WebDAVSync.swift */,
 				6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */,
+				F9CE01B36E0D867921194064 /* WriteFailureTracker.swift */,
 				7F7AA989414E07715EC96796 /* XFYunASR.swift */,
 				4AA5DF923107861C61CFC582 /* XFYunLive.swift */,
 				0ACDFFF1ACABF4D559916B74 /* Resources */,
@@ -1303,6 +1307,7 @@
 				DE2C8C1940CD19E18327F294 /* WaveformView.swift in Sources */,
 				99DA56EBD2FF92DB85BEA8D7 /* WebDAVSync.swift in Sources */,
 				B002E08F15E0C315A3D57849 /* WidgetStatePublisher.swift in Sources */,
+				37A054D4DD43D18C46B18DE0 /* WriteFailureTracker.swift in Sources */,
 				D222314A1A03A58C6C0651A3 /* XFYunASR.swift in Sources */,
 				274BEAE15A8101EF817BEB77 /* XFYunLive.swift in Sources */,
 			);
@@ -1472,6 +1477,7 @@
 				26247EE4158FDE7444EFA7AB /* WaveformView.swift in Sources */,
 				C50F0674918264B1205603B4 /* WebDAVSync.swift in Sources */,
 				7E8C78FAA1B455ACB585A127 /* WidgetStatePublisher.swift in Sources */,
+				3DED00A3F35A1AD4C4802A00 /* WriteFailureTracker.swift in Sources */,
 				864EB64A9B15557D6C48D349 /* XFYunASR.swift in Sources */,
 				62FBD56DE6EB7C87E4196009 /* XFYunLive.swift in Sources */,
 				E6DEC8AA5C4161E827BAC1C4 /* main.swift in Sources */,

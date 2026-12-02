@@ -2202,10 +2202,41 @@ struct LogicTests {
         // 可选版本返回 nil
         check(LiveBaseResolver.resolve(id: UUID(), in: [live58]) == nil, "缺失时可选版返回 nil")
 
+        // MARK: - 59. 写盘失败报警状态机
+        print("=== 59. 写盘失败报警 ===")
+        var wf = WriteFailureTracker(threshold: 3)
+        check(wf.recordFailure() == false, "第 1 次失败不报警")
+        check(wf.recordFailure() == false, "第 2 次失败不报警")
+        check(wf.recordFailure() == true, "第 3 次失败报警")
+        check(wf.reported == true, "已标记为已报警")
+        check(wf.recordFailure() == false, "之后不再重复报警")
+        check(wf.recordFailure() == false, "持续失败也不重复")
+        // 成功后清零，下一次连续失败可再报？已报警过则不再打扰（同一次录音）
+        wf.recordSuccess()
+        check(wf.streak == 0, "成功后连续计数清零")
+        check(wf.recordFailure() == false, "同一次录音内仍然不重复报警")
+        // 新录音 reset 后可重新报警
+        wf.reset()
+        check(wf.streak == 0 && wf.reported == false, "reset 清空全部状态")
+        _ = wf.recordFailure(); _ = wf.recordFailure()
+        check(wf.recordFailure() == true, "reset 后可重新报警")
+        // 阈值 1：首次失败即报
+        var wf1 = WriteFailureTracker(threshold: 1)
+        check(wf1.recordFailure() == true, "阈值 1 首次即报")
+        // 非法阈值钳到 1
+        var wf0 = WriteFailureTracker(threshold: 0)
+        check(wf0.recordFailure() == true, "阈值 0 钳到 1")
+        // 抖动场景：失败 2 次 → 成功 → 失败 2 次，不报警（要求连续）
+        var wfJ = WriteFailureTracker(threshold: 3)
+        _ = wfJ.recordFailure(); _ = wfJ.recordFailure()
+        wfJ.recordSuccess()
+        _ = wfJ.recordFailure(); _ = wfJ.recordFailure()
+        check(wfJ.reported == false, "中间有成功则不算连续失败")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（58 组 / 785+ 断言）")
+        print("✅ 逻辑回归全部通过（59 组 / 800+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -108,6 +108,9 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
         if isRecording { startUiTimer() }
     }
 
+    /// 写盘失败报警状态机（磁盘满 / 权限异常时避免静默丢数据）
+    private var writeFailures = WriteFailureTracker()
+
     /// 复用写入缓冲，避免每个音频块都重新分配
     private var reusableBuffer: AVAudioPCMBuffer?
     private var reusableCapacity: AVAudioFrameCount = 0
@@ -327,6 +330,7 @@ final class AudioRecorder: NSObject, ObservableObject, @unchecked Sendable {
                     self.lastEnvelopeAt = 0
                     self.agcGain = 1.0
                     self.highpass.reset()
+                    self.writeFailures.reset()
                     self.recordingURL = cafURL
                     self.audioFile = nil              // 首个采样块到达时按真实格式创建
                     self.audioFileFramePosition = 0
@@ -861,8 +865,10 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
             stateLock.lock()
             audioFileFramePosition = pos + AVAudioFramePosition(frames)
             stateLock.unlock()
+            writeFailures.recordSuccess()
         } catch {
-            // 写失败不打断录音
+            // 不打断录音，但连续失败必须让用户知道（否则磁盘满时静默丢音频）
+            noteWriteFailure(error)
         }
 
         // 喂给实时字幕引擎
@@ -870,6 +876,18 @@ extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
             if let speechBuffer = LiveTranscriber.convertToSpeechFormat(buffer) {
                 liveTranscriber.feed(buffer: speechBuffer)
             }
+        }
+    }
+
+    /// 写盘失败处理：连续 3 次（约 60–120ms 音频）即报警一次。
+    /// 磁盘满 / 沙盒权限异常时，此前是静默丢弃——用户录完才发现少了内容。
+    private func noteWriteFailure(_ error: Error) {
+        guard writeFailures.recordFailure() else { return }
+        let detail = error.localizedDescription
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.errorMessage = String(
+                localized: "录音写入失败，音频可能丢失（\(detail)）。请检查磁盘空间后停止录音并保存。")
         }
     }
 
@@ -1045,6 +1063,7 @@ extension AudioRecorder {
                     self.lastEnvelopeAt = 0
                     self.agcGain = 1.0
                     self.highpass.reset()
+                    self.writeFailures.reset()
                     self.recordingURL = url
                     self.audioFile = file
                     self.audioFileFramePosition = 0
@@ -1142,8 +1161,9 @@ extension AudioRecorder {
             stateLock.lock()
             audioFileFramePosition = pos + AVAudioFramePosition(buffer.frameLength)
             stateLock.unlock()
+            writeFailures.recordSuccess()
         } catch {
-            // 写失败不打断录音
+            noteWriteFailure(error)
         }
 
         if let liveTranscriber, let speechBuffer = LiveTranscriber.convertToSpeechFormat(buffer) {

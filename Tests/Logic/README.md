@@ -103,6 +103,7 @@ Tests/Logic/verify_ios.sh
 | 56 | 周报内容：本周过滤、时长/主题/待办、空库、开关与 identifier 常量稳定 | `DigestNotifier.swift` |
 | 57 | 元数据迁移：同名改名时新 key 承接、旧 key 不残留、其余条目不受影响 | `TrashPolicy.swift` |
 | 58 | 实时 base 解析：旧快照写入防御（库内优先、缺失回退） | `TrashPolicy.swift` |
+| 59 | 写盘失败报警：连续阈值、单次报一次、成功清零、抖动不误报 | `WriteFailureTracker.swift` |
 
 ## 结构
 
