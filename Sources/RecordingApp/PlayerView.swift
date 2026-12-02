@@ -56,6 +56,8 @@ struct PlayerView: View {
     @State private var loop = false
     @State private var mood: String?
     @State private var toast: String?
+    /// 错误提示去重（同一消息只弹一次）
+    @State private var saveErrorReporter = SaveErrorReporter()
     @State private var transcribeLanguage: LiveTranscriber.Language = .auto
     @State private var summary: MeetingSummary?
     @State private var chapters: [Double] = []
@@ -523,6 +525,11 @@ struct PlayerView: View {
                 Button("") { playerSection = 0; withAnimation { /* ⌘F: 跳转到转写分区 */ } }.keyboardShortcut("f", modifiers: .command).opacity(0).frame(width:0)
                 Button("") { if editing { withAnimation { editing = false; trimStart = 0; trimEnd = 1 } } }.keyboardShortcut("z", modifiers: .command).opacity(0).frame(width:0)
             }
+        }
+        // 元数据/保存错误统一提示（编辑落盘失败可见，不再静默丢失）
+        .onReceive(store.$saveErrorMessage) { msg in
+            guard let msg, saveErrorReporter.shouldReport(msg) else { return }
+            self.showToast(msg)
         }
     }
 

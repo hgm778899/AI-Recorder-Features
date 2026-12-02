@@ -97,6 +97,8 @@ final class RecordingStore: ObservableObject {
     @Published var trash: [Recording] = []
     /// 最近一次保存失败的原因（UI 可据此提示；成功时清空）
     @Published var saveErrorMessage: String?
+    /// 元数据落盘失败计数（磁盘满时连续失败，避免每编辑一次弹一次）
+    private var metaSaveFailures = WriteFailureTracker(threshold: 3)
     /// 手动归档文件夹（meta 层概念，不移动文件）
     @Published var folders: [LibraryFolder] = []
     /// 智能收藏夹（规则匹配，实时更新）
@@ -258,6 +260,8 @@ final class RecordingStore: ObservableObject {
                 localized: "保存录音失败：\(error.localizedDescription)。文件仍在原位置，可稍后重试。")
             return false
         }
+        // 文件落盘成功后，清掉可能残留的元数据错误（此刻 meta 已随文件一起校验）
+        metaSaveFailures.recordSuccess()
         saveErrorMessage = nil
 
         let now = Date()
@@ -1341,8 +1345,24 @@ final class RecordingStore: ObservableObject {
     }
 
     private func saveMeta() {
-        guard let data = try? JSONEncoder().encode(meta) else { return }
-        try? data.write(to: metaURL, options: .atomic)
+        guard let data = try? JSONEncoder().encode(meta) else {
+            reportMetaSaveFailure("元数据编码失败")
+            return
+        }
+        do {
+            try data.write(to: metaURL, options: .atomic)
+            metaSaveFailures.recordSuccess()
+        } catch {
+            // 磁盘满时：编辑（改名/标签/转写）只在内存生效，重启后全部丢失且无提示
+            reportMetaSaveFailure(error.localizedDescription)
+        }
+    }
+
+    /// 连续失败达阈值才提示；成功后由 saveMeta 清零
+    private func reportMetaSaveFailure(_ detail: String) {
+        guard metaSaveFailures.recordFailure() else { return }
+        saveErrorMessage = String(
+            localized: "元数据保存失败：\(detail)。改动重启后可能丢失，请清理磁盘空间。")
     }
 
     // MARK: - 文件夹与智能收藏夹（组织层，全部存在 meta.json）

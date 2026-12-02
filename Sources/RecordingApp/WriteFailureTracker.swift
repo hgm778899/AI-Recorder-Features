@@ -90,3 +90,20 @@ enum BatchOutcome {
         return "\(failurePrefix) \(s.succeeded) 条，\(s.failed) 条失败：\(reason)"
     }
 }
+
+/// 错误提示去重器（纯逻辑，可测）。
+/// 元数据落盘失败会持续到下一次成功；逐条弹提示会刷屏，
+/// 同一消息只提示一次，成功清除后再次失败可重新提示。
+struct SaveErrorReporter {
+    private(set) var lastReported: String?
+
+    /// 有新错误则返回 true 并记录；否则返回 false
+    mutating func shouldReport(_ message: String?) -> Bool {
+        guard let message, message != lastReported else { return false }
+        lastReported = message
+        return true
+    }
+
+    /// 保存成功：清掉去重记录，允许同问题再出现时重新提示
+    mutating func clear() { lastReported = nil }
+}

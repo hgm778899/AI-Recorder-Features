@@ -80,6 +80,9 @@ struct RecordingsListView: View {
     // 拖拽
     @State private var isDropTarget = false
     @State private var toast: String?
+    /// 观察元数据/保存错误：任一编辑类操作落盘失败都弹一次提示（不再无声无息）
+    /// 错误提示去重（同一消息只弹一次）
+    @State private var saveErrorReporter = SaveErrorReporter()
     @State private var sortOrder: SortOrder =
         SortOrder(rawValue: UserDefaults.standard.string(forKey: "list.sortOrder") ?? "") ?? .date
     /// 正在拖动的行与当前悬停的目标行（手动排序）
@@ -138,6 +141,11 @@ struct RecordingsListView: View {
 
     var body: some View {
         listSync
+            // 元数据/保存错误统一提示：任一编辑操作落盘失败都可见
+            .onReceive(store.$saveErrorMessage) { msg in
+                guard let msg, saveErrorReporter.shouldReport(msg) else { return }
+                self.showToast(msg)
+            }
             .onAppear {
                 // 开发预览：--demo-batch 直接进入多选并选中前三条
                 if CommandLine.arguments.contains("--demo-batch") {

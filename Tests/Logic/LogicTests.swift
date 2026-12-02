@@ -2291,10 +2291,27 @@ struct LogicTests {
         let empty61 = BatchOutcome.run([Int](), action: { _ in true }, errorMessage: { nil })
         check(empty61.total == 0 && empty61.allSucceeded, "空集合视为全成功")
 
+        // MARK: - 62. 保存错误提示去重
+        print("=== 62. 保存错误提示去重 ===")
+        var rep62 = SaveErrorReporter()
+        check(rep62.shouldReport(nil) == false, "无错误不提示")
+        check(rep62.shouldReport("磁盘已满") == true, "首次错误提示")
+        check(rep62.shouldReport("磁盘已满") == false, "同一错误不重复提示")
+        check(rep62.shouldReport(nil) == false, "清除信号不提示")
+        // 不同错误提示（用户又遇到新问题）
+        check(rep62.shouldReport("无权限") == true, "新错误提示")
+        // 成功清掉后，同问题可再次提示
+        rep62.clear()
+        check(rep62.lastReported == nil, "clear 清空去重记录")
+        check(rep62.shouldReport("磁盘已满") == true, "clear 后同问题可再提示")
+        // 语义：仅错误才提示（save 成功时传 nil）
+        var fresh62 = SaveErrorReporter()
+        check(fresh62.shouldReport(nil) == false, "初始无错误")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（61 组 / 825+ 断言）")
+        print("✅ 逻辑回归全部通过（62 组 / 835+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
