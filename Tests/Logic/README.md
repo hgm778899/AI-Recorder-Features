@@ -105,6 +105,7 @@ Tests/Logic/verify_ios.sh
 | 58 | 实时 base 解析：旧快照写入防御（库内优先、缺失回退） | `TrashPolicy.swift` |
 | 59 | 写盘失败报警：连续阈值、单次报一次、成功清零、抖动不误报 | `WriteFailureTracker.swift` |
 | 60 | 保存结果反馈：成功才报成功、失败带原因、分段计数不谎报 | `WriteFailureTracker.swift` |
+| 61 | 批量操作汇总：全/部分/全失败文案、错误缺失兜底、空集合 | `WriteFailureTracker.swift` |
 
 ## 结构
 

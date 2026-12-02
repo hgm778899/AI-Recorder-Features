@@ -1775,11 +1775,18 @@ struct LogicTests {
             let st = pp.rowState(for: id47)
             check(st != nil && st!.fraction >= 0 && st!.fraction <= 1, "行状态进度在 0-1")
             check(st?.paused == false, "行状态：播放中")
-            // 暂停
+            // 暂停（用自身 paused 状态驱动，不依赖 AVAudioPlayer.isPlaying 时序）
             pp.toggle(url: url47, id: id47)
             check(pp.paused == true, "同 id toggle → 暂停")
             check(pp.previewingID == id47, "暂停保留 id（可续播）")
             check(pp.rowState(for: id47)?.paused == true, "行状态：已暂停")
+            // 再 toggle → 续播（状态机对称性）
+            pp.toggle(url: url47, id: id47)
+            check(pp.paused == false, "再 toggle → 续播")
+            check(pp.previewingID == id47, "续播仍为同一行")
+            // 回到暂停，便于后续 seek 断言
+            pp.toggle(url: url47, id: id47)
+            check(pp.paused == true, "第三次 toggle → 暂停")
             // seek
             pp.seek(fraction: 0.5, id: id47)
             check(abs(pp.currentSeconds - pp.totalSeconds * 0.5) < 0.3, "seek 到中点，实际 \(pp.currentSeconds)")
@@ -2251,10 +2258,43 @@ struct LogicTests {
         check(SaveOutcome.countsAsSegment(saved: true) == true, "成功才计分段")
         check(SaveOutcome.countsAsSegment(saved: false) == false, "失败不计分段（不谎报）")
 
+        // MARK: - 61. 批量操作结果汇总
+        print("=== 61. 批量操作汇总 ===")
+        // 全成功
+        var ok61 = 0
+        let all61 = BatchOutcome.run([1, 2, 3], action: { _ in ok61 += 1; return true },
+                                      errorMessage: { nil })
+        check(all61.succeeded == 3 && all61.failed == 0, "全部成功 3/3")
+        check(all61.allSucceeded, "allSucceeded = true")
+        check(BatchOutcome.text(all61, successText: "已移到回收站", failurePrefix: "已移入")
+              == "已移到回收站", "全成功用成功文案")
+        // 部分失败
+        let partial61 = BatchOutcome.run([1, 2, 3], action: { $0 != 2 },
+                                         errorMessage: { "磁盘已满" })
+        check(partial61.succeeded == 2 && partial61.failed == 1, "部分失败 2 成功 1 失败")
+        check(!partial61.allSucceeded, "allSucceeded = false")
+        let text61 = BatchOutcome.text(partial61, successText: "已移到回收站", failurePrefix: "已移入")
+        check(text61.contains("2 条") && text61.contains("1 条失败"), "文案含数量，实际 \(text61)")
+        check(text61.contains("磁盘已满"), "文案含原因")
+        // 全部失败
+        let fail61 = BatchOutcome.run([1, 2], action: { _ in false },
+                                      errorMessage: { "无权限" })
+        check(fail61.succeeded == 0 && fail61.failed == 2, "全部失败 0/2")
+        check(BatchOutcome.text(fail61, successText: "完成", failurePrefix: "已处理")
+              .contains("0 条"), "全失败文案显示 0 条成功")
+        // 错误信息缺失时给兜底
+        let noMsg61 = BatchOutcome.run([1], action: { _ in false }, errorMessage: { nil })
+        check(noMsg61.lastError == nil && BatchOutcome.text(noMsg61, successText: "完成",
+                                                            failurePrefix: "已处理").contains("未知错误"),
+              "无错误信息时用兜底文案")
+        // 空集合
+        let empty61 = BatchOutcome.run([Int](), action: { _ in true }, errorMessage: { nil })
+        check(empty61.total == 0 && empty61.allSucceeded, "空集合视为全成功")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（60 组 / 810+ 断言）")
+        print("✅ 逻辑回归全部通过（61 组 / 825+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

@@ -59,3 +59,34 @@ enum SaveOutcome {
     /// 是否应计入「已分段」计数（保存失败时不该谎报）
     static func countsAsSegment(saved: Bool) -> Bool { saved }
 }
+
+/// 批量操作结果汇总（纯逻辑，可测）。
+/// 此前批量删除/移动一律报「已完成」，部分失败时用户以为全部成功。
+enum BatchOutcome {
+    struct Summary: Equatable {
+        let succeeded: Int
+        let failed: Int
+        let lastError: String?
+
+        var total: Int { succeeded + failed }
+        var allSucceeded: Bool { failed == 0 }
+    }
+
+    /// 逐条执行并按结果汇总（避免各处手写计数器）
+    static func run<T>(_ items: [T], action: (T) -> Bool,
+                       errorMessage: () -> String?) -> Summary {
+        var ok = 0
+        var lastError: String?
+        for item in items {
+            if action(item) { ok += 1 } else { lastError = errorMessage() ?? lastError }
+        }
+        return Summary(succeeded: ok, failed: items.count - ok, lastError: lastError)
+    }
+
+    /// 展示文案：全成功用 successText，部分失败带数量与原因
+    static func text(_ s: Summary, successText: String, failurePrefix: String) -> String {
+        guard !s.allSucceeded else { return successText }
+        let reason = s.lastError ?? "未知错误"
+        return "\(failurePrefix) \(s.succeeded) 条，\(s.failed) 条失败：\(reason)"
+    }
+}

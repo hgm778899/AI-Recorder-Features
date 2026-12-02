@@ -481,9 +481,19 @@ final class RecordingStore: ObservableObject {
         set { UserDefaults.standard.set(max(0, newValue), forKey: "trash.retentionDays") }
     }
 
-    func delete(_ recording: Recording) {
+    @discardableResult
+    func delete(_ recording: Recording) -> Bool {
+        saveErrorMessage = nil
         let dest = uniqueDestination(for: recording.url.lastPathComponent, in: trashFolder)
-        try? FileManager.default.moveItem(at: recording.url, to: dest)
+        do {
+            try FileManager.default.moveItem(at: recording.url, to: dest)
+        } catch {
+            // 移动失败（磁盘满 / 权限）时绝不能「假装删了」：
+            // 列表里消失但文件还在原处，下次启动 loadAll 会把它重新扫回来（录音复活）
+            saveErrorMessage = String(
+                localized: "删除失败：\(error.localizedDescription)。录音仍保留在列表中。")
+            return false
+        }
         thumbnails[recording.id] = nil
         withAnimation(.easeOut(duration: 0.25)) {
             recordings.removeAll { $0.id == recording.id }
@@ -502,6 +512,7 @@ final class RecordingStore: ObservableObject {
         }
         saveMeta()
         cloudRemove(oldBase)
+        return true
     }
 
     /// 清理超过保留期的回收站条目（启动时调用）。返回清理条数
@@ -530,9 +541,18 @@ final class RecordingStore: ObservableObject {
         return expired.count
     }
 
-    func restore(_ recording: Recording) {
+    @discardableResult
+    func restore(_ recording: Recording) -> Bool {
+        saveErrorMessage = nil
         let dest = uniqueDestination(for: recording.url.lastPathComponent, in: folder)
-        try? FileManager.default.moveItem(at: recording.url, to: dest)
+        do {
+            try FileManager.default.moveItem(at: recording.url, to: dest)
+        } catch {
+            // 移动失败却仍插入列表：录音指向不存在的文件，重启后消失（假恢复）
+            saveErrorMessage = String(
+                localized: "恢复失败：\(error.localizedDescription)。录音仍在回收站中。")
+            return false
+        }
 
         // uniqueDestination 可能改名（同名冲突 → xxx-2）：元数据必须跟到新 base，
         // 否则标题/转写/标记/时长全部失联（旧 base 的 meta 成了孤儿）
@@ -567,6 +587,7 @@ final class RecordingStore: ObservableObject {
             // 无缓存缩略图时异步补算
             if thumbnails[recording.id] == nil { refreshMetadata(for: r) }
         }
+        return true
     }
 
     func emptyTrash() {

@@ -39,16 +39,18 @@ final class PreviewPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     /// 点按行波形：新行 → 加载并播放；同行 → 播放中则暂停 / 暂停中则续播
     func toggle(url: URL, id: UUID) {
         if previewingID == id {
-            if let player {
-                if player.isPlaying {
-                    player.pause()
-                    paused = true
-                    stopTicker()
-                } else {
-                    player.play()
-                    paused = false
-                    startTicker()
-                }
+            // 用自身 paused 状态驱动，而不是查询 player.isPlaying：
+            // AVAudioPlayer 的 isPlaying 有启动延迟，反问它会得到不确定结果
+            //（测试里表现为偶发「点两次没暂停」）
+            guard let player else { return }
+            if paused {
+                player.play()
+                paused = false
+                startTicker()
+            } else {
+                player.pause()
+                paused = true
+                stopTicker()
             }
             return
         }

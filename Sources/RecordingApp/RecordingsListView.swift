@@ -335,7 +335,10 @@ struct RecordingsListView: View {
             set: { if !$0 { pendingDelete = nil } }
         )) {
             Button("移到回收站", role: .destructive) {
-                if let rec = pendingDelete { store.delete(rec) }
+                if let rec = pendingDelete, !store.delete(rec) {
+                    // 删除失败（磁盘满/权限）时给出原因，而不是无声无息
+                    showToast(store.saveErrorMessage ?? String(localized: "删除失败"))
+                }
                 pendingDelete = nil
             }
             Button("取消", role: .cancel) { pendingDelete = nil }
@@ -2029,7 +2032,9 @@ struct RecordingsListView: View {
                     LazyVStack(spacing: 10) {
                         ForEach(store.trash) { rec in
                             TrashRow(recording: rec, waveform: store.thumbnails[rec.id]) {
-                                store.restore(rec)
+                                if !store.restore(rec) {
+                                    showToast(store.saveErrorMessage ?? String(localized: "恢复失败"))
+                                }
                             }
                         }
                     }
@@ -2206,10 +2211,14 @@ struct RecordingsListView: View {
 
     private func batchDelete() {
         let targets = store.recordings.filter { selection.contains($0.id) }
-        for rec in targets { store.delete(rec) }
+        let summary = BatchOutcome.run(targets, action: { store.delete($0) },
+                                       errorMessage: { store.saveErrorMessage })
         selection.removeAll()
         selectMode = false
-        showToast(String(localized: "已移到回收站"))
+        // 部分失败要说清楚数量，不能一律报「已移到回收站」
+        showToast(BatchOutcome.text(summary,
+                                    successText: String(localized: "已移到回收站"),
+                                    failurePrefix: String(localized: "已移入")))
     }
 
     private func batchMerge() {
