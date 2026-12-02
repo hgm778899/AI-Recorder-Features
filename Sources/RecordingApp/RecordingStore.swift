@@ -477,12 +477,17 @@ final class RecordingStore: ObservableObject {
         var trashed = recording
         trashed.url = dest
         trash.insert(trashed, at: 0)
-        // 记录删除时间（自动清理策略用）
-        var m = meta[recording.baseName] ?? ItemMeta()
-        m.trashedAt = Date()
-        meta[recording.baseName] = m
+
+        // 同名冲突时 uniqueDestination 会改名（A.m4a → A-2.m4a）：
+        // 元数据必须迁到新 base，否则两条回收站条目会共用同一个 meta key，
+        // 时长 / 缩略图 / 转写互相覆盖
+        let oldBase = recording.baseName
+        let newBase = dest.deletingPathExtension().lastPathComponent
+        meta = MetadataMigration.migrate(meta: meta, from: oldBase, to: newBase) { m in
+            m.trashedAt = Date()
+        }
         saveMeta()
-        cloudRemove(recording.baseName)
+        cloudRemove(oldBase)
     }
 
     /// 清理超过保留期的回收站条目（启动时调用）。返回清理条数
@@ -514,18 +519,38 @@ final class RecordingStore: ObservableObject {
     func restore(_ recording: Recording) {
         let dest = uniqueDestination(for: recording.url.lastPathComponent, in: folder)
         try? FileManager.default.moveItem(at: recording.url, to: dest)
+
+        // uniqueDestination 可能改名（同名冲突 → xxx-2）：元数据必须跟到新 base，
+        // 否则标题/转写/标记/时长全部失联（旧 base 的 meta 成了孤儿）
+        let oldBase = recording.baseName
+        let newBase = dest.deletingPathExtension().lastPathComponent
+        meta = MetadataMigration.migrate(meta: meta, from: oldBase, to: newBase) { m in
+            m.trashedAt = nil
+        }
+        let m = meta[newBase] ?? ItemMeta()
+
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
             trash.removeAll { $0.id == recording.id }
             var restored = recording
             restored.url = dest
+            // 元数据里的标题/时长优先（文件重命名后 base 变了，但内容不该变）
+            if let t = m.title, !t.isEmpty { restored.title = t }
+            restored.transcript = m.transcript ?? restored.transcript
+            restored.markers = m.markers ?? restored.markers
+            if let d = m.duration, d > 0 { restored.duration = d }
+            restored.trashedAt = nil
             recordings.insert(restored, at: 0)
         }
-        // 恢复后不再处于回收站状态
-        var m = meta[recording.baseName] ?? ItemMeta()
-        m.trashedAt = nil
-        meta[recording.baseName] = m
+        // 恢复波形缩略图（delete 时被清掉了；meta 里缓存过就直接用）
+        if let bars = m.bars, !bars.isEmpty {
+            thumbnails[recording.id] = bars
+        }
         saveMeta()
-        if let r = recordings.first(where: { $0.id == recording.id }) { cloudPush(r) }
+        if let r = recordings.first(where: { $0.id == recording.id }) {
+            cloudPush(r)
+            // 无缓存缩略图时异步补算
+            if thumbnails[recording.id] == nil { refreshMetadata(for: r) }
+        }
     }
 
     func emptyTrash() {

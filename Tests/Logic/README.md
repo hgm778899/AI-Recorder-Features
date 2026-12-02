@@ -101,6 +101,7 @@ Tests/Logic/verify_ios.sh
 | 54 | 报表说话人区块：表格列数值精确校验（时长/轮次/覆盖）、无标注不产出 | `StatsReportExporter.swift` |
 | 55 | 主导度排序：严格降序、确定性、同分按轮次/名字、末段时长收敛总长 | `MeetingStats.swift` |
 | 56 | 周报内容：本周过滤、时长/主题/待办、空库、开关与 identifier 常量稳定 | `DigestNotifier.swift` |
+| 57 | 元数据迁移：同名改名时新 key 承接、旧 key 不残留、其余条目不受影响 | `TrashPolicy.swift` |
 
 ## 结构
 

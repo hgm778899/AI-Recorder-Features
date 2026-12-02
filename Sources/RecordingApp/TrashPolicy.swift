@@ -29,3 +29,29 @@ enum TrashPolicy {
         return max(0, Int(remain.rounded(.up)))
     }
 }
+
+/// 文件改名时的元数据迁移（纯逻辑，可测）。
+/// `uniqueDestination` 遇到同名冲突会加 `-2` 后缀；meta 以 base 名为 key，
+/// 迁移必须「复制到新 key + 删除旧 key」，否则旧 key 变孤儿、新 key 失联。
+enum MetadataMigration {
+    /// 计算迁移后的 meta 字典
+    /// - Parameters:
+    ///   - meta: 原字典
+    ///   - oldBase: 原 base 名（回收站/录音库里的文件名主体）
+    ///   - newBase: 改名后的 base
+    ///   - transform: 对迁移后的条目做修改（如清 trashedAt、写删除时间）
+    /// - Returns: 迁移后的字典
+    static func migrate(meta: [String: ItemMeta],
+                        from oldBase: String,
+                        to newBase: String,
+                        transform: (inout ItemMeta) -> Void) -> [String: ItemMeta] {
+        var copy = meta
+        var item = copy[oldBase] ?? ItemMeta()
+        transform(&item)
+        if newBase != oldBase {
+            copy.removeValue(forKey: oldBase)
+        }
+        copy[newBase] = item
+        return copy
+    }
+}

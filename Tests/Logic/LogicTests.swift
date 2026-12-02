@@ -2151,10 +2151,42 @@ struct LogicTests {
         check(DigestNotifier.enabledKey == "settings.weeklyDigest", "周报开关键名固定")
         check(DigestNotifier.weeklyID == "weekly.digest", "通知 identifier 固定")
 
+        // MARK: - 57. 元数据迁移（同名冲突改名）
+        print("=== 57. 元数据迁移 ===")
+        var base57: [String: ItemMeta] = [
+            "A": ItemMeta(trashedAt: Date(timeIntervalSince1970: 1000))
+        ]
+        base57["A"]?.trashedAt = Date(timeIntervalSince1970: 1000)
+        // 未改名：原地更新
+        var meta57 = MetadataMigration.migrate(meta: base57, from: "A", to: "A") { m in
+            m.trashedAt = nil
+        }
+        check(meta57.count == 1, "未改名时条目数不变")
+        check(meta57["A"]?.trashedAt == nil, "原地更新生效")
+        // 改名：旧 key 删除、新 key 承接
+        var withTrashed = MetadataMigration.migrate(meta: base57, from: "A", to: "A-2") { m in
+            m.trashedAt = nil
+        }
+        check(withTrashed["A"] == nil, "旧 key 已删除（不留孤儿）")
+        check(withTrashed["A-2"] != nil, "新 key 已承接")
+        check(withTrashed.count == 1, "改名后仍是 1 条（不是 2 条）")
+        // 旧 key 不存在：新建
+        let empty57 = MetadataMigration.migrate(meta: [:], from: "X", to: "X-3") { _ in }
+        check(empty57["X-3"] != nil && empty57["X"] == nil, "旧 key 缺失时新建新 key")
+        // 不丢其它条目
+        var multi: [String: ItemMeta] = [:]
+        var keep = ItemMeta()
+        keep.trashedAt = Date(timeIntervalSince1970: 5)
+        multi["keep"] = keep
+        multi["move"] = keep
+        let moved = MetadataMigration.migrate(meta: multi, from: "move", to: "moved") { _ in }
+        check(moved["keep"] != nil, "其它条目不受影响")
+        check(moved.count == 2, "总数保持 2")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（56 组 / 760+ 断言）")
+        print("✅ 逻辑回归全部通过（57 组 / 775+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
