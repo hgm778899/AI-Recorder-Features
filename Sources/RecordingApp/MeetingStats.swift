@@ -156,6 +156,51 @@ enum MeetingStats {
         return abs(hash) % palette.count
     }
 
+    // MARK: - 跨录音聚合
+
+    /// 跨录音的说话人汇总
+    struct CrossRecordingStat: Equatable, Identifiable {
+        let id: String            // 说话人名
+        var recordings: Int       // 出现在多少条录音里
+        var turns: Int            // 总轮次
+        var seconds: Double       // 总发言时长
+        var charCount: Int        // 总字数
+        var interruptions: Int    // 总打断次数
+
+        var charsPerMinute: Double {
+            seconds > 0 ? Double(charCount) / (seconds / 60) : 0
+        }
+    }
+
+    /// 跨录音按说话人聚合（用于统计页「会议维度」）
+    /// - 每条录音内部用 turnDuration 口径，与单条会议视图一致
+    static func crossRecordingStats(recordings: [RecordingStore.Recording])
+        -> [CrossRecordingStat] {
+        var map: [String: CrossRecordingStat] = [:]
+
+        for rec in recordings {
+            let segs = rec.segments
+            guard !segs.isEmpty else { continue }
+            // speakerStats 已按人聚合（每人一条），所以「每人每次命中录音」即 +1 条录音
+            let local = speakerStats(segments: segs, totalDuration: rec.duration)
+            let intr = interruptionCounts(segments: segs)
+            for s in local {
+                var item = map[s.id] ?? CrossRecordingStat(id: s.id, recordings: 0,
+                                                           turns: 0, seconds: 0,
+                                                           charCount: 0, interruptions: 0)
+                item.recordings += 1
+                item.turns += s.turns
+                item.seconds += s.seconds
+                item.charCount += s.charCount
+                item.interruptions += intr[s.id] ?? 0
+                map[s.id] = item
+            }
+        }
+        return map.values.sorted {
+            $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds
+        }
+    }
+
     /// 每人的打断次数（打断别人）
     static func interruptionCounts(segments: [TranscriptSegment],
                                    gapThreshold: Double = 1.5) -> [String: Int] {

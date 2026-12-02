@@ -510,17 +510,9 @@ struct StatsView: View {
 
     // MARK: - 说话人分布
 
-    private var speakerStats: [(name: String, count: Int)] {
-        var counts: [String: Int] = [:]
-        for rec in baseWindow {
-            let names = Set(rec.segments.compactMap { $0.speaker }.filter { !$0.isEmpty })
-            for name in names { counts[name, default: 0] += 1 }
-        }
-        return counts.sorted {
-            $0.value == $1.value
-                ? $0.key.localizedStandardCompare($1.key) == .orderedAscending
-                : $0.value > $1.value
-        }.map { (name: $0.key, count: $0.value) }
+    /// 跨录音说话人聚合（MeetingStats 口径：与单条会议的时长/轮次一致）
+    private var speakerStats: [MeetingStats.CrossRecordingStat] {
+        MeetingStats.crossRecordingStats(recordings: baseWindow)
     }
 
     private var speakerDistribution: some View {
@@ -549,24 +541,26 @@ struct StatsView: View {
                     .foregroundStyle(Theme.text(0.3))
             } else {
                 VStack(spacing: 4) {
-                    ForEach(stats.prefix(6), id: \.name) { item in
-                        let active = filter == .speaker(item.name)
-                        let colorIndex = store.allSpeakers.firstIndex(of: item.name) ?? 0
+                    ForEach(stats.prefix(6)) { item in
+                        let active = filter == .speaker(item.id)
                         Button {
-                            toggleFilter(.speaker(item.name))
+                            toggleFilter(.speaker(item.id))
                         } label: {
                             HStack(spacing: 10) {
                                 Circle()
-                                    .fill(MarkerPalette.color(at: colorIndex % MarkerPalette.names.count))
+                                    .fill(MarkerPalette.color(at: MeetingStats.speakerColor(item.id, palette: MarkerPalette.names)))
                                     .frame(width: 7, height: 7)
-                                Text(item.name)
+                                Text(item.id)
                                     .font(.system(size: 11, weight: active ? .semibold : .medium))
                                     .foregroundStyle(active ? theme.accent : Theme.text(0.8))
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
-                                Text("\(item.count) 条")
+                                Text(formatDuration(item.seconds))
                                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                                     .foregroundStyle(active ? theme.accent : Theme.text(0.5))
+                                Text("\(item.turns)轮")
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .foregroundStyle(Theme.text(0.35))
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)

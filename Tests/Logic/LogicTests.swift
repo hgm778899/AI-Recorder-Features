@@ -1993,10 +1993,53 @@ struct LogicTests {
         let idxAfterSort = MeetingStats.speakerColor("张三", palette: ["a", "b", "c", "d", "e", "f"])
         check(idxOverview == idxAfterSort, "排序变化不改颜色（稳定哈希）")
 
+        // MARK: - 53. 跨录音说话人聚合（会议维度报表）
+        print("=== 53. 跨录音说话人聚合 ===")
+        func xRec(_ title: String, _ segs: [(Double, String, String?)]) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.duration = 120
+            r.segments = segs.map { TranscriptSegment(time: $0.0, text: $0.1, speaker: $0.2) }
+            return r
+        }
+        // 录音1：张三 2 轮（0→30=30s 封顶）、李四 1 轮（30→60）
+        let rec1 = xRec("会1", [(0, "张三说第一段比较长的话", "张三"),
+                               (30, "李四接话", "李四"),
+                               (60, "张三再说", "张三")])
+        // 录音2：张三 1 轮、王五 1 轮（间隔 1 秒 → 王五打断张三）
+        let rec2 = xRec("会2", [(0, "张三开场", "张三"),
+                               (1, "王五插话", "王五")])
+        let cross53 = MeetingStats.crossRecordingStats(recordings: [rec1, rec2])
+        check(cross53.count == 3, "三位说话人，实际 \(cross53.map(\.id))")
+        let z = cross53.first { $0.id == "张三" }
+        check(z?.recordings == 2, "张三出现在 2 条录音")
+        check(z?.turns == 3, "张三跨录音 3 轮（2+1），实际 \(z?.turns ?? -1)")
+        // 张三时长：rec1 30+30=60（第二段 60→120 但会 120 时长 → 60s 封顶 30）→ 60? 
+        // rec1: [0→30=30] + [60→120=60 cap 30] = 60；rec2: [0→1=1] → 共 61
+        check(abs((z?.seconds ?? 0) - 61) < 0.01, "张三累计 61s，实际 \(z?.seconds ?? -1)")
+        check(z?.interruptions == 0, "张三被打断不计入自己的打断数")
+        let w = cross53.first { $0.id == "王五" }
+        check(w?.interruptions == 1, "王五打断 1 次")
+        check(w?.recordings == 1, "王五 1 条录音")
+        // 排序：按时长降序
+        check(cross53.first?.id == "张三", "张三时长最长排第一")
+        // 区分性用例：同一条录音内说话人出现多轮 → recordings 必须计 1 而非轮次
+        let single53 = xRec("单会", [(0, "甲第一次", "甲"), (10, "乙插话", "乙"), (20, "甲第二次", "甲")])
+        let crossSingle = MeetingStats.crossRecordingStats(recordings: [single53])
+        let jia = crossSingle.first { $0.id == "甲" }
+        check(jia?.recordings == 1, "单条录音内多次发言 → 录音数 1（非轮次），实际 \(jia?.recordings ?? -1)")
+        check(jia?.turns == 2, "甲轮次 2")
+        // 空输入
+        check(MeetingStats.crossRecordingStats(recordings: []).isEmpty, "空库返回空")
+        // 无说话人录音被跳过
+        var noSpk = RecordingStore.Recording(title: "无")
+        noSpk.duration = 60
+        noSpk.segments = [TranscriptSegment(time: 0, text: "没标注")]
+        check(MeetingStats.crossRecordingStats(recordings: [noSpk]).isEmpty, "无标注录音不产出统计")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（52 组 / 710+ 断言）")
+        print("✅ 逻辑回归全部通过（53 组 / 725+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

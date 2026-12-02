@@ -93,6 +93,7 @@ Tests/Logic/verify_ios.sh
 | 50 | 对话时间轴：区段计算（末段收敛总时长）、无名剔除、稳定哈希着色 | `MeetingStats.swift` |
 | 51 | 会议逐人导出：Markdown 概览/流向/清单、CSV 逐人+汇总、字段转义 | `MeetingExport.swift` |
 | 52 | 会议口径一致性：统计/时间轴/导出同源、着色稳定哈希、排序无关 | `MeetingStats.swift` |
+| 53 | 跨录音说话人聚合：时长/轮次/打断累计、录音条数去重、按时长排序 | `MeetingStats.swift` |
 
 ## 结构
 
