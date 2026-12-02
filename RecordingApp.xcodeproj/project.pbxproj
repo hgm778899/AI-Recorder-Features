@@ -238,6 +238,7 @@
 		AD4767F21D9D643B738841DB /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6421A3A46B8BD1BC4E0FF4 /* StatusBarController.swift */; };
 		B002E08F15E0C315A3D57849 /* WidgetStatePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F42D0F0187CC5B02446EDA7 /* WidgetStatePublisher.swift */; };
 		B011F52B73D837A1453F413B /* FormatExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB8071D638FA08BC38E0E11 /* FormatExporter.swift */; };
+		B03159DB4E14DD8FD2886122 /* MeetingInsightCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8498471D2EEBB1B64D74951C /* MeetingInsightCard.swift */; };
 		B13F2F1AB1FEEF1070386506 /* LLMClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D6633BB902A9F7D83573927 /* LLMClient.swift */; };
 		B3F548ACFACA1485E14E7C64 /* BatchPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24DA557375F7A5479C953C5C /* BatchPipeline.swift */; };
 		B478FD662526A3DD0AF58C7A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3C9FFD61B3E4E9A08A6FB486 /* Assets.xcassets */; };
@@ -321,6 +322,7 @@
 		E8A0F1A2433F89D64A01C217 /* HotwordStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD7DAE692100CD9B3740927 /* HotwordStore.swift */; };
 		E974F84A36FA9B14D5C48B68 /* LiveNotesCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FBC8286866743A10719776 /* LiveNotesCollector.swift */; };
 		E9CCC8324FD32858D9ACACEF /* StatsAggregation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EEC8D4B445C6713703FA224 /* StatsAggregation.swift */; };
+		EA6DEEA840398CE3B54477D3 /* MeetingInsightCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8498471D2EEBB1B64D74951C /* MeetingInsightCard.swift */; };
 		EAC5395CA98967489BF347F9 /* PodcastRSS.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC5F9BB744B41DEE9E4FFF6 /* PodcastRSS.swift */; };
 		EACAE791D20503E9D6D1EA3E /* LiveTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5168DEF0E4B0778071D539B4 /* LiveTranscriber.swift */; };
 		EAD294EB6434B3E819878098 /* SelfIntroDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D24007128A67F43C180F54 /* SelfIntroDetector.swift */; };
@@ -553,6 +555,7 @@
 		7F7AA989414E07715EC96796 /* XFYunASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XFYunASR.swift; sourceTree = "<group>"; };
 		818D3597C7208F6FDEE3F453 /* SpeechReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechReader.swift; sourceTree = "<group>"; };
 		821E4901A238ACFC2B7ABC48 /* RecordingAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingAppApp.swift; sourceTree = "<group>"; };
+		8498471D2EEBB1B64D74951C /* MeetingInsightCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingInsightCard.swift; sourceTree = "<group>"; };
 		86C42CF3CB61FCC06299B094 /* RecordingShared.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = RecordingShared.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		87674C9180A3C945BFF823B2 /* MarkerGroupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkerGroupStore.swift; sourceTree = "<group>"; };
 		87B606483798CA501FD8545B /* AutoStopPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoStopPolicy.swift; sourceTree = "<group>"; };
@@ -838,6 +841,7 @@
 				87674C9180A3C945BFF823B2 /* MarkerGroupStore.swift */,
 				ADEE36FE082353FEC9897308 /* MarkerTimelineView.swift */,
 				71CD9FDD9B870FD96695E6AB /* MeetingExport.swift */,
+				8498471D2EEBB1B64D74951C /* MeetingInsightCard.swift */,
 				CDC60319F36452A16DED7789 /* MeetingStats.swift */,
 				9BEE12879112B87E221D5E6E /* MeetingTimelineView.swift */,
 				1C3E504884D1C434AEB1BE68 /* MinuteImportSheet.swift */,
@@ -1214,6 +1218,7 @@
 				6EFC331ABACBE727B50456A6 /* MarkerGroupStore.swift in Sources */,
 				EC091F2FA1339B7E2EAB2AD9 /* MarkerTimelineView.swift in Sources */,
 				594FB942BDCCCFACCEFD40A0 /* MeetingExport.swift in Sources */,
+				B03159DB4E14DD8FD2886122 /* MeetingInsightCard.swift in Sources */,
 				880AA5559A19241D1741E0AB /* MeetingStats.swift in Sources */,
 				84043BB2FBEDA5E7141EA7AA /* MeetingTimelineView.swift in Sources */,
 				40B58D61D8988983CEF74469 /* MinuteImportSheet.swift in Sources */,
@@ -1386,6 +1391,7 @@
 				9607DD0575BCD2C90E1C3A6C /* MarkerGroupStore.swift in Sources */,
 				C191F61023CABA9020B6480F /* MarkerTimelineView.swift in Sources */,
 				120E3089FA184FDFA2454D05 /* MeetingExport.swift in Sources */,
+				EA6DEEA840398CE3B54477D3 /* MeetingInsightCard.swift in Sources */,
 				F99EB6FAFFC92153344A4FF6 /* MeetingStats.swift in Sources */,
 				16DE5E9762627BA73294C004 /* MeetingTimelineView.swift in Sources */,
 				811F4B26A69667CCE88076BA /* MinuteImportSheet.swift in Sources */,

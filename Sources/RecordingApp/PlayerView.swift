@@ -255,6 +255,7 @@ struct PlayerView: View {
                         case 2: // 详情
                             VStack(spacing: 10) {
                                 notesPanel
+                                MeetingInsightCard(segments: segments, totalDuration: totalDuration)
                                 statsCard
                                 if let quality { qualityRow(quality) }
                             }
@@ -559,6 +560,22 @@ struct PlayerView: View {
                 }
 
                 waveformBlock
+                // 对话时间轴（与上方主布局一致）
+                if !segments.isEmpty,
+                   segments.contains(where: { !($0.speaker ?? "").isEmpty }) {
+                    MeetingTimelineView(
+                        turns: MeetingStats.timeline(segments: segments, totalDuration: totalDuration),
+                        totalDuration: totalDuration,
+                        currentTime: currentTime,
+                        onSeek: { t in
+                            seek(toFraction: totalDuration > 0 ? t / totalDuration : 0)
+                        },
+                        onTurnTap: { idx in
+                            seek(toFraction: totalDuration > 0 ? segments[idx].time / totalDuration : 0)
+                        }
+                    )
+                    .padding(.horizontal, 20)
+                }
                 if !chapters.isEmpty { chapterBar }
                 timeRow
                 controls
@@ -3044,7 +3061,7 @@ struct PlayerView: View {
     }
 
     private func exportPerSpeakerCSV() {
-        let csv = MeetingExport.csv(segments: segments)
+        let csv = MeetingExport.csv(segments: segments, totalDuration: totalDuration)
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(recording.baseName + "-逐人发言.csv")
         try? csv.write(to: url, atomically: true, encoding: .utf8)

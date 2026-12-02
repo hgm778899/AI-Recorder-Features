@@ -1934,8 +1934,8 @@ struct LogicTests {
         check(md51.contains("# 项目会 · 逐人发言"), "标题")
         check(md51.contains("## 发言概览"), "概览表")
         check(md51.contains("| 张三 |"), "概览含张三行")
-        // 主导度列真实值：张三时长占比约 2/3（轮转权重后约 69%），锁定区间防「全 0」回归
-        check(md51.contains("69%"), "张三主导度 69%，实际行：\(md51.components(separatedBy: "\n").first { $0.contains("| 张三 |") } ?? "")")
+        // 主导度列真实值：张三 40s（0→20 + 40→60，末段收敛到总时长）+ 2 轮 → 约 67%
+        check(md51.contains("67%"), "张三主导度 67%（末段收敛后），实际行：\(md51.components(separatedBy: "\n").first { $0.contains("| 张三 |") } ?? "")")
         check(md51.contains("## 对话流向"), "对话流向区")
         check(md51.contains("张三 → 李四"), "应答对内容")
         check(md51.contains("### 张三"), "逐人清单：张三")
@@ -2081,10 +2081,52 @@ struct LogicTests {
         // 占比合计 ≈ 100%
         check(htmlSpk.contains("%"), "含占比列")
 
+        // MARK: - 55. 主导度排序（洞察卡 / 报表一致）
+        print("=== 55. 主导度排序 ===")
+        // A：长时长少轮次；B：短时长多轮次；C：均衡
+        let rankSegs = [
+            TranscriptSegment(time: 0, text: "长段内容一二三四五六", speaker: "A"),
+            TranscriptSegment(time: 30, text: "B插一句", speaker: "B"),
+            TranscriptSegment(time: 31, text: "B再插", speaker: "B"),
+            TranscriptSegment(time: 32, text: "B又插", speaker: "B"),
+            TranscriptSegment(time: 33, text: "C说", speaker: "C")
+        ]
+        let rStats = MeetingStats.speakerStats(segments: rankSegs, totalDuration: 60)
+        let ranked = MeetingStats.rankedByDominance(rStats)
+        check(ranked.count == 3, "三人参与排序")
+        // 主导度必须严格降序
+        check(ranked[0].dominance >= ranked[1].dominance, "第 1 名主导度 ≥ 第 2 名")
+        check(ranked[1].dominance >= ranked[2].dominance, "第 2 名 ≥ 第 3 名")
+        // 值域
+        check(ranked.allSatisfy { $0.dominance >= 0 && $0.dominance <= 1 }, "主导度在 0-1")
+        // 排序稳定：同样输入两次结果相同
+        let ranked2 = MeetingStats.rankedByDominance(rStats)
+        check(ranked.map { $0.stat.id } == ranked2.map { $0.stat.id }, "排序确定性")
+        // 同分时按轮次：构造两人完全对称的场景
+        let tieSegs = [
+            TranscriptSegment(time: 0, text: "X说", speaker: "X"),
+            TranscriptSegment(time: 10, text: "Y说", speaker: "Y")
+        ]
+        let tieStats = MeetingStats.speakerStats(segments: tieSegs, totalDuration: 20)
+        let tieRanked = MeetingStats.rankedByDominance(tieStats)
+        check(tieRanked.count == 2, "对称两人都参与")
+        check(tieRanked[0].stat.id == "X", "完全对称（末段收敛后两人均 10s）按名字稳定序，实际 \(tieRanked[0].stat.id)")
+        // 空输入
+        check(MeetingStats.rankedByDominance([]).isEmpty, "空输入返回空")
+        // 回归：末段时长不得超过录音总时长
+        let capSegs = [TranscriptSegment(time: 10, text: "短录音里的一段", speaker: "S")]
+        let capStats = MeetingStats.speakerStats(segments: capSegs, totalDuration: 20)
+        check(capStats.first!.seconds <= 20,
+              "末段收敛到总时长（≤20s），实际 \(capStats.first!.seconds)")
+        check(capStats.first!.seconds == 10, "10→20 = 10s，实际 \(capStats.first!.seconds)")
+        // 无总时长时退回 cap 上限（兼容旧调用）
+        let noTotal = MeetingStats.speakerStats(segments: capSegs)
+        check(noTotal.first!.seconds == 30, "无总时长按 30s 上限，实际 \(noTotal.first!.seconds)")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（54 组 / 735+ 断言）")
+        print("✅ 逻辑回归全部通过（55 组 / 745+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

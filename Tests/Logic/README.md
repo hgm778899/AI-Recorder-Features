@@ -95,6 +95,7 @@ Tests/Logic/verify_ios.sh
 | 52 | 会议口径一致性：统计/时间轴/导出同源、着色稳定哈希、排序无关 | `MeetingStats.swift` |
 | 53 | 跨录音说话人聚合：时长/轮次/打断累计、录音条数去重、按时长排序 | `MeetingStats.swift` |
 | 54 | 报表说话人区块：表格列数值精确校验（时长/轮次/覆盖）、无标注不产出 | `StatsReportExporter.swift` |
+| 55 | 主导度排序：严格降序、确定性、同分按轮次/名字、末段时长收敛总长 | `MeetingStats.swift` |
 
 ## 结构
 

@@ -32,7 +32,7 @@ enum MeetingExport {
         out += "## 发言概览\n\n"
         out += "| 说话人 | 轮次 | 时长 | 字数 | 语速(字/分) | 主导度 | 打断 |\n"
         out += "|---|---:|---:|---:|---:|---:|---:|\n"
-        for s in stats {
+        for s in MeetingStats.rankedByDominance(stats).map(\.stat) {
             let pct = Int(((dom[s.id] ?? 0) * 100).rounded())
             out += "| \(s.id) | \(s.turns) | \(formatDuration(s.seconds)) | \(s.charCount) | \(Int(s.charsPerMinute.rounded())) | \(pct)% | \(interruptions[s.id] ?? 0) |\n"
         }
@@ -50,7 +50,7 @@ enum MeetingExport {
 
         // 逐人发言清单
         out += "## 逐人发言\n\n"
-        for s in stats {
+        for s in MeetingStats.rankedByDominance(stats).map(\.stat) {
             out += "### \(s.id)\n\n"
             for seg in segments where seg.speaker == s.id {
                 out += "- `\(formatDuration(seg.time))` \(seg.text)\n"
@@ -63,11 +63,11 @@ enum MeetingExport {
     // MARK: - CSV
 
     /// 逐人 CSV：每行一条发言（说话人 / 时间 / 时长 / 内容）
-    static func csv(segments: [TranscriptSegment]) -> String {
+    static func csv(segments: [TranscriptSegment], totalDuration: Double = 0) -> String {
         var rows: [[String]] = [["说话人", "开始", "时长", "内容"]]
         let segs = segments.filter { !($0.speaker ?? "").isEmpty }
         for (i, seg) in segs.enumerated() {
-            let dur = MeetingStats.turnDuration(segs, index: i)
+            let dur = MeetingStats.turnDuration(segs, index: i, totalDuration: totalDuration)
             rows.append([seg.speaker ?? "",
                          formatDuration(seg.time),
                          formatDuration(dur),
@@ -82,7 +82,7 @@ enum MeetingExport {
         let dom = MeetingStats.dominance(stats: stats)
         let interruptions = MeetingStats.interruptionCounts(segments: segments)
         var rows: [[String]] = [["说话人", "轮次", "时长(秒)", "字数", "语速(字/分)", "主导度(%)", "打断次数"]]
-        for s in stats {
+        for s in MeetingStats.rankedByDominance(stats).map(\.stat) {
             let pct = Int(((dom[s.id] ?? 0) * 100).rounded())
             rows.append([s.id, String(s.turns), String(Int(s.seconds)),
                          String(s.charCount), String(Int(s.charsPerMinute.rounded())),

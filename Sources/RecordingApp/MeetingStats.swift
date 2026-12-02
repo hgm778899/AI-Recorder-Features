@@ -21,11 +21,19 @@ enum MeetingStats {
         }
     }
 
-    /// 单段发言的持续时长：到下一段开始为止，但不超过合理上限（识别分段不是精确边界）
+    /// 单段发言的持续时长：到下一段开始为止，但不超过合理上限（识别分段不是精确边界）。
+    /// 末段在已知录音总长时收敛到总长，避免「发言时长超过录音时长」。
     static func turnDuration(_ segments: [TranscriptSegment], index: Int,
-                             cap: Double = 30) -> Double {
+                             totalDuration: Double = 0, cap: Double = 30) -> Double {
         let seg = segments[index]
-        let end = index + 1 < segments.count ? segments[index + 1].time : seg.time + cap
+        let end: Double
+        if index + 1 < segments.count {
+            end = segments[index + 1].time
+        } else if totalDuration > seg.time {
+            end = totalDuration
+        } else {
+            end = seg.time + cap
+        }
         return min(cap, max(0.5, end - seg.time))
     }
 
@@ -43,7 +51,7 @@ enum MeetingStats {
             }
             var s = stats[name]!
             s.turns += 1
-            s.seconds += turnDuration(segments, index: i)
+            s.seconds += turnDuration(segments, index: i, totalDuration: totalDuration)
             s.charCount += seg.text.count
             s.lastTime = max(s.lastTime, seg.time)
             stats[name] = s
@@ -65,6 +73,18 @@ enum MeetingStats {
             out[s.id] = (timePart + turnPart) / 2
         }
         return out
+    }
+
+    /// 按主导度降序排序（同分按轮次降序；再同则按名字稳定序）
+    static func rankedByDominance(_ stats: [SpeakerStat]) -> [(stat: SpeakerStat, dominance: Double)] {
+        let dom = dominance(stats: stats)
+        return stats
+            .map { (stat: $0, dominance: dom[$0.id] ?? 0) }
+            .sorted {
+                if abs($0.dominance - $1.dominance) > 0.0001 { return $0.dominance > $1.dominance }
+                if $0.stat.turns != $1.stat.turns { return $0.stat.turns > $1.stat.turns }
+                return $0.stat.id < $1.stat.id
+            }
     }
 
     // MARK: - 对话轮转
@@ -137,11 +157,7 @@ enum MeetingStats {
         segments.enumerated().compactMap { i, seg in
             let name = seg.speaker ?? ""
             guard !name.isEmpty else { return nil }
-            var dur = turnDuration(segments, index: i)
-            // 末段有真实总时长时收敛到总时长
-            if i == segments.count - 1, totalDuration > seg.time {
-                dur = min(dur, totalDuration - seg.time)
-            }
+            let dur = turnDuration(segments, index: i, totalDuration: totalDuration)
             return Turn(id: i, speaker: name, start: seg.time, duration: max(0.1, dur))
         }
     }
