@@ -1497,7 +1497,7 @@ struct LogicTests {
         check(digest38.contains("待办摘要") && digest38.contains("跟进"), "周报含待办（摘要引擎联动）")
 
         // MARK: - 39. 时长格式化（小时自动升级）
-        FileHandle.standardOutput.write("=== 39. 时长格式化 ===\n".data(using: .utf8)!)
+        print("=== 39. 时长格式化 ===")
         check(formatDuration(0) == "00:00", "0 → 00:00")
         check(formatDuration(30) == "00:30", "30 秒 → 00:30")
         check(formatDuration(59.9) == "00:59", "59.9 秒截断 → 00:59")
