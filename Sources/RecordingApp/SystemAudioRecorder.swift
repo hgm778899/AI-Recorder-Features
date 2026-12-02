@@ -14,6 +14,10 @@ private final class SystemAudioSink: @unchecked Sendable {
     private var reusable: AVAudioPCMBuffer?
     private var capacity: AVAudioFrameCount = 0
     private var url: URL?
+    /// 写盘失败报警状态机（与 AudioRecorder 同款：静默丢数据不可接受）
+    private var writeFailures = WriteFailureTracker()
+    /// 连续写失败时回调（由 recorder 转到 UI 层）
+    var onWriteFailure: ((String) -> Void)?
 
     func open(_ target: URL) {
         lock.lock()
@@ -22,6 +26,7 @@ private final class SystemAudioSink: @unchecked Sendable {
         position = 0
         reusable = nil
         capacity = 0
+        writeFailures.reset()
         lock.unlock()
     }
 
@@ -125,9 +130,19 @@ private final class SystemAudioSink: @unchecked Sendable {
             try target.write(from: buffer)
             lock.lock()
             position = pos + AVAudioFramePosition(frames)
+            writeFailures.recordSuccess()
             lock.unlock()
         } catch {
-            // 忽略单次写入错误
+            // 不打断录制，但连续失败必须让用户知道（磁盘满时此前完全静默）
+            lock.lock()
+            let shouldReport = writeFailures.recordFailure()
+            lock.unlock()
+            if shouldReport {
+                let detail = error.localizedDescription
+                DispatchQueue.main.async { [weak self] in
+                    self?.onWriteFailure?(detail)
+                }
+            }
         }
     }
 
@@ -202,6 +217,10 @@ final class SystemAudioRecorder: NSObject, ObservableObject {
 
         let cafURL = url.deletingPathExtension().appendingPathExtension("caf")
         try? FileManager.default.removeItem(at: cafURL)
+        sink.onWriteFailure = { [weak self] detail in
+            self?.errorMessage = String(
+                localized: "系统声音写入失败，部分音频可能丢失（\(detail)）。请检查磁盘空间。")
+        }
         sink.open(cafURL)
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)

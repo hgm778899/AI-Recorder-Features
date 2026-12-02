@@ -36,7 +36,9 @@ struct StopRecordingIntent: AppIntent {
         let markers: [RecordingMarker] = await MainActor.run { recorder.markerItems }
         let url = await recorder.stop()
         if let url {
-            await MainActor.run { AppServices.store.save(url: url, markers: markers) }
+            await MainActor.run {
+                _ = AppServices.store.save(url: url, markers: markers)
+            }
         }
         return .result()
     }

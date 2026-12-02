@@ -274,8 +274,14 @@ struct RecorderView: View {
                     let markers = recorder.markerItems
                     let url = await recorder.stop()
                     if let url {
-                        store.save(url: url, markers: markers)
-                        recorder.segmentsSaved += 1
+                        let saved = store.save(url: url, markers: markers)
+                        if SaveOutcome.countsAsSegment(saved: saved) {
+                            recorder.segmentsSaved += 1
+                        } else {
+                            recorder.errorMessage = SaveOutcome.feedback(saved: saved,
+                                                                         errorMessage: store.saveErrorMessage)
+                                .errorText
+                        }
                         // 重启录音
                         let devices = AudioRecorder.discoverDevices()
                         guard let device = devices.first(where: { $0.uniqueID == recorder.selectedDeviceUID })
@@ -293,7 +299,9 @@ struct RecorderView: View {
                     let markers = recorder.markerItems
                     let url = await recorder.stop()
                     if let url {
-                        store.save(url: url, markers: markers)
+                        if !store.save(url: url, markers: markers) {
+                            recorder.errorMessage = store.saveErrorMessage
+                        }
                     }
                     recorder.autoStopAfter = nil
                     recorder.segmentEvery = nil
@@ -803,7 +811,11 @@ struct RecorderView: View {
         }
 
         guard let url else { return }
-        store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
+        let saved = store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
+        if !saved {
+            recorder.errorMessage = store.saveErrorMessage
+            return
+        }
 
         if !liveNotes.notes.isEmpty, let rec = store.recordings.first {
             let lines = liveNotes.notes.map { "[\($0.kind.rawValue)] \($0.text)" }
@@ -929,9 +941,17 @@ struct RecorderView: View {
                 Text("正在录制系统声音")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text(0.92))
-                Text(formatDuration(systemAudio.durationSeconds))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.text(0.55))
+                if let err = systemAudio.errorMessage {
+                    // 写盘失败 / 流错误要立刻可见，避免录完才发现缺内容
+                    Text(err)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
+                } else {
+                    Text(formatDuration(systemAudio.durationSeconds))
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Theme.text(0.55))
+                }
             }
             Spacer()
             Button {
@@ -1390,9 +1410,16 @@ struct RecordButton: View {
         }
 
         if let url {
-            store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
-            Haptics.success()
-            withAnimation(.easeOut(duration: 0.2)) { showSaved = true }
+            let saved = store.save(url: url, markers: markers, transcript: finalText, segments: finalSegments)
+            switch SaveOutcome.feedback(saved: saved, errorMessage: store.saveErrorMessage) {
+            case .saved:
+                Haptics.success()
+                withAnimation(.easeOut(duration: 0.2)) { showSaved = true }
+            case .failed(let reason):
+                // 保存失败（磁盘满 / 权限）：明确告知，避免误报「已保存」后丢录音
+                Haptics.warning()
+                recorder.errorMessage = reason
+            }
 
             // 语音收集的要点/待办/结论：写进录音备注（不依赖 AI，录音时就说完了）
             if !liveNotes.notes.isEmpty, let rec = store.recordings.first {

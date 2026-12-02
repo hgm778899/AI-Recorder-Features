@@ -32,3 +32,30 @@ struct WriteFailureTracker {
         reported = false
     }
 }
+
+/// 保存结果到 UI 反馈的映射（纯逻辑，可测）。
+/// 各处保存流程都要「成功才提示成功」，此前是保存后无条件弹「已保存」。
+enum SaveOutcome {
+    /// 反馈动作
+    enum Feedback: Equatable {
+        case saved            // 提示成功 + 成功触感
+        case failed(String)   // 提示错误（含可读原因），不弹成功
+
+        /// 失败原因（成功时 nil）
+        var errorText: String? {
+            if case .failed(let reason) = self { return reason }
+            return nil
+        }
+    }
+
+    static func feedback(saved: Bool, errorMessage: String?) -> Feedback {
+        guard saved else {
+            let reason = (errorMessage?.isEmpty == false ? errorMessage! : "保存失败，请检查磁盘空间")
+            return .failed(reason)
+        }
+        return .saved
+    }
+
+    /// 是否应计入「已分段」计数（保存失败时不该谎报）
+    static func countsAsSegment(saved: Bool) -> Bool { saved }
+}

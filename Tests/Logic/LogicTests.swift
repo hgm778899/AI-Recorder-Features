@@ -2233,10 +2233,28 @@ struct LogicTests {
         _ = wfJ.recordFailure(); _ = wfJ.recordFailure()
         check(wfJ.reported == false, "中间有成功则不算连续失败")
 
+        // MARK: - 60. 保存结果反馈（成功才报成功）
+        print("=== 60. 保存结果反馈 ===")
+        check(SaveOutcome.feedback(saved: true, errorMessage: nil) == .saved, "成功 → saved")
+        check(SaveOutcome.feedback(saved: true, errorMessage: "不该出现") == .saved,
+              "成功时忽略残留错误信息")
+        let fail60 = SaveOutcome.feedback(saved: false, errorMessage: "磁盘已满")
+        check(fail60 == .failed("磁盘已满"), "失败带具体原因")
+        check(fail60.errorText == "磁盘已满", "errorText 取到原因")
+        // 失败但无错误信息：给兜底文案，不能空
+        let bare60 = SaveOutcome.feedback(saved: false, errorMessage: nil)
+        check(bare60.errorText?.isEmpty == false, "无错误信息时给兜底文案，实际 \(bare60.errorText ?? "nil")")
+        let empty60 = SaveOutcome.feedback(saved: false, errorMessage: "")
+        check(empty60.errorText?.isEmpty == false, "空字符串也给兜底文案")
+        check(SaveOutcome.feedback(saved: true, errorMessage: nil).errorText == nil, "成功时无错误文本")
+        // 分段计数只在成功时 +1
+        check(SaveOutcome.countsAsSegment(saved: true) == true, "成功才计分段")
+        check(SaveOutcome.countsAsSegment(saved: false) == false, "失败不计分段（不谎报）")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（59 组 / 800+ 断言）")
+        print("✅ 逻辑回归全部通过（60 组 / 810+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

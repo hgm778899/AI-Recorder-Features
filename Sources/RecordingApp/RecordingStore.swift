@@ -95,6 +95,8 @@ struct ItemMeta: Codable {
 final class RecordingStore: ObservableObject {
     @Published var recordings: [Recording] = []
     @Published var trash: [Recording] = []
+    /// 最近一次保存失败的原因（UI 可据此提示；成功时清空）
+    @Published var saveErrorMessage: String?
     /// 手动归档文件夹（meta 层概念，不移动文件）
     @Published var folders: [LibraryFolder] = []
     /// 智能收藏夹（规则匹配，实时更新）
@@ -242,10 +244,21 @@ final class RecordingStore: ObservableObject {
     }
 
     // MARK: - 保存新录音
+    /// 保存录音到库。返回是否成功——失败时**源文件不会丢**（仍在原路径），
+    /// 调用方据此提示用户，而不是误报「已保存」。
+    @discardableResult
     func save(url: URL, markers: [RecordingMarker] = [],
-              transcript: String? = nil, segments: [TranscriptSegment] = []) {
+              transcript: String? = nil, segments: [TranscriptSegment] = []) -> Bool {
         let dest = uniqueDestination(for: url.lastPathComponent, in: folder)
-        do { try FileManager.default.moveItem(at: url, to: dest) } catch { return }
+        do {
+            try FileManager.default.moveItem(at: url, to: dest)
+        } catch {
+            // 磁盘满 / 权限问题：保留源文件并告知调用方（此前静默 return，UI 仍显示已保存）
+            saveErrorMessage = String(
+                localized: "保存录音失败：\(error.localizedDescription)。文件仍在原位置，可稍后重试。")
+            return false
+        }
+        saveErrorMessage = nil
 
         let now = Date()
         let base = dest.deletingPathExtension().lastPathComponent
@@ -269,6 +282,7 @@ final class RecordingStore: ObservableObject {
         compressIfNeeded(rec)
         updateStreak()
         cloudPush(rec)
+        return true
     }
 
     /// 高光合集入库：保留合并后的字幕与片段标记，不参与连续录音天数统计
