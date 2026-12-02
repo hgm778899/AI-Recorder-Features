@@ -38,6 +38,28 @@ enum StatsReportExporter {
             .map { (label: $0.tag, value: $0.count) }
         let tagSVG = tags.isEmpty ? "" : SVGCharts.donutChart(items: tags, accent: accent)
 
+        // 跨录音说话人聚合（会议维度）
+        let speakers = MeetingStats.crossRecordingStats(recordings: items)
+        var speakerHTML = ""
+        for s in speakers.prefix(8) {
+            let pct = s.seconds / max(1, speakers.reduce(0.0) { $0 + $1.seconds })
+            speakerHTML += """
+            <tr><td>\(escapeHTML(s.id))</td>
+            <td class="mono">\(escapeHTML(formatDuration(s.seconds)))</td>
+            <td class="mono">\(s.turns)</td>
+            <td class="mono">\(s.recordings)</td>
+            <td class="mono">\(s.interruptions)</td>
+            <td class="mono">\(Int((pct * 100).rounded()))%</td></tr>
+            """
+        }
+        let speakerSection = speakers.isEmpty ? "" : """
+        <h2>说话人参与度（\(speakers.count) 人）</h2>
+        <table>
+          <tr><th>说话人</th><th>发言时长</th><th>轮次</th><th>覆盖录音</th><th>打断</th><th>时长占比</th></tr>
+          \(speakerHTML)
+        </table>
+        """
+
         // 待办摘要（摘要引擎联动）
         let todos = items
             .sorted { $0.createdAt > $1.createdAt }
@@ -113,6 +135,8 @@ enum StatsReportExporter {
         \(trendSVG.isEmpty ? "<p>本时段暂无录音</p>" : trendSVG)
 
         \(tags.isEmpty ? "" : "<h2>主题分布</h2>" + tagSVG)
+
+        \(speakerSection)
 
         \(todoSection)
 

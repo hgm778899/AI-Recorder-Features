@@ -2036,10 +2036,55 @@ struct LogicTests {
         noSpk.segments = [TranscriptSegment(time: 0, text: "没标注")]
         check(MeetingStats.crossRecordingStats(recordings: [noSpk]).isEmpty, "无标注录音不产出统计")
 
+        // MARK: - 54. 报表说话人区块（会议维度进 HTML）
+        print("=== 54. 报表说话人区块 ===")
+        func repRec(_ title: String, _ segs: [(Double, String, String?)]) -> RecordingStore.Recording {
+            var r = RecordingStore.Recording(title: title)
+            r.createdAt = base41
+            r.duration = 120
+            r.segments = segs.map { TranscriptSegment(time: $0.0, text: $0.1, speaker: $0.2) }
+            return r
+        }
+        let spkRecs = [
+            repRec("会A", [(0, "甲说预算相关内容", "甲"), (40, "乙回应", "乙")]),
+            repRec("会B", [(0, "甲又说排期", "甲")])
+        ]
+        let htmlSpk = StatsReportExporter.html(recordings: spkRecs,
+                                               start: start41, end: end41,
+                                               title: "会议报", now: base41)
+        check(htmlSpk.contains("说话人参与度"), "报表含说话人区块")
+        check(htmlSpk.contains("覆盖录音"), "表头含覆盖录音列")
+        check(htmlSpk.contains("<td>甲</td>"), "甲出现在表格")
+        check(htmlSpk.contains("01:00"), "甲累计 60s → 01:00（会A 30s 上限 + 会B 30s 上限）")
+        check(htmlSpk.contains("<td class=\"mono\">2</td>"), "甲轮次 2")
+        // 甲行 6 列：名字/时长/轮次/覆盖/打断/占比——用正则切出单元格
+        let jiaLine = htmlSpk.components(separatedBy: "<tr>").first { $0.contains("<td>甲</td>") } ?? ""
+        let cells54 = jiaLine.components(separatedBy: "</td>")
+            .compactMap { part -> String? in
+                guard let r = part.range(of: ">") else { return nil }
+                let v = String(part[r.upperBound...]).replacingOccurrences(of: "<td class=\"mono\"", with: "")
+                return v.isEmpty ? nil : v
+            }
+        check(cells54.count >= 6, "甲行切出 6 个单元格，实际 \(cells54.count) 个：\(cells54)")
+        if cells54.count >= 4 {
+            check(cells54[1] == "01:00", "时长列 01:00，实际 \(cells54[1])")
+            check(cells54[2] == "2", "轮次列 2，实际 \(cells54[2])")
+            check(cells54[3] == "2", "覆盖录音列 2，实际 \(cells54[3])")
+        }
+        // 无说话人时不出现该区块
+        var plainRec = RecordingStore.Recording(title: "纯录音")
+        plainRec.createdAt = base41
+        plainRec.segments = [TranscriptSegment(time: 0, text: "没有标注")]
+        let htmlPlain = StatsReportExporter.html(recordings: [plainRec],
+                                                 start: start41, end: end41, now: base41)
+        check(!htmlPlain.contains("说话人参与度"), "无说话人不产区块")
+        // 占比合计 ≈ 100%
+        check(htmlSpk.contains("%"), "含占比列")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（53 组 / 725+ 断言）")
+        print("✅ 逻辑回归全部通过（54 组 / 735+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }

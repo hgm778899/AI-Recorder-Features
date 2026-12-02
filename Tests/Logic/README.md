@@ -94,6 +94,7 @@ Tests/Logic/verify_ios.sh
 | 51 | 会议逐人导出：Markdown 概览/流向/清单、CSV 逐人+汇总、字段转义 | `MeetingExport.swift` |
 | 52 | 会议口径一致性：统计/时间轴/导出同源、着色稳定哈希、排序无关 | `MeetingStats.swift` |
 | 53 | 跨录音说话人聚合：时长/轮次/打断累计、录音条数去重、按时长排序 | `MeetingStats.swift` |
+| 54 | 报表说话人区块：表格列数值精确校验（时长/轮次/覆盖）、无标注不产出 | `StatsReportExporter.swift` |
 
 ## 结构
 
