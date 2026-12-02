@@ -102,6 +102,7 @@ Tests/Logic/verify_ios.sh
 | 55 | 主导度排序：严格降序、确定性、同分按轮次/名字、末段时长收敛总长 | `MeetingStats.swift` |
 | 56 | 周报内容：本周过滤、时长/主题/待办、空库、开关与 identifier 常量稳定 | `DigestNotifier.swift` |
 | 57 | 元数据迁移：同名改名时新 key 承接、旧 key 不残留、其余条目不受影响 | `TrashPolicy.swift` |
+| 58 | 实时 base 解析：旧快照写入防御（库内优先、缺失回退） | `TrashPolicy.swift` |
 
 ## 结构
 

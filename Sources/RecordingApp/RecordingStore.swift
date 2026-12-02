@@ -546,6 +546,8 @@ final class RecordingStore: ObservableObject {
             thumbnails[recording.id] = bars
         }
         saveMeta()
+        // 云端记录以 baseName 哈希为 id：改名后必须先删旧记录，否则云上留重复份
+        if newBase != oldBase { cloudRemove(oldBase) }
         if let r = recordings.first(where: { $0.id == recording.id }) {
             cloudPush(r)
             // 无缓存缩略图时异步补算
@@ -568,9 +570,9 @@ final class RecordingStore: ObservableObject {
         let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].title = trimmed
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.title = trimmed
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -581,10 +583,10 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].transcript = text
         recordings[i].segments = segments
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.transcript = text
         m.segments = segments
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -592,9 +594,9 @@ final class RecordingStore: ObservableObject {
     func togglePin(_ recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].pinned.toggle()
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.pinned = recordings[i].pinned
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -609,10 +611,12 @@ final class RecordingStore: ObservableObject {
                     recordings[i].manualOrder = index
                 }
             }
-            var m = meta[rec.baseName] ?? ItemMeta()
+            // 用库内实时 base（rec 可能是改名前的快照）
+            let base = recordings.first(where: { $0.id == rec.id })?.baseName ?? rec.baseName
+            var m = meta[base] ?? ItemMeta()
             if m.manualOrder != index {
                 m.manualOrder = index
-                meta[rec.baseName] = m
+                meta[base] = m
                 changed = true
             }
         }
@@ -637,9 +641,9 @@ final class RecordingStore: ObservableObject {
     func addClip(_ clip: RecordingClip, for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].clips.insert(clip, at: 0)
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.clips = recordings[i].clips
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -648,9 +652,9 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }),
               let c = recordings[i].clips.firstIndex(where: { $0.id == id }) else { return }
         recordings[i].clips[c].name = name
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.clips = recordings[i].clips
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -658,9 +662,9 @@ final class RecordingStore: ObservableObject {
     func deleteClip(_ clip: RecordingClip, for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].clips.removeAll { $0.id == clip.id }
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.clips = recordings[i].clips
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -675,9 +679,9 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return nil }
         recordings[i].markers.append(marker)
         recordings[i].markers.sort { $0.time < $1.time }
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         return marker
     }
@@ -687,9 +691,9 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         guard let j = recordings[i].markers.firstIndex(where: { $0.id == marker.id }) else { return }
         recordings[i].markers[j] = marker
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -703,9 +707,9 @@ final class RecordingStore: ObservableObject {
         guard let j = recordings[i].markers.firstIndex(where: { $0.id == marker.id }) else { return }
         recordings[i].markers[j].time = max(0, newTime)
         recordings[i].markers.sort { $0.time < $1.time }
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -714,9 +718,9 @@ final class RecordingStore: ObservableObject {
     func removeMarker(_ marker: RecordingMarker, for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].markers.removeAll { $0.id == marker.id }
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -727,9 +731,9 @@ final class RecordingStore: ObservableObject {
         for j in recordings[i].markers.indices where recordings[i].markers[j].group == old {
             recordings[i].markers[j].group = new
         }
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.markers = recordings[i].markers
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -737,9 +741,9 @@ final class RecordingStore: ObservableObject {
     func setMood(_ mood: String?, for recording: Recording) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].mood = mood
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.mood = mood
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -913,9 +917,9 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         let cleaned = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         recordings[i].tags = cleaned
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.tags = cleaned.isEmpty ? nil : cleaned
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
         cloudPush(recordings[i])
     }
@@ -963,10 +967,10 @@ final class RecordingStore: ObservableObject {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].locationLat = lat
         recordings[i].locationLon = lon
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.locationLat = lat
         m.locationLon = lon
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
     }
 
@@ -974,9 +978,9 @@ final class RecordingStore: ObservableObject {
     func setNotes(_ recording: Recording, notes: String) {
         guard let i = recordings.firstIndex(where: { $0.id == recording.id }) else { return }
         recordings[i].notes = notes
-        var m = meta[recording.baseName] ?? ItemMeta()
+        var m = meta[recordings[i].baseName] ?? ItemMeta()
         m.notes = notes.isEmpty ? nil : notes
-        meta[recording.baseName] = m
+        meta[recordings[i].baseName] = m
         saveMeta()
     }
 

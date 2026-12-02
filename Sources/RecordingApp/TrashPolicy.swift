@@ -55,3 +55,20 @@ enum MetadataMigration {
         return copy
     }
 }
+
+/// 解析「当前库内真实 base 名」（纯逻辑，可测）。
+/// UI 持有的 `Recording` 是快照；改名前捕获的旧快照 baseName 已过时，
+/// 用它当 meta key 会把元数据写到孤儿 key 上。
+enum LiveBaseResolver {
+    static func resolve(id: UUID,
+                        in recordings: [RecordingStore.Recording]) -> String? {
+        recordings.first { $0.id == id }?.baseName
+    }
+
+    /// 兜底：库内找不到时用快照值（录音可能刚被删除）
+    static func resolve(id: UUID,
+                        in recordings: [RecordingStore.Recording],
+                        fallback: String) -> String {
+        resolve(id: id, in: recordings) ?? fallback
+    }
+}

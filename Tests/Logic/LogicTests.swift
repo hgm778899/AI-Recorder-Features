@@ -2183,10 +2183,29 @@ struct LogicTests {
         check(moved["keep"] != nil, "其它条目不受影响")
         check(moved.count == 2, "总数保持 2")
 
+        // MARK: - 58. 库内实时 base 解析（旧快照写入防御）
+        print("=== 58. 实时 base 解析 ===")
+        var live58 = RecordingStore.Recording(title: "改名后")
+        let liveID = live58.id
+        live58.url = URL(fileURLWithPath: "/tmp/A-2.m4a")
+        let snapshot58 = RecordingStore.Recording(title: "改名后")
+        // 快照的 base 已过时（假设来自 A.m4a），库内是 A-2
+        var stale = snapshot58
+        stale.url = URL(fileURLWithPath: "/tmp/A.m4a")
+        // resolve 以库内为准
+        let resolved = LiveBaseResolver.resolve(id: liveID, in: [live58], fallback: stale.baseName)
+        check(resolved == "A-2", "库内存在时用实时 base，实际 \(resolved)")
+        check(stale.baseName == "A", "快照 base 确实过时（A）")
+        // 库内找不到（已删除）→ 回退快照
+        let orphaned = LiveBaseResolver.resolve(id: UUID(), in: [live58], fallback: "A")
+        check(orphaned == "A", "库内缺失时回退快照，实际 \(orphaned)")
+        // 可选版本返回 nil
+        check(LiveBaseResolver.resolve(id: UUID(), in: [live58]) == nil, "缺失时可选版返回 nil")
+
         // MARK: - 结果
         print("")
     if failures.isEmpty {
-        print("✅ 逻辑回归全部通过（57 组 / 775+ 断言）")
+        print("✅ 逻辑回归全部通过（58 组 / 785+ 断言）")
     } else {
         print("❌ \(failures.count) 项失败")
         for f in failures { print("   - \(f)") }
