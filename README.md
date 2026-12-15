@@ -1,10 +1,13 @@
 # AI 录音（AI Recorder）
 
+[简体中文](README.md) | [English](README_EN.md)
+
 原生 Apple 平台录音 App：macOS / iOS / watchOS / 小组件 / 灵动岛全覆盖。
 本地优先，隐私优先。
 
 [![Build & Test](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml/badge.svg)](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml)
 [![Release](https://img.shields.io/github/v/release/hgm778899/AI-Recorder-Features)](https://github.com/hgm778899/AI-Recorder-Features/releases/latest)
+[![License](https://img.shields.io/github/license/hgm778899/AI-Recorder-Features)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iOS%20%7C%20watchOS-informational)
 ![Swift](https://img.shields.io/badge/Swift-5.0-orange)
 
@@ -19,6 +22,10 @@
 - iOS / watchOS 可从源码构建（用 Xcode 打开工程运行）
 
 ## 界面截图
+
+### 演示
+
+![界面演示](docs/screenshots/demo.gif)
 
 ### macOS
 
@@ -122,3 +129,6 @@ docs/screenshots/        # 界面截图
 
 ## 更新日志
 见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 协议
+本项目基于 [MIT License](LICENSE) 开源。

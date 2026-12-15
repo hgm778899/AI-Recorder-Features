@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用与集成文档
+    url: https://github.com/hgm778899/AI-Recorder-Features#readme
+    about: 先看看 README 与 docs 里的构建、集成说明
