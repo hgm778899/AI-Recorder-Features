@@ -8,6 +8,7 @@ Local-first, privacy-first.
 [![Build & Test](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml/badge.svg)](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml)
 [![Release](https://img.shields.io/github/v/release/hgm778899/AI-Recorder-Features)](https://github.com/hgm778899/AI-Recorder-Features/releases/latest)
 [![License](https://img.shields.io/github/license/hgm778899/AI-Recorder-Features)](LICENSE)
+[![Website](https://img.shields.io/badge/Website-hgm778899.github.io-ff5799)](https://hgm778899.github.io/AI-Recorder-Features/)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iOS%20%7C%20watchOS-informational)
 ![Swift](https://img.shields.io/badge/Swift-5.0-orange)
 

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 录音 — 原生 Apple 平台录音 App</title>
+<meta name="description" content="AI 录音：macOS / iOS / watchOS 原生录音 App。实时转写、说话人分离、会议纪要、知识检索与多维统计，本地优先、隐私优先。">
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --bg-soft: #ffffff;
+    --card: #ffffff;
+    --text: #17171c;
+    --muted: #6b6b76;
+    --line: rgba(0, 0, 0, .08);
+    --accent: #ff5799;
+    --accent-strong: #e2347a;
+    --accent-2: #9452f5;
+    --shadow: 0 24px 60px rgba(20, 20, 40, .12);
+    --radius: 20px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e0e12;
+      --bg-soft: #16161c;
+      --card: #16161c;
+      --text: #f2f2f5;
+      --muted: #a0a0ad;
+      --line: rgba(255, 255, 255, .10);
+      --shadow: 0 24px 60px rgba(0, 0, 0, .50);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* 导航 */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+  .logo {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+  }
+  .nav nav { display: flex; align-items: center; gap: 26px; font-size: 14px; color: var(--muted); }
+  .nav nav a { transition: color .18s ease; }
+  .nav nav a:hover { color: var(--text); }
+  .nav .gh {
+    color: var(--text); font-weight: 600;
+    padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px;
+  }
+  @media (max-width: 760px) {
+    .nav nav a:not(.gh) { display: none; }
+  }
+
+  /* 首屏 */
+  .hero { position: relative; overflow: hidden; padding: 84px 0 56px; }
+  .hero::before, .hero::after {
+    content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none;
+  }
+  .hero::before { width: 520px; height: 520px; background: rgba(255, 87, 153, .30); top: -220px; right: -120px; }
+  .hero::after { width: 460px; height: 460px; background: rgba(148, 82, 245, .20); bottom: -260px; left: -160px; }
+  @media (prefers-color-scheme: dark) {
+    .hero::before { opacity: .28; }
+    .hero::after { opacity: .22; }
+  }
+  .hero-grid { position: relative; display: grid; grid-template-columns: 1.02fr .98fr; gap: 52px; align-items: center; }
+  .eyebrow {
+    display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .02em;
+    color: var(--accent-strong); background: rgba(255, 87, 153, .12);
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 20px;
+  }
+  @media (prefers-color-scheme: dark) { .eyebrow { color: #ff86b4; } }
+  h1 { font-size: clamp(40px, 5.2vw, 62px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 22px; font-weight: 750; }
+  .grad { background: linear-gradient(100deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 17px; color: var(--muted); max-width: 30em; margin: 0 0 30px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 24px; border-radius: 999px; font-size: 15px; font-weight: 650;
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary {
+    color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+    box-shadow: 0 12px 28px rgba(255, 87, 153, .34);
+  }
+  .btn.primary:hover { box-shadow: 0 16px 34px rgba(255, 87, 153, .42); }
+  .btn.ghost { color: var(--text); background: var(--card); border: 1px solid var(--line); }
+  .btn.ghost:hover { border-color: rgba(0, 0, 0, .22); }
+  @media (prefers-color-scheme: dark) { .btn.ghost:hover { border-color: rgba(255, 255, 255, .28); } }
+  .hint { margin: 20px 0 0; font-size: 13px; color: var(--muted); }
+  .hero-shot {
+    border-radius: 24px; overflow: hidden; background: var(--card);
+    border: 1px solid var(--line); box-shadow: var(--shadow);
+    transform: rotate(.4deg);
+  }
+  @media (max-width: 920px) {
+    .hero { padding-top: 54px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 38px; }
+    .hero-shot { transform: none; }
+  }
+
+  /* 数据条 */
+  .stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 26px 0; }
+  .stats-grid div { text-align: center; }
+  .stats-grid strong { display: block; font-size: 26px; letter-spacing: -.02em; font-weight: 750; }
+  .stats-grid span { font-size: 13px; color: var(--muted); }
+  @media (max-width: 720px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }
+  }
+
+  /* 区块通用 */
+  .section { padding: 84px 0; }
+  .section-head { max-width: 640px; margin: 0 auto 44px; text-align: center; }
+  .section-head h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.03em; margin: 0 0 12px; font-weight: 730; }
+  .section-head p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  /* 功能 */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feature {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 26px 26px 24px; transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .feature:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(20, 20, 40, .09); }
+  .feature .ic {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    background: rgba(255, 87, 153, .12); color: var(--accent-strong); margin-bottom: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .feature:hover { box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+    .feature .ic { color: #ff86b4; }
+  }
+  .feature h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -.01em; }
+  .feature p { margin: 0; font-size: 14px; color: var(--muted); }
+  @media (max-width: 920px) { .features { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .features { grid-template-columns: 1fr; } }
+
+  /* 截图 */
+  .shots { background: var(--bg-soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .shot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .shot {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 10px 30px rgba(20, 20, 40, .06);
+  }
+  .shot img { width: 100%; height: auto; }
+  .shot figcaption { padding: 12px 16px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+  .sub-title { margin: 48px 0 20px; font-size: 20px; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  .sub-title small { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .ios-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .ios-grid img { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(20, 20, 40, .08); }
+  @media (max-width: 920px) {
+    .shot-grid { grid-template-columns: 1fr; }
+    .ios-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 560px) { .ios-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  /* 下载 */
+  .download-card {
+    display: grid; grid-template-columns: 1.15fr .85fr; gap: 36px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 26px;
+    padding: 44px 48px; box-shadow: var(--shadow);
+  }
+  .download-card h2 { margin: 0 0 10px; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.03em; }
+  .download-card p { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+  .req { margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .req li { display: flex; gap: 10px; padding: 7px 0; }
+  .req li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 8px; flex: none; }
+  @media (max-width: 820px) {
+    .download-card { grid-template-columns: 1fr; padding: 32px 26px; }
+  }
+
+  footer { padding: 34px 0 46px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <span class="logo">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M12 3v18M6 8v8M18 8v8M2.5 11v2M21.5 11v2"/>
+        </svg>
+      </span>
+      AI 录音
+    </a>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#screenshots">截图</a>
+      <a href="#download">下载</a>
+      <a class="gh" href="https://github.com/hgm778899/AI-Recorder-Features" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">macOS · iOS · watchOS · 小组件 · 灵动岛</span>
+        <h1>把每一次<br><span class="grad">对话</span>留下来</h1>
+        <p class="lead">AI 录音是一款原生 Apple 平台录音 App：实时转写、说话人分离、会议纪要、知识检索与多维统计，全部本地优先、隐私优先。</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/hgm778899/AI-Recorder-Features/releases/latest">下载 macOS 版</a>
+          <a class="btn ghost" href="https://github.com/hgm778899/AI-Recorder-Features">查看源码</a>
+        </div>
+        <p class="hint">macOS 14.0+ · MIT 开源 · 当前版本 v4.5</p>
+      </div>
+      <div class="hero-shot">
+        <img src="screenshots/main.png" alt="AI 录音主界面：侧边栏、录音台与检查器">
+      </div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="wrap stats-grid">
+      <div><strong>62 组</strong><span>逻辑回归测试</span></div>
+      <div><strong>835+</strong><span>断言 · 均经反证验证</span></div>
+      <div><strong>164</strong><span>源码文件</span></div>
+      <div><strong>4 端</strong><span>macOS / iOS / watchOS / 小组件</span></div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>从按下录音，到找到那句话</h2>
+        <p>不只是一个录音机，而是完整的语音工作流。</p>
+      </div>
+      <div class="features">
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+          </div>
+          <h3>可靠录音</h3>
+          <p>麦克风 / 系统内录 / 蓝牙耳机 / 录音笔切换；暂停继续、崩溃恢复、自动分段、静音电平包络、自动停止，写盘失败会报警。</p>
+        </div>
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+          </div>
+          <h3>转写与说话人</h3>
+          <p>实时转写（本地 / 云端路由）、说话人分离与声纹命名、跨录音说话人聚合、逐人会议时间轴与导出。</p>
+        </div>
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>
+          </div>
+          <h3>AI 与知识</h3>
+          <p>会议摘要、章节命名、话题聚类、知识库问答、语义检索与全局搜索，语音指令与热词纠错。</p>
+        </div>
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          </div>
+          <h3>组织与统计</h3>
+          <p>文件夹、智能收藏夹、标签、30 天回收站；多维统计聚合、趋势图、周报推送与 HTML 报告导出。</p>
+        </div>
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          </div>
+          <h3>导出与集成</h3>
+          <p>Markdown / CSV / HTML / 文档导出，飞书 / WebDAV / iCloud 同步，桌面小组件、灵动岛与 Apple Watch 远程控制。</p>
+        </div>
+        <div class="feature">
+          <div class="ic">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <h3>本地优先 · 隐私优先</h3>
+          <p>录音与转写默认保存在本机 Application Support；API Key 只存用户设备，仓库不内置任何密钥。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots" class="section shots">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>每一页，都为效率设计</h2>
+        <p>录音、复盘、检索、统计，界面与数据同源。</p>
+      </div>
+      <div class="shot-grid">
+        <figure class="shot"><img src="screenshots/library.png" alt="录音库与转写预览" loading="lazy"><figcaption>录音库 · 标签筛选与转写预览</figcaption></figure>
+        <figure class="shot"><img src="screenshots/player.png" alt="播放页与说话人时间轴" loading="lazy"><figcaption>播放 · 说话人时间轴与逐句转写</figcaption></figure>
+        <figure class="shot"><img src="screenshots/stats.png" alt="统计报表" loading="lazy"><figcaption>统计 · 趋势、主题分布与存储占用</figcaption></figure>
+        <figure class="shot"><img src="screenshots/live.png" alt="实时转写" loading="lazy"><figcaption>录音 · 实时转写侧栏与标记</figcaption></figure>
+      </div>
+      <h3 class="sub-title">iOS <small>iPhone · 同一套体验</small></h3>
+      <div class="ios-grid">
+        <img src="screenshots/ios-recorder.png" alt="iOS 录音" loading="lazy">
+        <img src="screenshots/ios-transcript.png" alt="iOS 转写" loading="lazy">
+        <img src="screenshots/ios-speakers.png" alt="iOS 说话人" loading="lazy">
+        <img src="screenshots/ios-search.png" alt="iOS 搜索" loading="lazy">
+        <img src="screenshots/ios-stats.png" alt="iOS 统计" loading="lazy">
+        <img src="screenshots/ios-presets.png" alt="iOS 场景预设" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="section">
+    <div class="wrap">
+      <div class="download-card">
+        <div>
+          <h2>现在就开始记录</h2>
+          <p>下载最新 macOS 安装包，打开后拖入「应用程序」即可使用。源码以 MIT 协议开源。</p>
+          <div class="cta">
+            <a class="btn primary" href="https://github.com/hgm778899/AI-Recorder-Features/releases/latest">下载 macOS 版</a>
+            <a class="btn ghost" href="https://github.com/hgm778899/AI-Recorder-Features/releases">所有版本</a>
+          </div>
+        </div>
+        <ul class="req">
+          <li>系统要求：macOS 14.0 及以上</li>
+          <li>当前构建为 ad-hoc 签名、未做 Apple 公证</li>
+          <li>首次打开如被 Gatekeeper 拦截，请右键 → 打开</li>
+          <li>iOS / watchOS 可从源码用 Xcode 构建</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 AI 录音 · 基于 <a href="https://github.com/hgm778899/AI-Recorder-Features/blob/main/LICENSE">MIT License</a> 开源</span>
+    <span><a href="https://github.com/hgm778899/AI-Recorder-Features">GitHub</a> · <a href="https://github.com/hgm778899/AI-Recorder-Features/releases">Releases</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
