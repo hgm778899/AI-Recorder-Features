@@ -99,6 +99,8 @@ bash scripts/package_dmg.sh
 # outputs dist/RecordingApp-<version>.dmg and .zip
 ```
 
+Pushing a `v*` tag (or manually running the Release workflow) builds and uploads the DMG / ZIP to GitHub Releases automatically.
+
 ## Testing
 
 ```bash

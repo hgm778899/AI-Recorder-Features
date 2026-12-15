@@ -1,0 +1,50 @@
+name: Release
+
+# 推送 v* tag 时自动构建 macOS Release，并创建 GitHub Release 上传 DMG / ZIP。
+# 也可在 Actions 页面手动触发（对已有 tag 重新打包上传）。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（例如 v4.5）'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 构建并发布 Release
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 XcodeGen
+        run: |
+          set -e
+          brew update || true
+          brew install xcodegen
+          xcodegen --version
+
+      - name: 打包 DMG / ZIP
+        run: bash scripts/package_dmg.sh
+
+      - name: 创建或更新 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -e
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.dmg dist/*.zip \
+              --title "AI 录音 $TAG" \
+              --generate-notes
+          fi

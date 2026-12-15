@@ -99,6 +99,8 @@ bash scripts/package_dmg.sh
 # 产出 dist/RecordingApp-<版本>.dmg 与 .zip
 ```
 
+推送 `v*` tag 或在 Actions 页面手动触发 Release 工作流，会自动构建并上传 DMG / ZIP。
+
 ## 测试
 
 ```bash
