@@ -60,6 +60,13 @@ xcodegen
 bash run.command
 ```
 
+## 发布打包
+
+```bash
+bash scripts/package_dmg.sh
+# 产出 dist/RecordingApp-<版本>.dmg 与 .zip
+```
+
 ## 测试
 
 ```bash
@@ -80,6 +87,7 @@ Sources/
 ├── RecordingWatch/      # watchOS 伴侣 App
 └── RecordingWidget/     # 主屏小组件 / 灵动岛
 Tests/Logic/             # 纯逻辑回归（真实源码 + 最小 stub）
+scripts/                 # 打包与部署脚本
 docs/screenshots/        # 界面截图
 ```
 
