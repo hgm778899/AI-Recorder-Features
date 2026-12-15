@@ -52,6 +52,7 @@ jobs:
         run: bash -n scripts/deploy_cloudkit_schema.sh
 
       - name: 校验环境变量
+        id: check
         env:
           CK_API_KEY: ${{ secrets.CK_API_KEY }}
           CK_API_KEY_ID: ${{ secrets.CK_API_KEY_ID }}
@@ -60,16 +61,22 @@ jobs:
           missing=0
           for v in CK_API_KEY CK_API_KEY_ID CK_TEAM_ID; do
             if [ -z "${!v}" ]; then
-              echo "::error::缺少 secret $v"
+              echo "::notice::缺少 secret $v"
               missing=1
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::notice::请在 Settings → Secrets and variables → Actions 中配置上述 secrets"
-            exit 1
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::请在 Settings → Secrets and variables → Actions 中配置上述 secrets"
+              exit 1
+            fi
+            # 推送/定时巡检：未配置 secrets 时跳过部署，不报红
+            echo "::notice::未配置 CloudKit secrets，跳过部署（Settings → Secrets and variables → Actions 可配置）"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 部署 schema
+        if: steps.check.outputs.skip != 'true'
         env:
           CK_API_KEY: ${{ secrets.CK_API_KEY }}
           CK_API_KEY_ID: ${{ secrets.CK_API_KEY_ID }}

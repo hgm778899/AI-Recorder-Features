@@ -39,9 +39,14 @@ PASSED=()
 # 判定构建日志：零警告零错误。参数：日志文件
 check_build_log() {
     local log="$1"
-    if grep -qE "warning:|error:" "$log"; then
+    # Apple 工具链的 appintentsmetadataprocessor 在无 AppIntents 依赖时会打印
+    # 「Metadata extraction skipped」提示（非代码警告），干净构建必出，过滤掉这一条。
+    local hits
+    hits=$(grep -E "warning:|error:" "$log" \
+        | grep -v "appintentsmetadataprocessor.*Metadata extraction skipped" || true)
+    if [ -n "$hits" ]; then
         echo "  存在警告或错误："
-        grep -E "warning:|error:" "$log" | sort -u | head -15
+        echo "$hits" | sort -u | head -15
         return 1
     fi
     return 0
@@ -98,7 +103,7 @@ fi
 # ---------- 3) Widget 构建 ----------
 step "3/5 Widget 扩展构建"
 if xcodebuild -project RecordingApp.xcodeproj -target RecordingWidget \
-    -sdk iphoneos26.2 -configuration Debug \
+    -sdk iphoneos -configuration Debug \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
     >"$TMP/widget.log" 2>&1 \
    && check_build_log "$TMP/widget.log" \
