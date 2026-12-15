@@ -3,6 +3,20 @@
 原生 Apple 平台录音 App：macOS / iOS / watchOS / 小组件 / 灵动岛全覆盖。
 本地优先，隐私优先。
 
+![主界面](docs/screenshots/main.png)
+
+## 界面截图
+
+| 录音库与转写预览 | 播放与说话人时间轴 |
+| --- | --- |
+| ![录音库](docs/screenshots/library.png) | ![播放与转写](docs/screenshots/player.png) |
+
+| 统计报表 | 实时转写 |
+| --- | --- |
+| ![统计](docs/screenshots/stats.png) | ![实时转写](docs/screenshots/live.png) |
+
+> 截图使用内置演示数据（`--snapshot-window` 生成），不含任何真实录音。
+
 ## 功能
 
 ### 录音
@@ -66,6 +80,7 @@ Sources/
 ├── RecordingWatch/      # watchOS 伴侣 App
 └── RecordingWidget/     # 主屏小组件 / 灵动岛
 Tests/Logic/             # 纯逻辑回归（真实源码 + 最小 stub）
+docs/screenshots/        # 界面截图
 ```
 
 ## 隐私
