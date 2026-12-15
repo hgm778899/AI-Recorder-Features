@@ -30,7 +30,7 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/dmg-stage.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$DIST"
 
-echo "=== 打包 DMG（v$VERSION）==="
+echo "=== 打包 DMG（v${VERSION}）==="
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 DMG="$DIST/RecordingApp-$VERSION.dmg"
