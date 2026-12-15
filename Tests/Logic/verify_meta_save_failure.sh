@@ -11,21 +11,20 @@
 # 而这里必须用**真实实现**验证文件 I/O 失败路径（stub 里没有真实写入）。
 set -euo pipefail
 
-ROOT=/Users/nick/Downloads/项目/录音app
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC=$ROOT/Sources/RecordingApp
-TMP=/private/var/folders/95/pqgds7154lb81f2zkmkf5vnc0000gn/T
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/meta-it.XXXXXX")"
 OUT=$TMP/meta_integration
 RO_ROOT=$TMP/ro-meta-root
 
 cleanup() {
   chmod -R u+rwX "$RO_ROOT" 2>/dev/null || true
-  rm -rf "$RO_ROOT" 2>/dev/null || true
-  rm -f "$TMP/meta_it.swift" "$OUT" 2>/dev/null || true
+  rm -rf "$TMP" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 # 1. 可写根 + dummy 音频
-rm -rf "$RO_ROOT"; mkdir -p "$RO_ROOT/Recordings"
+mkdir -p "$RO_ROOT/Recordings"
 printf '\000\000\000\022ftypM4A ' > "$RO_ROOT/Recordings/dummy.m4a"
 
 # 2. 编译：全量 App 源码（排除入口文件避免 @main 冲突），用数组承载
@@ -41,10 +40,9 @@ import Foundation
 @MainActor
 struct IT {
     static func main() {
-        // 根目录指向可写路径，先让 loadAll 把 dummy 音频加载进列表
-        UserDefaults.standard.set(
-            "/private/var/folders/95/pqgds7154lb81f2zkmkf5vnc0000gn/T/ro-meta-root",
-            forKey: "storageFolder.path")
+        // 根目录由脚本作为参数传入（可写路径），先让 loadAll 把 dummy 音频加载进列表
+        let rootPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ""
+        UserDefaults.standard.set(rootPath, forKey: "storageFolder.path")
         let store = RecordingStore()
         guard let rec = store.recordings.first else {
             print("❌ 集成验证失败：dummy 音频未被加载")
@@ -82,7 +80,7 @@ swiftc -O -parse-as-library -o "$OUT" "$TMP/meta_it.swift" \
 # 先 chmod 只读，再运行（init 的 loadAll 只读不写，安全）
 chmod 500 "$RO_ROOT"
 set +e
-"$OUT" 2>&1
+"$OUT" "$RO_ROOT" 2>&1
 status=$?
 set -e
 exit $status

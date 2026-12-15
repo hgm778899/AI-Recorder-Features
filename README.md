@@ -1,0 +1,73 @@
+# AI 录音（AI Recorder）
+
+原生 Apple 平台录音 App：macOS / iOS / watchOS / 小组件 / 灵动岛全覆盖。
+本地优先，隐私优先。
+
+## 功能
+
+### 录音
+- 麦克风 / 系统内录 / 蓝牙耳机 / 录音笔输入切换
+- 暂停继续、崩溃恢复、自动分段、静音电平包络、自动停止
+- 写盘失败报警，绝不假装成功
+
+### 转写与说话人
+- 实时转写（本地 / 云端 ASR 路由）
+- 说话人分离 / 聚类 / 声纹命名，跨录音说话人聚合
+- 逐人会议时间轴、逐人导出
+
+### AI 与知识
+- 会议摘要、章节命名、话题聚类
+- 知识库问答 / 语义检索 / 全局搜索
+- 语音指令、热词、纠错历史
+
+### 组织与统计
+- 文件夹、智能收藏夹、标签、回收站（30 天自动清理）
+- 多维统计聚合、趋势图、周报推送、HTML 报告导出
+- 录音地图、日历集成、提醒
+
+### 导出与集成
+- 多格式导出（Markdown / CSV / HTML / 文档）
+- 飞书 / WebDAV / iCloud 同步
+- 桌面小组件、灵动岛、Apple Watch 远程控制
+
+## 技术栈
+- SwiftUI + Swift Concurrency（macOS 14+ / iOS 17+ / watchOS 10+）
+- 164 个源码文件，纯逻辑与 UI 分离
+- 62 组 / 835+ 断言逻辑回归，每组经反证验证
+- XcodeGen 管理工程
+
+## 构建与运行
+
+```bash
+# 生成 Xcode 工程（新增源文件后需重跑）
+xcodegen
+
+# macOS 构建并启动
+bash run.command
+```
+
+## 测试
+
+```bash
+# 全量验证（macOS / SPM / Widget 构建 + 逻辑回归 + iOS 类型检查）
+bash Tests/Logic/verify_all.sh
+
+# 仅逻辑回归
+bash Tests/Logic/run.sh
+```
+
+## 目录结构
+
+```
+Sources/
+├── RecordingApp/        # macOS 主 App（核心逻辑与 UI）
+├── RecordingAppiOS/     # iOS App 入口
+├── RecordingShared/     # iOS 主 App 与小组件共享类型
+├── RecordingWatch/      # watchOS 伴侣 App
+└── RecordingWidget/     # 主屏小组件 / 灵动岛
+Tests/Logic/             # 纯逻辑回归（真实源码 + 最小 stub）
+```
+
+## 隐私
+- 录音与转写默认保存在本地 `Application Support`
+- API Key 只存用户本机，不内置任何密钥
