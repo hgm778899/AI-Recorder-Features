@@ -3,9 +3,24 @@
 原生 Apple 平台录音 App：macOS / iOS / watchOS / 小组件 / 灵动岛全覆盖。
 本地优先，隐私优先。
 
+[![Build & Test](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml/badge.svg)](https://github.com/hgm778899/AI-Recorder-Features/actions/workflows/build-test.yml)
+[![Release](https://img.shields.io/github/v/release/hgm778899/AI-Recorder-Features)](https://github.com/hgm778899/AI-Recorder-Features/releases/latest)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iOS%20%7C%20watchOS-informational)
+![Swift](https://img.shields.io/badge/Swift-5.0-orange)
+
 ![主界面](docs/screenshots/main.png)
 
+## 下载
+
+从 [Releases](https://github.com/hgm778899/AI-Recorder-Features/releases/latest) 下载最新的 `RecordingApp-<版本>.dmg`，打开后把 App 拖入「应用程序」即可。
+
+- 系统要求：macOS 14.0 及以上
+- 当前 macOS 构建为 ad-hoc 签名、未做 Apple 公证；首次打开如被 Gatekeeper 拦截，请右键 → 打开
+- iOS / watchOS 可从源码构建（用 Xcode 打开工程运行）
+
 ## 界面截图
+
+### macOS
 
 | 录音库与转写预览 | 播放与说话人时间轴 |
 | --- | --- |
@@ -15,7 +30,17 @@
 | --- | --- |
 | ![统计](docs/screenshots/stats.png) | ![实时转写](docs/screenshots/live.png) |
 
-> 截图使用内置演示数据（`--snapshot-window` 生成），不含任何真实录音。
+> macOS 截图使用内置演示数据（`--snapshot-window` 生成），不含任何真实录音。
+
+### iOS
+
+| 录音 | 转写 | 说话人 |
+| --- | --- | --- |
+| ![录音](docs/screenshots/ios-recorder.png) | ![转写](docs/screenshots/ios-transcript.png) | ![说话人](docs/screenshots/ios-speakers.png) |
+
+| 搜索 | 统计 | 场景预设 |
+| --- | --- | --- |
+| ![搜索](docs/screenshots/ios-search.png) | ![统计](docs/screenshots/ios-stats.png) | ![场景预设](docs/screenshots/ios-presets.png) |
 
 ## 功能
 
@@ -94,3 +119,6 @@ docs/screenshots/        # 界面截图
 ## 隐私
 - 录音与转写默认保存在本地 `Application Support`
 - API Key 只存用户本机，不内置任何密钥
+
+## 更新日志
+见 [CHANGELOG.md](CHANGELOG.md)。
